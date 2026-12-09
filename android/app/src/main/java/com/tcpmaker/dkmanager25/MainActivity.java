@@ -1,4 +1,4 @@
-package com.tcpmaker.dkmanager25;
+package com.pelikangames.manager;
 
 import com.getcapacitor.BridgeActivity;
 
