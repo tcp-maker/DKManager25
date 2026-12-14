@@ -76,6 +76,7 @@ interface PlayerSeed {
   position: Player['position'];
   primaryRole: PlayerRole;
   secondaryRoles?: PlayerRole[];
+  matchPriority?: Player['matchPriority'];
   base: number;
   overrides?: SkillOverrides;
   isForSale?: boolean;
@@ -377,6 +378,47 @@ export const calculateSquadStrength = (players: Player[]): SquadStrength => {
     attack: Math.round(attack),
     overall: Math.round(goalkeeping * 0.16 + defense * 0.31 + midfield * 0.29 + attack * 0.24),
   };
+};
+
+export const selectMatchSquad = (players: Player[], limit = 11): Player[] => {
+  const targets: Record<Player['position'], number> = {
+    GK: 1,
+    DF: 4,
+    MF: 3,
+    FW: 3,
+  };
+  const compareForMatch = (a: Player, b: Player) => {
+    const priorityDifference = (a.matchPriority ?? 4) - (b.matchPriority ?? 4);
+    if (priorityDifference !== 0) return priorityDifference;
+    if (b.asi !== a.asi) return b.asi - a.asi;
+    return a.name.localeCompare(b.name, 'da-DK');
+  };
+
+  const selected: Player[] = [];
+  const selectedIds = new Set<string>();
+  for (const position of ['GK', 'DF', 'MF', 'FW'] as const) {
+    const positionPlayers = players
+      .filter(player => player.position === position)
+      .sort(compareForMatch);
+    for (const player of positionPlayers.slice(0, targets[position])) {
+      if (selected.length < limit && !selectedIds.has(player.id)) {
+        selected.push(player);
+        selectedIds.add(player.id);
+      }
+    }
+  }
+
+  if (selected.length < limit) {
+    for (const player of [...players].sort(compareForMatch)) {
+      if (selected.length >= limit) break;
+      if (!selectedIds.has(player.id)) {
+        selected.push(player);
+        selectedIds.add(player.id);
+      }
+    }
+  }
+
+  return selected;
 };
 
 export const getBalancedOpponentStrength = (rating: number): SquadStrength => ({
@@ -1051,6 +1093,9 @@ export const normalizePlayer = (rawPlayer: LegacyPlayerShape, fallbackId?: strin
       secondaryRoles: Array.isArray(rawPlayer.secondaryRoles)
         ? rawPlayer.secondaryRoles.filter(isPlayerRole)
         : [],
+      matchPriority: rawPlayer.matchPriority === 1 || rawPlayer.matchPriority === 2 || rawPlayer.matchPriority === 3
+        ? rawPlayer.matchPriority
+        : undefined,
       skills,
       asi: isSafeInteger(rawPlayer.asi) ? rawPlayer.asi : calculateASI(skills),
       value: rawPlayer.value ?? 0,
@@ -1091,6 +1136,9 @@ export const normalizePlayer = (rawPlayer: LegacyPlayerShape, fallbackId?: strin
     secondaryRoles: Array.isArray(rawPlayer.secondaryRoles)
       ? rawPlayer.secondaryRoles.filter(isPlayerRole)
       : [],
+    matchPriority: rawPlayer.matchPriority === 1 || rawPlayer.matchPriority === 2 || rawPlayer.matchPriority === 3
+      ? rawPlayer.matchPriority
+      : undefined,
     base,
     isForSale: rawPlayer.isForSale ?? false,
     askingPrice: rawPlayer.askingPrice,

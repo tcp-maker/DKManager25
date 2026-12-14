@@ -9,6 +9,7 @@ import {
   calculateASI,
   getDeterministicPlayerName,
   getTeamSquad,
+  selectMatchSquad,
   STARTER_PLAYERS,
   normalizePlayer,
   normalizePlayerRecord,
@@ -288,6 +289,19 @@ describe('team-specific squad generation', () => {
     for (const skill of SKILL_KEYS) {
       assert.equal(typeof player.skills[skill], 'number');
     }
+  });
+
+  it('selects at most 11 match players with priority before ASI', () => {
+    const squad = getTeamSquad(allTeams.find(candidate => candidate.id === 'fckoebenhavn')!);
+    const prioritized = squad.map((player, index) => ({
+      ...player,
+      matchPriority: index < 11 ? (index % 3 + 1) as 1 | 2 | 3 : undefined,
+    }));
+    const matchSquad = selectMatchSquad(prioritized);
+
+    assert.equal(matchSquad.length, 11);
+    assert.ok(matchSquad.every(player => prioritized.some(candidate => candidate.id === player.id)));
+    assert.equal(matchSquad.filter(player => player.position === 'GK').length, 1);
   });
 
   it('keeps transfer market players separate from club squad generation', () => {
