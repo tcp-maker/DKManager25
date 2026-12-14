@@ -49,7 +49,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-home-cache-cleanup: true
 
       - name: Locate Android sdkmanager
         shell: bash
@@ -146,7 +150,33 @@ jobs:
           set -euo pipefail
           chmod +x gradlew
           ./gradlew --version
-          ./gradlew --no-daemon --stacktrace assembleDebug testDebugUnitTest lintDebug
+
+          for attempt in 1 2 3 4; do
+            log_file="$RUNNER_TEMP/gradle-${attempt}.log"
+
+            set +e
+            ./gradlew --no-daemon --stacktrace --max-workers=2 \
+              assembleDebug testDebugUnitTest lintDebug 2>&1 | tee "$log_file"
+            status=${PIPESTATUS[0]}
+            set -e
+
+            if [[ $status -eq 0 ]]; then
+              exit 0
+            fi
+
+            if ! grep -Eiq '429|Too Many Requests|status code 429|Could not (GET|HEAD)' "$log_file"; then
+              exit "$status"
+            fi
+
+            if [[ $attempt -eq 4 ]]; then
+              echo "::error::Gradle dependency download was rate-limited after 4 attempts"
+              exit "$status"
+            fi
+
+            delay=$((attempt * 30))
+            echo "::warning::Gradle dependency download was rate-limited (HTTP 429). Retrying in ${delay}s (attempt $((attempt + 1))/4)..."
+            sleep "$delay"
+          done
 
       - name: Upload Android reports
         if: always()
