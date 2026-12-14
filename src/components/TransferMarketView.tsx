@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import ConfirmAction from './ConfirmAction';
 import PlayerDetailsPanel from './PlayerDetailsPanel';
-import { ROLE_LABELS } from '../data/players';
+import {
+  TRANSFER_CATEGORIES,
+  TRANSFER_CATEGORY_LABELS,
+  ROLE_LABELS,
+  playerMatchesTransferCategory,
+  type TransferCategory,
+} from '../data/players';
 import { useGame } from '../context/GameContext';
 import { Player } from '../types/player';
 import { MAX_SQUAD_SIZE } from '../types/squads';
@@ -9,6 +15,7 @@ import { MAX_SQUAD_SIZE } from '../types/squads';
 const TransferMarketView: React.FC = () => {
   const { gameState, sellPlayer, updatePlayer, addPlayer } = useGame();
   const [activeTab, setActiveTab] = useState<'squad' | 'market'>('squad');
+  const [activeMarketCategory, setActiveMarketCategory] = useState<TransferCategory>('all');
   const [selectedBuyPlayer, setSelectedBuyPlayer] = useState<Player | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -20,6 +27,8 @@ const TransferMarketView: React.FC = () => {
 
   const availableForBuy = Object.values(gameState.transferMarket)
     .filter(player => !Object.prototype.hasOwnProperty.call(gameState.squad.players, player.id));
+  const filteredAvailableForBuy = availableForBuy
+    .filter(player => playerMatchesTransferCategory(player, activeMarketCategory));
   const getPurchasePrice = (player: Player) => player.askingPrice ?? player.value;
 
   const handleSellPlayer = (playerId: string): string | null => {
@@ -184,16 +193,48 @@ const TransferMarketView: React.FC = () => {
           <p className="mb-4 text-sm text-gray-600">
             Trup: {playerList.length}/{MAX_SQUAD_SIZE} spillere
           </p>
+          <div
+            className="mb-5 flex gap-2 overflow-x-auto pb-2"
+            role="tablist"
+            aria-label="Transfermarkedets positioner"
+          >
+            {TRANSFER_CATEGORIES.map(category => {
+              const count = category === 'all'
+                ? availableForBuy.length
+                : availableForBuy.filter(player => playerMatchesTransferCategory(player, category)).length;
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeMarketCategory === category}
+                  onClick={() => {
+                    setActiveMarketCategory(category);
+                    setSelectedBuyPlayer(null);
+                  }}
+                  className={`whitespace-nowrap rounded-full border px-3 py-2 text-sm font-semibold transition ${
+                    activeMarketCategory === category
+                      ? 'border-blue-600 bg-blue-600 text-white'
+                      : 'border-gray-300 bg-white text-gray-700 hover:border-blue-400'
+                  }`}
+                >
+                  {TRANSFER_CATEGORY_LABELS[category]} ({count})
+                </button>
+              );
+            })}
+          </div>
           {isSquadFull && (
             <p role="status" className="mb-4 rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
               Truppen er fuld. Sælg en spiller, før du køber flere.
             </p>
           )}
-          {availableForBuy.length === 0 ? (
-            <p className="text-gray-500 text-center py-8">Ingen spillere på markedet</p>
+          {filteredAvailableForBuy.length === 0 ? (
+            <p className="text-gray-500 text-center py-8">
+              Ingen {TRANSFER_CATEGORY_LABELS[activeMarketCategory].toLocaleLowerCase('da-DK')} på markedet
+            </p>
           ) : (
             <div className="space-y-3">
-              {availableForBuy.map(player => (
+              {filteredAvailableForBuy.map(player => (
                 <div key={player.id} className={`bg-white border rounded-lg p-4 transition ${
                   selectedBuyPlayer?.id === player.id
                     ? 'border-blue-500 bg-blue-50 shadow-md'

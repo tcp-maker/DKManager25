@@ -428,11 +428,22 @@ export const updateOwnedPlayer = (state: GameState, playerId: string, updates: P
   if (state.economy.isBankrupt || !Object.prototype.hasOwnProperty.call(state.squad.players, id)) {
     return state;
   }
+  const existing = state.squad.players[id];
+  const merged = { ...existing, ...updates, id };
+  merged.asi = Number.isFinite(merged.asi)
+    ? Math.max(1, Math.min(100, Math.round(merged.asi)))
+    : existing.asi;
+  if (merged.skills) {
+    merged.skills = Object.fromEntries(Object.entries(merged.skills).map(([key, value]) => [
+      key,
+      Number.isFinite(value) ? Math.max(1, Math.min(100, Math.round(value))) : existing.skills[key as keyof typeof existing.skills],
+    ])) as Player['skills'];
+  }
   return reconcileGameState({
     ...state,
     squad: {
       ...state.squad,
-      players: { ...state.squad.players, [id]: { ...state.squad.players[id], ...updates, id } },
+      players: { ...state.squad.players, [id]: merged },
     },
   });
 };

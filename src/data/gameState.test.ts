@@ -279,7 +279,7 @@ describe('club and squad save migration', () => {
     const state = loadGameState()!;
     assert.deepEqual(Object.keys(state.squad.players), ['buy1']);
     assert.equal(state.squad.players.buy1.age, 34);
-    assert.equal(state.squad.players.buy1.asi, 888);
+    assert.equal(state.squad.players.buy1.asi, 100);
     assert.equal(state.budget, 456789);
     assert.equal(state.season, 3);
     assert.equal(state.week, 8);
@@ -363,13 +363,13 @@ describe('club and squad save migration', () => {
     saved = JSON.stringify({ selectedClub: club, budget: 100000000 });
     const initial = loadGameState()!;
     const player = Object.values(initial.squad.players)[0];
-    const progressed = updateOwnedPlayer(initial, player.id, { id: 'changed-id', asi: 999, age: 34 });
+    const progressed = updateOwnedPlayer(initial, player.id, { id: 'changed-id', asi: 100, age: 34 });
     assert.equal(progressed.squad.players[player.id].id, player.id);
     assert.equal(progressed.squad.players['changed-id'], undefined);
     const sold = sellOwnedPlayer(progressed, player.id);
     assert.equal(getCurrentTeamSquad(club, sold.squad, sold.transferMarket).some(p => p.id === player.id), false);
     const purchased = purchasePlayer(sold, player.id);
-    assert.equal(purchased.squad.players[player.id].asi, 999);
+    assert.equal(purchased.squad.players[player.id].asi, 100);
     assert.equal(purchased.squad.players[player.id].age, 34);
     const otherPlayer = Object.values(getTeamSquadRecord(otherClub))[0];
     const relocated = purchasePlayer({

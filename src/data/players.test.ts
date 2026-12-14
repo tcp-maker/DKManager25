@@ -2,18 +2,23 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { LEAGUES } from './leagues';
 import {
+  MAX_SKILL_INDEX,
   PLAYER_REGISTRY,
+  PLAYER_POOL_TARGET,
   SKILL_KEYS,
   TEAM_PLAYER_SEEDS,
   TRANSFER_MARKET_PLAYERS,
+  TRANSFER_CATEGORIES,
   calculateASI,
   getDeterministicPlayerName,
   getTeamSquad,
+  playerMatchesTransferCategory,
   selectMatchSquad,
   STARTER_PLAYERS,
   normalizePlayer,
   normalizePlayerRecord,
 } from './players';
+import { getAgeSkillFactor } from '../lib/economy';
 
 const allTeams = LEAGUES.flatMap(league => league.teams);
 const normalizeSeedName = (name: string) =>
@@ -100,7 +105,7 @@ describe('team-specific squad generation', () => {
 
   it('migrates duplicate inner IDs and legacy copies deterministically without name deduplication', () => {
     const source = TRANSFER_MARKET_PLAYERS[0];
-    const canonical = { ...source, age: 35, asi: 999, value: 765432, salary: 12300 };
+    const canonical = { ...source, age: 35, asi: 100, value: 765432, salary: 12300 };
     const entries = [
       ['wrong-key', { ...source, age: 20 }],
       ['buy1', canonical],
@@ -291,6 +296,32 @@ describe('team-specific squad generation', () => {
     }
   });
 
+  it('uses a broad 28-32 peak for player development and wages', () => {
+    assert.equal(getAgeSkillFactor(28), 1);
+    assert.equal(getAgeSkillFactor(29), 1);
+    assert.equal(getAgeSkillFactor(30), 1);
+    assert.equal(getAgeSkillFactor(31), 1);
+    assert.equal(getAgeSkillFactor(32), 1);
+    assert.ok(getAgeSkillFactor(28) > getAgeSkillFactor(20));
+    assert.ok(getAgeSkillFactor(30) > getAgeSkillFactor(38));
+  });
+
+  it('keeps every absolute skill at or below the 100-point ceiling and varies synthetic transfers', () => {
+    const transferPlayers = TRANSFER_MARKET_PLAYERS.filter(player =>
+      PLAYER_REGISTRY.playersById[player.id].source === 'synthetic');
+    assert.ok(transferPlayers.length > 200);
+    assert.ok(PLAYER_POOL_TARGET >= 1200);
+
+    const ages = new Set(transferPlayers.map(player => player.age));
+    assert.ok(ages.size >= 10);
+    for (const player of transferPlayers) {
+      assert.ok(player.asi >= 1 && player.asi <= MAX_SKILL_INDEX);
+      for (const skill of SKILL_KEYS) {
+        assert.ok(player.skills[skill] >= 1 && player.skills[skill] <= MAX_SKILL_INDEX);
+      }
+    }
+  });
+
   it('selects at most 11 match players with priority before ASI', () => {
     const squad = getTeamSquad(allTeams.find(candidate => candidate.id === 'fckoebenhavn')!);
     const prioritized = squad.map((player, index) => ({
@@ -302,6 +333,34 @@ describe('team-specific squad generation', () => {
     assert.equal(matchSquad.length, 11);
     assert.ok(matchSquad.every(player => prioritized.some(candidate => candidate.id === player.id)));
     assert.equal(matchSquad.filter(player => player.position === 'GK').length, 1);
+  });
+
+  it('categorizes transfer players by goalkeeper, defender, full-back, wing, midfield and attacking role', () => {
+    assert.deepEqual(TRANSFER_CATEGORIES, [
+      'all',
+      'goalkeepers',
+      'defenders',
+      'fullbacks',
+      'wingers',
+      'central-midfielders',
+      'attackers',
+    ]);
+
+    const roleSets = {
+      goalkeepers: TRANSFER_MARKET_PLAYERS.filter(player => player.primaryRole === 'goalkeeper'),
+      defenders: TRANSFER_MARKET_PLAYERS.filter(player => player.primaryRole === 'center-back'),
+      fullbacks: TRANSFER_MARKET_PLAYERS.filter(player => player.primaryRole === 'full-back'),
+      wingers: TRANSFER_MARKET_PLAYERS.filter(player => player.primaryRole === 'winger'),
+      'central-midfielders': TRANSFER_MARKET_PLAYERS.filter(player =>
+        ['defensive-midfielder', 'central-midfielder', 'attacking-midfielder'].includes(player.primaryRole)),
+      attackers: TRANSFER_MARKET_PLAYERS.filter(player =>
+        ['striker', 'winger', 'attacking-midfielder'].includes(player.primaryRole)),
+    };
+
+    for (const [category, players] of Object.entries(roleSets)) {
+      assert.ok(players.length > 0, category);
+      assert.ok(players.every(player => playerMatchesTransferCategory(player, category as keyof typeof roleSets)));
+    }
   });
 
   it('keeps transfer market players separate from club squad generation', () => {

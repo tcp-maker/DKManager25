@@ -1,7 +1,7 @@
 import { Player, PlayerRole, PlayerSkills, SkillKey } from '../types/player';
 import { Team } from '../types/teams';
 import type { SquadState } from '../types/squads';
-import { estimateWeeklySalary } from '../lib/economy';
+import { estimateWeeklySalary, getAgeSkillFactor } from '../lib/economy';
 import { isFiniteNumber } from '../lib/numbers';
 import { LEAGUES, getTeamById } from './leagues';
 import { INTERNET_ROSTERS_2025_26, ROSTER_SEASON, type InternetRosterPlayer, type RosterCoverage } from './rosters2526';
@@ -50,6 +50,59 @@ export const ROLE_LABELS: Record<PlayerRole, string> = {
   winger: 'Fløj',
   striker: 'Angriber',
 };
+
+export type TransferCategory =
+  | 'all'
+  | 'goalkeepers'
+  | 'defenders'
+  | 'fullbacks'
+  | 'wingers'
+  | 'central-midfielders'
+  | 'attackers';
+
+export const TRANSFER_CATEGORY_LABELS: Record<TransferCategory, string> = {
+  all: 'Alle',
+  goalkeepers: 'Målmænd',
+  defenders: 'Forsvarere',
+  fullbacks: 'Backs',
+  wingers: 'Fløje',
+  'central-midfielders': 'Centrale midtbanespillere',
+  attackers: 'Angribere',
+};
+
+export const TRANSFER_CATEGORIES: TransferCategory[] = [
+  'all',
+  'goalkeepers',
+  'defenders',
+  'fullbacks',
+  'wingers',
+  'central-midfielders',
+  'attackers',
+];
+
+export const getTransferCategory = (player: Player): TransferCategory => {
+  switch (player.primaryRole) {
+    case 'goalkeeper':
+      return 'goalkeepers';
+    case 'center-back':
+      return 'defenders';
+    case 'full-back':
+      return 'fullbacks';
+    case 'winger':
+      return 'wingers';
+    case 'defensive-midfielder':
+    case 'central-midfielder':
+    case 'attacking-midfielder':
+      return 'central-midfielders';
+    case 'striker':
+      return 'attackers';
+  }
+};
+
+export const playerMatchesTransferCategory = (player: Player, category: TransferCategory) =>
+  category === 'all'
+  || getTransferCategory(player) === category
+  || (category === 'attackers' && (player.primaryRole === 'winger' || player.primaryRole === 'attacking-midfielder'));
 
 const PLAYER_FIRST_NAMES = [
   'Noah', 'William', 'Oscar', 'Carl', 'Alfred', 'Emil', 'Lucas', 'Valdemar',
@@ -119,7 +172,8 @@ interface TeamPlayerSeed {
   secondaryRoles?: PlayerRole[];
 }
 
-const clampSkill = (value: number) => Math.max(1, Math.min(99, Math.round(isFiniteNumber(value) ? value : 65)));
+export const MAX_SKILL_INDEX = 100;
+const clampSkill = (value: number) => Math.max(1, Math.min(MAX_SKILL_INDEX, Math.round(isFiniteNumber(value) ? value : 65)));
 
 const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
@@ -455,8 +509,9 @@ export const createPlayer = ({
   askingPrice,
   ...seed
 }: PlayerSeed): Player => {
-  const baseSkills = buildSkillSet(seed.base, roleSkillDefaults[seed.primaryRole]);
-  const skills = buildSkillSet(seed.base, {
+  const ageAdjustedBase = clampBase(seed.base + Math.round((getAgeSkillFactor(seed.age) - 1) * 12));
+  const baseSkills = buildSkillSet(ageAdjustedBase, roleSkillDefaults[seed.primaryRole]);
+  const skills = buildSkillSet(ageAdjustedBase, {
     ...roleSkillDefaults[seed.primaryRole],
     ...seed.overrides,
   });
@@ -819,7 +874,7 @@ export interface PlayerRegistry {
 }
 
 export const SQUAD_SIZE = 17;
-export const PLAYER_POOL_TARGET = 999;
+export const PLAYER_POOL_TARGET = 1200;
 export const SQUAD_COMPOSITION: Readonly<Record<Player['position'], number>> = { GK: 2, DF: 6, MF: 6, FW: 3 };
 export const FULL_BACKS_PER_SQUAD: readonly [min: number, max: number] = [2, 3];
 export const WINGERS_PER_SQUAD: readonly [min: number, max: number] = [2, 3];
@@ -850,12 +905,12 @@ const normalizeIdentityName = (name: string) =>
     .toLocaleLowerCase('da-DK');
 
 const getAgeAdjustment = (age: number) => {
+  if (age >= 28 && age <= 32) return 2;
+  if (age >= 23 && age <= 27) return 1;
   if (age <= 19) return -4;
   if (age <= 21) return -2;
-  if (age <= 23) return 0;
-  if (age <= 30) return 2;
-  if (age <= 32) return 1;
-  return -1;
+  if (age >= 33 && age <= 35) return 1;
+  return -2;
 };
 
 const buildVariedOverrides = (role: PlayerRole, rng: () => number): SkillOverrides =>
@@ -880,7 +935,7 @@ const createInternetPlayer = (team: Team, id: string, [name, age, role]: Interne
 
 const createSyntheticPlayer = (id: string, role: PlayerRole, baseRating: number): Player => {
   const rng = createDeterministicGenerator(id);
-  const age = randomInt(rng, 18, 31);
+  const age = randomInt(rng, 16, 38);
 
   return createPlayer({
     id,
@@ -1097,11 +1152,11 @@ export const normalizePlayer = (rawPlayer: LegacyPlayerShape, fallbackId?: strin
         ? rawPlayer.matchPriority
         : undefined,
       skills,
-      asi: isSafeInteger(rawPlayer.asi) ? rawPlayer.asi : calculateASI(skills),
+      asi: isSafeInteger(rawPlayer.asi) ? clampSkill(rawPlayer.asi) : calculateASI(skills),
       value: rawPlayer.value ?? 0,
       salary: estimateWeeklySalary({
         age: rawPlayer.age ?? 24,
-        asi: isSafeInteger(rawPlayer.asi) ? rawPlayer.asi : calculateASI(skills),
+        asi: isSafeInteger(rawPlayer.asi) ? clampSkill(rawPlayer.asi) : calculateASI(skills),
         value: rawPlayer.value ?? 0,
         primaryRole: rawPlayer.primaryRole,
         salary: rawPlayer.salary,

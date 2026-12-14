@@ -96,6 +96,19 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 
 const roundToNearest = (value: number, unit: number) => Math.round(value / unit) * unit;
 
+/** Age performance factor. The broad 28-32 peak is shared by skill growth and wages. */
+export const getAgeSkillFactor = (age: number): number => {
+  if (!Number.isFinite(age) || age <= 0) return 0.72;
+  if (age >= 28 && age <= 32) return 1;
+  if (age < 28) {
+    if (age <= 16) return 0.72;
+    return clamp(0.72 + (age - 16) * (0.28 / 12), 0.72, 0.999);
+  }
+  if (age >= 33 && age <= 35) return 0.97;
+  if (age >= 36 && age <= 38) return 0.92;
+  return 0.84;
+};
+
 const getLeagueEconomyProfile = (selectedClub: Club | null) =>
   (selectedClub?.league ? LEAGUE_ECONOMY_PROFILES[selectedClub.league] : undefined) ?? DEFAULT_PROFILE;
 
@@ -153,8 +166,10 @@ export const estimateWeeklySalary = (player: Pick<Player, 'age' | 'asi' | 'value
   }
 
   const roleMultiplier = PLAYER_ROLE_SALARY_MULTIPLIER[player.primaryRole];
-  const primeAgeModifier = Math.max(0, 30 - Math.abs(player.age - 27)) * 120;
-  const rawSalary = player.value * 0.006 + player.asi * 110 * roleMultiplier + primeAgeModifier;
+  const skillIndex = clamp(player.asi, 1, 100);
+  const ageFactor = getAgeSkillFactor(player.age);
+  const skillSalary = 3500 + skillIndex * 180 * roleMultiplier * ageFactor;
+  const rawSalary = player.value * 0.004 + skillSalary;
 
   return roundToNearest(clamp(rawSalary, 3500, 45000), 100);
 };
