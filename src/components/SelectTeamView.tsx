@@ -23,11 +23,11 @@ const SelectTeamView: React.FC<SelectTeamViewProps> = ({ onSelectClub }) => {
             </div>
             <div className="rounded-xl bg-white/80 p-4 shadow-sm">
               <p className="text-sm font-semibold text-blue-700">2. Få overblik</p>
-              <p className="mt-1 text-sm text-gray-600">Efter valg kan du straks se uge, budget, fans, mood og stadionkapacitet.</p>
+              <p className="mt-1 text-sm text-gray-600">Du får 10 mio. kr. i startbudget, men starter uden spillere.</p>
             </div>
             <div className="rounded-xl bg-white/80 p-4 shadow-sm">
               <p className="text-sm font-semibold text-blue-700">3. Tag første beslutning</p>
-              <p className="mt-1 text-sm text-gray-600">Start med truppen eller markedet, og gør holdet klar til næste uge.</p>
+              <p className="mt-1 text-sm text-gray-600">Køb 8–20 spillere på transfermarkedet, før du spiller din første kamp.</p>
             </div>
           </div>
         </div>
@@ -72,8 +72,8 @@ const SelectTeamView: React.FC<SelectTeamViewProps> = ({ onSelectClub }) => {
           <h3 className="text-lg font-bold mb-3">💡 Sådan Starter Du</h3>
           <ul className="text-gray-700 space-y-2">
             <li>✓ Vælg din klub fra Superliga, 1. division, 2. division eller 3. division</li>
-            <li>✓ Du starter med 1.000.000 kr i budget</li>
-            <li>✓ Hver klub starter med en separat, deterministisk trup på 18 spillere</li>
+            <li>✓ Du starter med 10.000.000 kr i budget og en tom trup</li>
+            <li>✓ Køb mindst 8 og højst 20 spillere på transfermarkedet for at kunne spille kampe</li>
             <li>✓ Brug Klub til fans og stadionaktivitet og Økonomi til bestyrelse, lån og regnskab</li>
             <li>✓ Administrer transfers, kampe og stadion for at blive Danmarks bedste manager!</li>
           </ul>

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useGame } from '../context/GameContext';
+import { MIN_MATCH_SQUAD_SIZE } from '../types/squads';
 import {
   calculateSquadStrength,
   getBalancedOpponentStrength,
@@ -374,7 +375,7 @@ const MatchView: React.FC = () => {
     : null;
 
   const simulateMatch = (match: ScheduledMatch) => {
-    if (isMatchPlaying || !selectedClub || matchSquadSize < 8) {
+    if (isMatchPlaying || !selectedClub || matchSquadSize < MIN_MATCH_SQUAD_SIZE) {
       return;
     }
 
@@ -416,7 +417,7 @@ const MatchView: React.FC = () => {
           <p className="text-sm text-gray-600">Sæson {gameState.season} • Uge {gameState.week}</p>
           <p className="mt-1 text-sm text-gray-700">
             Kamptrup: {matchSquad.length} spillere
-            {matchSquadSize < 8 ? ' • Mindst 8 spillere kræves for at spille kamp' : ''}
+            {matchSquadSize < MIN_MATCH_SQUAD_SIZE ? ` • Mindst ${MIN_MATCH_SQUAD_SIZE} spillere kræves for at spille kamp` : ''}
           </p>
           <p className="mt-2 text-sm text-gray-700">Kampformat: 1. halvleg 0–{MATCH_TIMELINE.firstHalfMinutes} min • {MATCH_TIMELINE.halftimeMinutes} minutters pause • 2. halvleg {MATCH_TIMELINE.firstHalfMinutes}–{MATCH_TIMELINE.firstHalfMinutes + MATCH_TIMELINE.secondHalfMinutes} min.</p>
           <div className="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
@@ -668,10 +669,10 @@ const MatchView: React.FC = () => {
 
                         <button
                           onClick={() => simulateMatch(match)}
-                          disabled={isMatchPlaying || matchSquadSize < 8}
+                          disabled={isMatchPlaying || matchSquadSize < MIN_MATCH_SQUAD_SIZE}
                           className="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded transition disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed"
                         >
-                          {matchSquadSize < 8 ? 'Minimum 8 spillere krævet' : 'Start Kamp'}
+                          {matchSquadSize < MIN_MATCH_SQUAD_SIZE ? `Minimum ${MIN_MATCH_SQUAD_SIZE} spillere krævet` : 'Start Kamp'}
                         </button>
                       </div>
                     ))}
