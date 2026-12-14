@@ -362,10 +362,28 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 const randomInt = (min: number, max: number, rng: () => number) =>
   Math.floor(rng() * (max - min + 1)) + min;
 
-const simulateScoreWithRng = (homeRating: number, awayRating: number, rng: () => number) => {
-  const diff = homeRating - awayRating;
+export interface MatchFacilityModifiers {
+  homeRatingBonus?: number;
+  awayRatingBonus?: number;
+  homeDrawBonus?: number;
+  awayDrawBonus?: number;
+}
+
+const simulateScoreWithRng = (
+  homeRating: number,
+  awayRating: number,
+  rng: () => number,
+  facilityModifiers: MatchFacilityModifiers = {},
+) => {
+  const adjustedHomeRating = homeRating + (facilityModifiers.homeRatingBonus ?? 0);
+  const adjustedAwayRating = awayRating + (facilityModifiers.awayRatingBonus ?? 0);
+  const diff = adjustedHomeRating - adjustedAwayRating;
   const winProb = Math.max(0.15, Math.min(0.75, 0.45 + diff / 200));
-  const drawProb = 0.22;
+  const drawProb = clamp(
+    0.22 + (facilityModifiers.homeDrawBonus ?? 0) + (facilityModifiers.awayDrawBonus ?? 0),
+    0.22,
+    0.34,
+  );
   const roll = rng();
 
   if (roll < winProb) {
@@ -646,8 +664,9 @@ export const simulateDetailedMatch = (
   homeTeamName: string,
   awayTeamName: string,
   rng: () => number = Math.random,
+  facilityModifiers: MatchFacilityModifiers = {},
 ): { homeGoals: number; awayGoals: number; details: MatchDetails } => {
-  const score = simulateScoreWithRng(homeRating, awayRating, rng);
+  const score = simulateScoreWithRng(homeRating, awayRating, rng, facilityModifiers);
   const totalMinutes = MATCH_TIMELINE.firstHalfMinutes + MATCH_TIMELINE.secondHalfMinutes;
   const homeEdge = clamp((homeRating - awayRating) / 3, -8, 8);
   const possessionHome = clamp(Math.round(50 + homeEdge + (rng() * 6 - 3)), 38, 62);

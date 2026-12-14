@@ -35,6 +35,7 @@ import type { Player } from '../types/player';
 import type { Club } from '../types/clubs';
 import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE, type SquadState } from '../types/squads';
 import { isFiniteNumber } from '../lib/numbers';
+import { clampFacilityLevel, getFacilityUpgradeCost, MEDICAL_FACILITY_COSTS, TRAINING_FACILITY_COSTS } from '../lib/facilities';
 import { loadStoredGameState, saveStoredGameState, deleteStoredGameState } from '../platform/storage';
 
 interface GameState {
@@ -44,6 +45,8 @@ interface GameState {
   transferMarket: Record<string, Player>;
   fanCount: number;
   stadiumCapacity: number;
+  trainingFacilityLevel: number;
+  medicalFacilityLevel: number;
   fanMood: number;
   season: number;
   week: number;
@@ -61,6 +64,8 @@ interface GameContextType {
   sellPlayer: (playerId: string) => void;
   updatePlayer: (playerId: string, updates: Partial<Player>) => void;
   upgradeStadium: () => void;
+  upgradeTrainingFacility: () => string | null;
+  upgradeMedicalFacility: () => string | null;
   takeLoan: () => string | null;
   handleNextWeek: () => number | null;
   recordMatchResult: (fixture: ScheduledMatch, userGoals: number, opponentGoals: number, details?: MatchDetails) => void;
@@ -78,6 +83,7 @@ const VALID_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>([
   'player_purchase',
   'wages',
   'stadium_upgrade',
+  'facility_upgrade',
   'operations',
   'loan',
   'interest',
@@ -98,6 +104,8 @@ const createInitialGameState = (): GameState => ({
   transferMarket: normalizeTransferMarket(undefined, {}),
   fanCount: 1200,
   stadiumCapacity: 3000,
+  trainingFacilityLevel: 1,
+  medicalFacilityLevel: 1,
   fanMood: 50,
   season: 1,
   week: 1,
@@ -349,6 +357,8 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
       transferMarket: normalizeTransferMarket(parsed.transferMarket, players),
       fanCount: normalizeSavedInteger(parsed.fanCount, initialState.fanCount, 0),
       stadiumCapacity: normalizeSavedInteger(parsed.stadiumCapacity, initialState.stadiumCapacity, 1),
+      trainingFacilityLevel: clampFacilityLevel(parsed.trainingFacilityLevel),
+      medicalFacilityLevel: clampFacilityLevel(parsed.medicalFacilityLevel),
       fanMood: isFiniteNumber(parsed.fanMood) ? Math.max(0, Math.min(100, Math.round(parsed.fanMood))) : initialState.fanMood,
       season: normalizeSavedInteger(season, initialState.season, 1),
       week: normalizeSavedInteger(parsed.week, initialState.week, 1),
@@ -538,6 +548,78 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         },
       });
     });
+  };
+
+  const upgradeTrainingFacility = (): string | null => {
+    const currentLevel = clampFacilityLevel(gameState.trainingFacilityLevel);
+    const cost = getFacilityUpgradeCost(currentLevel, TRAINING_FACILITY_COSTS);
+    if (!cost) return 'Træningsanlægget er allerede på maksimum niveau 5.';
+    if (gameState.budget < cost) {
+      return `Du mangler ${(cost - gameState.budget).toLocaleString('da-DK')} kr.`;
+    }
+
+    setGameState(prev => {
+      const level = clampFacilityLevel(prev.trainingFacilityLevel);
+      const nextCost = getFacilityUpgradeCost(level, TRAINING_FACILITY_COSTS);
+      if (!nextCost || prev.economy.isBankrupt || prev.budget < nextCost) return prev;
+      const nextLevel = level + 1;
+      const transaction = createEconomyTransaction(
+        prev.economy.transactionSequence + 1,
+        prev.season,
+        prev.week,
+        'expense',
+        'facility_upgrade',
+        nextCost,
+        `Opgradering af træningsanlæg til niveau ${nextLevel}`,
+      );
+      return reconcileGameState({
+        ...prev,
+        budget: prev.budget - nextCost,
+        trainingFacilityLevel: nextLevel,
+        economy: {
+          ...prev.economy,
+          transactions: [...prev.economy.transactions, transaction],
+          transactionSequence: prev.economy.transactionSequence + 1,
+        },
+      });
+    });
+    return null;
+  };
+
+  const upgradeMedicalFacility = (): string | null => {
+    const currentLevel = clampFacilityLevel(gameState.medicalFacilityLevel);
+    const cost = getFacilityUpgradeCost(currentLevel, MEDICAL_FACILITY_COSTS);
+    if (!cost) return 'Medicinsk facility er allerede på maksimum niveau 5.';
+    if (gameState.budget < cost) {
+      return `Du mangler ${(cost - gameState.budget).toLocaleString('da-DK')} kr.`;
+    }
+
+    setGameState(prev => {
+      const level = clampFacilityLevel(prev.medicalFacilityLevel);
+      const nextCost = getFacilityUpgradeCost(level, MEDICAL_FACILITY_COSTS);
+      if (!nextCost || prev.economy.isBankrupt || prev.budget < nextCost) return prev;
+      const nextLevel = level + 1;
+      const transaction = createEconomyTransaction(
+        prev.economy.transactionSequence + 1,
+        prev.season,
+        prev.week,
+        'expense',
+        'facility_upgrade',
+        nextCost,
+        `Opgradering af medicinsk facility til niveau ${nextLevel}`,
+      );
+      return reconcileGameState({
+        ...prev,
+        budget: prev.budget - nextCost,
+        medicalFacilityLevel: nextLevel,
+        economy: {
+          ...prev.economy,
+          transactions: [...prev.economy.transactions, transaction],
+          transactionSequence: prev.economy.transactionSequence + 1,
+        },
+      });
+    });
+    return null;
   };
 
   const takeLoan = (): string | null => {
@@ -809,6 +891,8 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         sellPlayer,
         updatePlayer,
         upgradeStadium,
+        upgradeTrainingFacility,
+        upgradeMedicalFacility,
         takeLoan,
         handleNextWeek,
         recordMatchResult,

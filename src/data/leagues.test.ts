@@ -19,8 +19,28 @@ import {
   type MatchScoreSimulator,
 } from './leagues';
 import type { Team } from '../types/teams';
+import {
+  getFacilityUpgradeCost,
+  getMedicalMatchBonus,
+  getTrainingMatchBonus,
+  MEDICAL_FACILITY_COSTS,
+  TRAINING_FACILITY_COSTS,
+} from '../lib/facilities';
 
 const selectedTeam = LEAGUES[0].teams[0];
+
+describe('sports facility progression', () => {
+  it('caps facility levels at 5 and raises match impact by level', () => {
+    assert.equal(getFacilityUpgradeCost(1, TRAINING_FACILITY_COSTS), 750000);
+    assert.equal(getFacilityUpgradeCost(5, TRAINING_FACILITY_COSTS), null);
+    assert.equal(getFacilityUpgradeCost(5, MEDICAL_FACILITY_COSTS), null);
+    assert.equal(getTrainingMatchBonus(1), 0);
+    assert.equal(getTrainingMatchBonus(5), 6);
+    assert.equal(getMedicalMatchBonus(1), 0);
+    assert.equal(getMedicalMatchBonus(5), 4);
+  });
+
+});
 
 const playSeason = (season: number): LeagueMatchRecord[] =>
   getLeagueSeasonSchedule(selectedTeam).map(fixture => {

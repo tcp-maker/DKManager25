@@ -22,6 +22,7 @@ import {
   simulateDetailedMatch,
 } from '../data/leagues';
 import TeamBadge from './TeamBadge';
+import { getMedicalMatchBonus, getTrainingMatchBonus } from '../lib/facilities';
 
 interface PlayedMatchSummary {
   id: string;
@@ -389,6 +390,16 @@ const MatchView: React.FC = () => {
       match.isHome ? getMatchPerformanceRating(opponentStrength, false) : getMatchPerformanceRating(squadStrength, false),
       homeTeamName,
       awayTeamName,
+      undefined,
+      match.isHome
+        ? {
+            homeRatingBonus: getTrainingMatchBonus(gameState.trainingFacilityLevel) + getMedicalMatchBonus(gameState.medicalFacilityLevel),
+            homeDrawBonus: getMedicalMatchBonus(gameState.medicalFacilityLevel) / 100,
+          }
+        : {
+            awayRatingBonus: getTrainingMatchBonus(gameState.trainingFacilityLevel) + getMedicalMatchBonus(gameState.medicalFacilityLevel),
+            awayDrawBonus: getMedicalMatchBonus(gameState.medicalFacilityLevel) / 100,
+          },
     );
 
     setIsMatchPlaying(true);
