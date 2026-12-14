@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { GameProvider, loadGameState, purchasePlayer, sellOwnedPlayer, updateOwnedPlayer, useGame } from '../context/GameContext';
+import { createNewClubGameState, GameProvider, loadGameState, purchasePlayer, sellOwnedPlayer, updateOwnedPlayer, useGame } from '../context/GameContext';
 import { createDefaultEconomyState, createEconomyTransaction } from '../lib/economy';
 import { buildRoundMatchRecords, buildSeasonArchiveEntry, getLeagueSeasonSchedule, getSeasonFixtures, LEAGUES, normalizeLeagueMatchRecords } from './leagues';
 import { getCurrentTeamSquad, getTeamSquadRecord, normalizePlayerRecord, PLAYER_REGISTRY, TRANSFER_MARKET_PLAYERS } from './players';
+import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE } from '../types/squads';
 
 const club = LEAGUES[0].teams[0];
 const otherClub = LEAGUES[0].teams[1];
@@ -29,6 +30,42 @@ afterEach(() => {
 });
 
 describe('club and squad save migration', () => {
+  it('starts a new club with an empty squad, a 10 million kr budget and its players on the market', () => {
+    const state = createNewClubGameState(club);
+
+    assert.equal(state.budget, 10000000);
+    assert.deepEqual(state.squad, { clubId: club.id, players: {} });
+    for (const player of Object.values(getTeamSquadRecord(club))) {
+      assert.equal(state.transferMarket[player.id]?.id, player.id);
+    }
+    assert.ok(Object.keys(state.transferMarket).length >= MAX_SQUAD_SIZE);
+  });
+
+  it('caps purchases at 20 players and prevents match results with fewer than eight', () => {
+    let state = createNewClubGameState(club);
+    state = { ...state, budget: 1000000000 };
+    const marketPlayers = Object.values(state.transferMarket);
+
+    for (const player of marketPlayers.slice(0, MAX_SQUAD_SIZE)) {
+      state = purchasePlayer(state, player.id);
+    }
+
+    assert.equal(Object.keys(state.squad.players).length, MAX_SQUAD_SIZE);
+    assert.equal(purchasePlayer(state, marketPlayers[MAX_SQUAD_SIZE].id), state);
+
+    const underfilledState = createNewClubGameState(club);
+    const fixture = getSeasonFixtures(club)[0];
+    let actions!: ReturnType<typeof useGame>;
+    const Capture = () => {
+      actions = useGame();
+      return null;
+    };
+    saved = JSON.stringify(underfilledState);
+    renderToString(createElement(GameProvider, { children: createElement(Capture) }));
+    actions.recordMatchResult(fixture, 2, 0);
+    assert.equal(actions.handleNextWeek(), null);
+  });
+
   it('returns actual loan and week results through stale provider callbacks', () => {
     let actions!: ReturnType<typeof useGame>;
     const Capture = () => {
@@ -39,6 +76,10 @@ describe('club and squad save migration', () => {
     assert.notEqual(actions.takeLoan(), null);
     assert.equal(actions.handleNextWeek(), null);
     actions.selectClub(club);
+    const newGameMarket = createNewClubGameState(club).transferMarket;
+    for (const player of Object.values(newGameMarket).slice(0, MIN_MATCH_SQUAD_SIZE)) {
+      assert.equal(actions.addPlayer(player), true);
+    }
     assert.equal(actions.takeLoan(), null);
     assert.match(actions.takeLoan()!, /ét nyt lån/);
     assert.equal(actions.handleNextWeek(), null);
@@ -138,7 +179,7 @@ describe('club and squad save migration', () => {
           lastWeekSummary: { season: 1, week: 1, income: value, expenses: 0, net: value },
         },
       })!;
-      assert.equal(state.budget, 1000000);
+      assert.equal(state.budget, 10000000);
       assert.equal(state.season, 1);
       assert.equal(state.week, 1);
       assert.equal(state.fanCount, 1200);
@@ -164,7 +205,7 @@ describe('club and squad save migration', () => {
       season: 0,
       week: -2,
     })!;
-    assert.equal(state.budget, 1000000);
+    assert.equal(state.budget, 10000000);
     assert.equal(state.fanCount, 1200);
     assert.equal(state.fanMood, 100);
     assert.equal(state.stadiumCapacity, 3000);

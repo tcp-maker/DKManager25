@@ -4,6 +4,7 @@ import PlayerDetailsPanel from './PlayerDetailsPanel';
 import { ROLE_LABELS } from '../data/players';
 import { useGame } from '../context/GameContext';
 import { Player } from '../types/player';
+import { MAX_SQUAD_SIZE } from '../types/squads';
 
 const TransferMarketView: React.FC = () => {
   const { gameState, sellPlayer, updatePlayer, addPlayer } = useGame();
@@ -13,6 +14,7 @@ const TransferMarketView: React.FC = () => {
 
   // Konverter Record til Array
   const playerList = Object.values(gameState.squad.players);
+  const isSquadFull = playerList.length >= MAX_SQUAD_SIZE;
   const playersForSale = playerList.filter(p => p.isForSale);
   const squadPlayers = playerList.filter(p => !p.isForSale);
 
@@ -32,6 +34,10 @@ const TransferMarketView: React.FC = () => {
   };
 
   const handleBuyPlayer = (player: Player): string | null => {
+    if (Object.keys(gameState.squad.players).length >= MAX_SQUAD_SIZE) {
+      return `Truppen er fuld. Du kan højst have ${MAX_SQUAD_SIZE} spillere.`;
+    }
+
     const price = getPurchasePrice(player);
     if (gameState.budget < price) {
       return `Ikke tilstrækkelige midler. Du har ${gameState.budget.toLocaleString('da-DK')} kr, men ${player.name} koster ${price.toLocaleString('da-DK')} kr.`;
@@ -88,7 +94,7 @@ const TransferMarketView: React.FC = () => {
               : 'border-transparent text-gray-600 hover:text-gray-900'
           }`}
         >
-          Min Trup ({squadPlayers.length})
+          Min Trup ({playerList.length}/{MAX_SQUAD_SIZE})
         </button>
         <button
           type="button"
@@ -175,6 +181,14 @@ const TransferMarketView: React.FC = () => {
       {activeTab === 'market' && (
         <div role="tabpanel" id="transfer-market-panel" aria-labelledby="transfer-market-tab" tabIndex={0}>
           <h2 className="text-2xl font-bold mb-4">Ledige Spillere</h2>
+          <p className="mb-4 text-sm text-gray-600">
+            Trup: {playerList.length}/{MAX_SQUAD_SIZE} spillere
+          </p>
+          {isSquadFull && (
+            <p role="status" className="mb-4 rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              Truppen er fuld. Sælg en spiller, før du køber flere.
+            </p>
+          )}
           {availableForBuy.length === 0 ? (
             <p className="text-gray-500 text-center py-8">Ingen spillere på markedet</p>
           ) : (
@@ -221,12 +235,16 @@ const TransferMarketView: React.FC = () => {
                       </p>
                       <div>
                         <ConfirmAction
-                          label={gameState.budget >= getPurchasePrice(player) ? 'Køb Spiller' : 'Ikke råd'}
+                          label={isSquadFull ? 'Trup fuld' : gameState.budget >= getPurchasePrice(player) ? 'Køb Spiller' : 'Ikke råd'}
                           confirmLabel="Bekræft køb"
                           confirmMessage={`Køb ${player.name} for ${getPurchasePrice(player).toLocaleString('da-DK')} kr? Du vil have ${(gameState.budget - getPurchasePrice(player)).toLocaleString('da-DK')} kr tilbage bagefter.`}
                           onConfirm={() => handleBuyPlayer(player)}
-                          disabled={gameState.budget < getPurchasePrice(player)}
-                          disabledMessage={gameState.budget < getPurchasePrice(player) ? `Du mangler ${(getPurchasePrice(player) - gameState.budget).toLocaleString('da-DK')} kr.` : undefined}
+                          disabled={isSquadFull || gameState.budget < getPurchasePrice(player)}
+                          disabledMessage={isSquadFull
+                            ? `Du kan højst have ${MAX_SQUAD_SIZE} spillere.`
+                            : gameState.budget < getPurchasePrice(player)
+                              ? `Du mangler ${(getPurchasePrice(player) - gameState.budget).toLocaleString('da-DK')} kr.`
+                              : undefined}
                           buttonClassName="bg-blue-600 hover:bg-blue-700 text-white"
                           confirmButtonClassName="bg-blue-700 hover:bg-blue-800 text-white"
                         />

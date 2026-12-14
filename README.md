@@ -6,7 +6,7 @@ DKManager25 er en dansk React + TypeScript prototype, hvor du vælger en klub og
 
 - Klubvalg på tværs af Superliga, 1. division, 2. division og 3. division med 12 klubber i hver (48 hold i alt)
 - Fælles game state for klub, spillere, økonomi, fans, stadion og ugeforløb
-- Holdspecificerede, deterministiske starttrupper med positionsfordeling, ASI, roller, skills og værdi
+- Holdspecifikke, deterministiske spillerpuljer med positionsfordeling, ASI, roller, skills og værdi; nye managers starter uden spillere
 - Transferflow for køb, sætte til salg, annullere salg og sælge med budgetopdatering
 - Stabil dobbelt round-robin ligaplan med 22 spillerunder pr. division, som kun ændres ved ny uge
 - Kampsimulering med 45 minutters første halvleg, 15 minutters pause og 45 minutters anden halvleg (kampuret slutter ved 90), konsistente scorelinjer og anvendte konsekvenser i game state
@@ -48,8 +48,8 @@ Topnavigationen er **Trup, Transfer, Kampe, Stadion, Klub, Økonomi og Tabel**. 
 Spilflowet er:
 
 1. Vælg en klub i Superliga, 1. division, 2. division eller 3. division
-2. Gennemgå klubbens egen trup og transfermarked
-3. Spil den planlagte ligakamp i den aktuelle uge
+2. Modtag 10.000.000 kr. i startbudget, og køb 8–20 spillere på transfermarkedet
+3. Spil den planlagte ligakamp i den aktuelle uge, når mindst 8 spillere er i truppen
 4. Få kampens fanpåvirkning registreret og bogfør derefter billetindtægter, sponsorindtægter, løn, drift og renter ved ugefremskridt
 5. Brug Økonomi-fanen til at følge pengestrøm, transaktioner, gæld, egenkapital og bestyrelsens vurdering
 6. Udvid stadion, når budgettet tillader det
@@ -237,7 +237,8 @@ npm run preview
 - Hver division har 12 klubber og et komplet hjemme/ude-program, så hvert hold spiller 22 ligakampe pr. sæson
 - Når alle 22 kampe er spillet, arkiveres sæsonen: kampene bevares, og sluttabellen gemmes i `seasonHistory`, så tidligere sæsoner kan ses under **Kampe** (Kamp Historie) og **Tabel**
 - Ældre saves uden `seasonHistory` får automatisk genopbygget arkivet for de afsluttede sæsoner, der stadig findes kampe for
-- Når du vælger en klub, får du netop denne klubs deterministiske 18-mandstrup med stabile spiller-id'er
+- Nye spil starter med en tom trup og 10.000.000 kr.; klubbens spillerpulje og øvrige transfermarkedsspillere kan købes, med højst 20 spillere i truppen
+- Kampe kan først spilles, når mindst 8 spillere er købt ind
 - Eksisterende saves med `selectedTeam` og `players` migreres automatisk til `selectedClub` og `squad` uden at nulstille økonomi eller sæson. Manglende spillerdata udfyldes med klubbens starttrup; en gemt tom trup bevares. Nye saves bruger kun de nye felter, og `leagueMatches` normaliseres fortsat.
 
 ### Kilder til klubvalg

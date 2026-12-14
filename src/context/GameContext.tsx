@@ -33,7 +33,7 @@ import {
 import type { EconomyPeriodSummary, EconomyState, EconomyTransaction } from '../types/economy';
 import type { Player } from '../types/player';
 import type { Club } from '../types/clubs';
-import type { SquadState } from '../types/squads';
+import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE, type SquadState } from '../types/squads';
 import { isFiniteNumber } from '../lib/numbers';
 import { loadStoredGameState, saveStoredGameState, deleteStoredGameState } from '../platform/storage';
 
@@ -93,7 +93,7 @@ const normalizeSavedInteger = (value: unknown, fallback: number, minimum: number
 
 const createInitialGameState = (): GameState => ({
   selectedClub: null,
-  budget: 1000000,
+  budget: 10000000,
   squad: { clubId: '', players: {} },
   transferMarket: normalizeTransferMarket(undefined, {}),
   fanCount: 1200,
@@ -105,6 +105,21 @@ const createInitialGameState = (): GameState => ({
   seasonHistory: [],
   economy: createDefaultEconomyState(null, 3000),
 });
+
+export const createNewClubGameState = (club: Club): GameState => {
+  const resolvedClub = getTeamById(club.id) ?? club;
+  const initialState = createInitialGameState();
+  return reconcileGameState({
+    ...initialState,
+    selectedClub: resolvedClub,
+    squad: { clubId: resolvedClub.id, players: {} },
+    transferMarket: {
+      ...initialState.transferMarket,
+      ...getTeamSquadRecord(resolvedClub),
+    },
+    economy: createDefaultEconomyState(resolvedClub, initialState.stadiumCapacity),
+  });
+};
 
 const getWeeklyMatchResult = (state: GameState): 'win' | 'draw' | 'loss' | 'none' => {
   const selectedTeamId = state.selectedClub?.id;
@@ -355,6 +370,7 @@ export const purchasePlayer = (state: GameState, playerId: string): GameState =>
   if (
     !state.selectedClub
     || state.economy.isBankrupt
+    || Object.keys(state.squad.players).length >= MAX_SQUAD_SIZE
     || Object.prototype.hasOwnProperty.call(state.squad.players, id)
     || !Object.prototype.hasOwnProperty.call(state.transferMarket, id)
   ) {
@@ -438,32 +454,16 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
   }, [gameState]);
 
   const selectClub = (club: Club) => {
-    const resolvedClub = getTeamById(club.id) ?? club;
-    const initialState = createInitialGameState();
-    const nextState: GameState = {
-      ...initialState,
-      selectedClub: resolvedClub,
-      squad: { clubId: resolvedClub.id, players: getTeamSquadRecord(resolvedClub) },
-      economy: createDefaultEconomyState(resolvedClub, initialState.stadiumCapacity),
-    };
-
-    setGameState(reconcileGameState(nextState));
+    setGameState(createNewClubGameState(club));
   };
 
   const restartCurrentClub = () => {
     setGameState(prev => {
-      const initialState = createInitialGameState();
       if (!prev.selectedClub) {
-        return reconcileGameState(initialState);
+        return reconcileGameState(createInitialGameState());
       }
 
-      const resolvedClub = getTeamById(prev.selectedClub.id) ?? prev.selectedClub;
-      return reconcileGameState({
-        ...initialState,
-        selectedClub: resolvedClub,
-        squad: { clubId: resolvedClub.id, players: getTeamSquadRecord(resolvedClub) },
-        economy: createDefaultEconomyState(resolvedClub, initialState.stadiumCapacity),
-      });
+      return createNewClubGameState(prev.selectedClub);
     });
   };
 
@@ -745,7 +745,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       }
 
       const selectedClub = prev.selectedClub ? (getTeamById(prev.selectedClub.id) ?? prev.selectedClub) : null;
-      if (!selectedClub) {
+      if (!selectedClub || Object.keys(prev.squad.players).length < MIN_MATCH_SQUAD_SIZE) {
         return prev;
       }
 
