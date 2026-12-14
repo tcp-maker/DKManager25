@@ -52,6 +52,7 @@ export interface Player {
   secondaryRoles: PlayerRole[];
   skills: PlayerSkills;
   asi: number;
+  matchPriority?: 1 | 2 | 3;
   value: number;
   salary: number;
   isForSale: boolean;

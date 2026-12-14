@@ -13,7 +13,7 @@ const playerCategories = [
 ] as const;
 
 const TeamView: React.FC = () => {
-  const { gameState } = useGame();
+  const { gameState, updatePlayer } = useGame();
   const team = gameState.selectedClub ? (getTeamById(gameState.selectedClub.id) ?? gameState.selectedClub) : null;
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const playerDetailsRef = useRef<HTMLDivElement | null>(null);
@@ -98,6 +98,7 @@ const TeamView: React.FC = () => {
                   <th className="p-3 text-left">Rolle</th>
                   <th className="p-3 text-left">Alder</th>
                   <th className="p-3 text-left">ASI</th>
+                  <th className="p-3 text-left">Kampprioritet</th>
                   <th className="p-3 text-left">Værdi</th>
                 </tr>
               </thead>
@@ -105,7 +106,7 @@ const TeamView: React.FC = () => {
                 {playerCategories.map(category => (
                   <React.Fragment key={category.position}>
                     <tr className="border-t bg-gray-100">
-                      <th colSpan={5} scope="rowgroup" className="p-3 text-left">{category.label}</th>
+                      <th colSpan={6} scope="rowgroup" className="p-3 text-left">{category.label}</th>
                     </tr>
                     {players.filter(player => player.position === category.position).map(player => (
                   <tr
@@ -124,6 +125,24 @@ const TeamView: React.FC = () => {
                     <td className="p-3">{ROLE_LABELS[player.primaryRole]}</td>
                     <td className="p-3">{player.age}</td>
                     <td className="p-3 font-bold text-blue-600">{player.asi}</td>
+                    <td className="p-3">
+                      <select
+                        aria-label={`Kampprioritet for ${player.name}`}
+                        value={player.matchPriority ?? ''}
+                        onChange={event => {
+                          const value = event.target.value;
+                          updatePlayer(player.id, {
+                            matchPriority: value === '' ? undefined : Number(value) as 1 | 2 | 3,
+                          });
+                        }}
+                        className="rounded border border-gray-300 bg-white px-2 py-1 text-sm"
+                      >
+                        <option value="">Ingen</option>
+                        <option value="1">1 - Høj</option>
+                        <option value="2">2 - Mellem</option>
+                        <option value="3">3 - Lav</option>
+                      </select>
+                    </td>
                     <td className="p-3">{player.value.toLocaleString('da-DK')}</td>
                   </tr>
                     ))}

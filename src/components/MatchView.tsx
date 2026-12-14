@@ -4,6 +4,7 @@ import {
   calculateSquadStrength,
   getBalancedOpponentStrength,
   getMatchPerformanceRating,
+  selectMatchSquad,
 } from '../data/players';
 import {
   MATCH_TIMELINE,
@@ -296,9 +297,14 @@ const MatchView: React.FC = () => {
     && (playedFixtureIds.has(currentMatch.id) ? playedFixtureIds.size : playedFixtureIds.size + 1) >= fixtures.length
   );
 
-  const squadStrength = useMemo(
-    () => calculateSquadStrength(Object.values(gameState.squad.players)),
+  const matchSquad = useMemo(
+    () => selectMatchSquad(Object.values(gameState.squad.players)),
     [gameState.squad.players],
+  );
+  const matchSquadSize = Object.values(gameState.squad.players).length;
+  const squadStrength = useMemo(
+    () => calculateSquadStrength(matchSquad),
+    [matchSquad],
   );
   const currentOpponent = currentMatch ? getTeamById(currentMatch.opponentId) : null;
   const leftSideIsUser = Boolean(currentMatch?.isHome);
@@ -368,7 +374,7 @@ const MatchView: React.FC = () => {
     : null;
 
   const simulateMatch = (match: ScheduledMatch) => {
-    if (isMatchPlaying || !selectedClub) {
+    if (isMatchPlaying || !selectedClub || matchSquadSize < 8) {
       return;
     }
 
@@ -408,6 +414,10 @@ const MatchView: React.FC = () => {
         <div className="bg-purple-50 border-l-4 border-purple-500 p-4 mb-6 rounded">
           <p className="text-lg font-semibold">Samlet Holdstyrke: <span className="text-purple-600">{squadStrength.overall}</span></p>
           <p className="text-sm text-gray-600">Sæson {gameState.season} • Uge {gameState.week}</p>
+          <p className="mt-1 text-sm text-gray-700">
+            Kamptrup: {matchSquad.length} spillere
+            {matchSquadSize < 8 ? ' • Mindst 8 spillere kræves for at spille kamp' : ''}
+          </p>
           <p className="mt-2 text-sm text-gray-700">Kampformat: 1. halvleg 0–{MATCH_TIMELINE.firstHalfMinutes} min • {MATCH_TIMELINE.halftimeMinutes} minutters pause • 2. halvleg {MATCH_TIMELINE.firstHalfMinutes}–{MATCH_TIMELINE.firstHalfMinutes + MATCH_TIMELINE.secondHalfMinutes} min.</p>
           <div className="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
             <div className="rounded bg-white/70 px-3 py-2">Målmand: <span className="font-bold">{squadStrength.goalkeeping}</span></div>
@@ -658,10 +668,10 @@ const MatchView: React.FC = () => {
 
                         <button
                           onClick={() => simulateMatch(match)}
-                          disabled={isMatchPlaying}
+                          disabled={isMatchPlaying || matchSquadSize < 8}
                           className="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded transition disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed"
                         >
-                          Start Kamp
+                          {matchSquadSize < 8 ? 'Minimum 8 spillere krævet' : 'Start Kamp'}
                         </button>
                       </div>
                     ))}
