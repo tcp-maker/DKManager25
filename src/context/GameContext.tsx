@@ -114,12 +114,20 @@ const createInitialGameState = (): GameState => ({
   economy: createDefaultEconomyState(null, 3000),
 });
 
+const STARTING_BUDGET_BY_LEAGUE: Record<string, number> = {
+  Superliga: 15000000,
+  '1. division': 12000000,
+  '2. division': 9000000,
+  '3. division': 6000000,
+};
+
 export const createNewClubGameState = (club: Club): GameState => {
   const resolvedClub = getTeamById(club.id) ?? club;
   const initialState = createInitialGameState();
   return reconcileGameState({
     ...initialState,
     selectedClub: resolvedClub,
+    budget: STARTING_BUDGET_BY_LEAGUE[resolvedClub.league] ?? initialState.budget,
     squad: { clubId: resolvedClub.id, players: {} },
     transferMarket: {
       ...initialState.transferMarket,

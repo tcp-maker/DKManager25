@@ -30,15 +30,20 @@ afterEach(() => {
 });
 
 describe('club and squad save migration', () => {
-  it('starts a new club with an empty squad, a 10 million kr budget and its players on the market', () => {
-    const state = createNewClubGameState(club);
+  it('starts new clubs with league-based budgets, empty squads and their players on the market', () => {
+    const startingBudgets = [15000000, 12000000, 9000000, 6000000];
 
-    assert.equal(state.budget, 10000000);
-    assert.deepEqual(state.squad, { clubId: club.id, players: {} });
-    for (const player of Object.values(getTeamSquadRecord(club))) {
-      assert.equal(state.transferMarket[player.id]?.id, player.id);
+    for (const [index, league] of LEAGUES.entries()) {
+      const selectedClub = league.teams[0];
+      const state = createNewClubGameState(selectedClub);
+
+      assert.equal(state.budget, startingBudgets[index], league.name);
+      assert.deepEqual(state.squad, { clubId: selectedClub.id, players: {} });
+      for (const player of Object.values(getTeamSquadRecord(selectedClub))) {
+        assert.equal(state.transferMarket[player.id]?.id, player.id);
+      }
+      assert.ok(Object.keys(state.transferMarket).length >= MAX_SQUAD_SIZE);
     }
-    assert.ok(Object.keys(state.transferMarket).length >= MAX_SQUAD_SIZE);
   });
 
   it('caps purchases at 20 players and prevents match results with fewer than eight', () => {

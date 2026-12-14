@@ -10,6 +10,7 @@ import {
   TRANSFER_MARKET_PLAYERS,
   TRANSFER_CATEGORIES,
   calculateASI,
+  calculateSquadStrength,
   getDeterministicPlayerName,
   getTeamSquad,
   playerMatchesTransferCategory,
@@ -30,6 +31,16 @@ const normalizeSeedName = (name: string) =>
     .toLocaleLowerCase('da-DK');
 
 describe('team-specific squad generation', () => {
+  it('reports zero strength for an empty squad', () => {
+    assert.deepEqual(calculateSquadStrength([]), {
+      goalkeeping: 0,
+      defense: 0,
+      midfield: 0,
+      attack: 0,
+      overall: 0,
+    });
+  });
+
   it('normalizes every non-finite player numeric field without poisoning calculations', () => {
     const source = TRANSFER_MARKET_PLAYERS[0];
     for (const value of [NaN, Infinity, -Infinity]) {

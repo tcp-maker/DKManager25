@@ -79,14 +79,14 @@ const EconomyView: React.FC = () => {
     [gameState.economy.transactions, gameState.season],
   );
   const timeline = useMemo(
-    () => calculateEconomyTimeline(gameState.economy.transactions),
-    [gameState.economy.transactions],
+    () => calculateEconomyTimeline(seasonTransactions),
+    [seasonTransactions],
   );
   const incomeByCategory = Object.entries(sumByCategory(seasonTransactions, 'income'))
     .sort(([, leftAmount], [, rightAmount]) => (rightAmount ?? 0) - (leftAmount ?? 0)) as Array<[EconomyTransactionCategory, number]>;
   const expenseByCategory = Object.entries(sumByCategory(seasonTransactions, 'expense'))
     .sort(([, leftAmount], [, rightAmount]) => (rightAmount ?? 0) - (leftAmount ?? 0)) as Array<[EconomyTransactionCategory, number]>;
-  const recentTransactions = [...gameState.economy.transactions].reverse().slice(0, 10);
+  const recentTransactions = [...seasonTransactions].reverse().slice(0, 10);
   const loanOffer = calculateLoanOffer({
     selectedClub,
     cash: gameState.budget,
@@ -132,7 +132,7 @@ const EconomyView: React.FC = () => {
           <p>Muligt nyt lån: <span className="font-semibold">{formatCurrency(loanOffer.amount)}</span></p>
           <p>Maksimal samlet gæld: <span className="font-semibold">{formatCurrency(loanOffer.maxDebt)}</span></p>
           <p>Forventet basisindtægt næste uge: <span className="font-semibold">{formatCurrency(projectedIncome)}</span></p>
-          <p>Uger med bogført historik: <span className="font-semibold">{timeline.length}</span></p>
+          <p>Uger med historik i sæsonen: <span className="font-semibold">{timeline.length}</span></p>
         </div>
         <button
           type="button"
@@ -221,7 +221,7 @@ const EconomyView: React.FC = () => {
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <h2 className="mb-4 text-2xl font-bold">Seneste transaktioner</h2>
         {recentTransactions.length === 0 ? (
-          <p className="text-sm text-gray-500">Der er endnu ingen transaktioner i regnskabet.</p>
+          <p className="text-sm text-gray-500">Der er endnu ingen transaktioner i regnskabet for denne sæson.</p>
         ) : (
           <div className="space-y-3">
             {recentTransactions.map(transaction => (

@@ -1,7 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useGame } from '../context/GameContext';
 import { calculateAttendanceEstimate, calculateSquadValue, formatCurrency, TICKET_PRICE } from '../lib/economy';
+import {
+  getFacilityUpgradeCost,
+  getMedicalMatchBonus,
+  getTrainingMatchBonus,
+  MAX_FACILITY_LEVEL,
+  MEDICAL_FACILITY_COSTS,
+  TRAINING_FACILITY_COSTS,
+} from '../lib/facilities';
 import type { BoardStatusLevel } from '../types/economy';
+import ConfirmAction from './ConfirmAction';
 import TeamBadge from './TeamBadge';
 
 const boardToneClasses: Record<BoardStatusLevel, string> = {
@@ -12,7 +21,8 @@ const boardToneClasses: Record<BoardStatusLevel, string> = {
 };
 
 const ClubView: React.FC = () => {
-  const { gameState } = useGame();
+  const { gameState, upgradeTrainingFacility, upgradeMedicalFacility } = useGame();
+  const [facilityStatusMessage, setFacilityStatusMessage] = useState<string | null>(null);
   const selectedClub = gameState.selectedClub;
   const squadValue = calculateSquadValue(gameState.squad.players);
   const attendance = calculateAttendanceEstimate(
@@ -20,6 +30,22 @@ const ClubView: React.FC = () => {
   );
   const formatAttendance = (value: number) => value.toLocaleString('da-DK', { maximumFractionDigits: 0 });
   const occupancyLabel = attendance.average === null ? 'Aktuel estimeret belægning' : 'Estimeret gennemsnitlig belægning';
+  const trainingCost = getFacilityUpgradeCost(gameState.trainingFacilityLevel, TRAINING_FACILITY_COSTS);
+  const medicalCost = getFacilityUpgradeCost(gameState.medicalFacilityLevel, MEDICAL_FACILITY_COSTS);
+
+  const handleTrainingUpgrade = (): string | null => {
+    const error = upgradeTrainingFacility();
+    if (error) return error;
+    setFacilityStatusMessage(`Træningsanlægget blev opgraderet til niveau ${Math.min(MAX_FACILITY_LEVEL, gameState.trainingFacilityLevel + 1)}.`);
+    return null;
+  };
+
+  const handleMedicalUpgrade = (): string | null => {
+    const error = upgradeMedicalFacility();
+    if (error) return error;
+    setFacilityStatusMessage(`Det medicinske anlæg blev opgraderet til niveau ${Math.min(MAX_FACILITY_LEVEL, gameState.medicalFacilityLevel + 1)}.`);
+    return null;
+  };
 
   return (
     <div className="p-4 max-w-6xl mx-auto">
@@ -77,6 +103,82 @@ const ClubView: React.FC = () => {
               </ul>
             ) : (
               <p className="text-sm">Ingen ekstra begrænsninger.</p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="club-facilities-title" className="mb-6 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+        <h2 id="club-facilities-title" className="mb-4 text-2xl font-bold">Klubfaciliteter</h2>
+        {facilityStatusMessage && (
+          <div role="status" className="mb-4 rounded border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+            {facilityStatusMessage}
+          </div>
+        )}
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="rounded-lg border border-gray-200 p-6">
+            <h3 className="mb-4 text-xl font-bold">🏋️ Træningsanlæg</h3>
+            <p className="text-sm text-gray-600">Facilitetsstandard</p>
+            <div className="mt-1 flex gap-1">
+              {[1, 2, 3, 4, 5].map(level => (
+                <div
+                  key={level}
+                  className={`h-6 w-6 rounded ${level <= gameState.trainingFacilityLevel ? 'bg-blue-500' : 'bg-gray-300'}`}
+                />
+              ))}
+            </div>
+            <p className="mt-2 text-sm font-semibold text-blue-700">
+              Niveau {gameState.trainingFacilityLevel}/{MAX_FACILITY_LEVEL} • {getTrainingMatchBonus(gameState.trainingFacilityLevel).toFixed(1)} kampbonus
+            </p>
+            <p className="my-3 text-sm text-gray-700">Øger chance for sejr og stabiliserer holdets præstationer i kamp.</p>
+            {trainingCost ? (
+              <ConfirmAction
+                label={`Opgrader træningsanlæg (${trainingCost.toLocaleString('da-DK')} kr)`}
+                confirmLabel="Bekræft opgradering"
+                confirmMessage={`Opgrader træningsanlægget fra niveau ${gameState.trainingFacilityLevel} til ${gameState.trainingFacilityLevel + 1} for ${trainingCost.toLocaleString('da-DK')} kr?`}
+                onConfirm={handleTrainingUpgrade}
+                disabled={gameState.budget < trainingCost}
+                disabledMessage={`Du mangler ${(trainingCost - gameState.budget).toLocaleString('da-DK')} kr.`}
+                buttonClassName="bg-blue-600 hover:bg-blue-700 text-white"
+                confirmButtonClassName="bg-blue-700 hover:bg-blue-800 text-white"
+              />
+            ) : (
+              <button type="button" className="w-full cursor-not-allowed rounded bg-gray-300 px-4 py-3 font-bold text-gray-600" disabled>
+                Maksimum niveau nået
+              </button>
+            )}
+          </div>
+
+          <div className="rounded-lg border border-gray-200 p-6">
+            <h3 className="mb-4 text-xl font-bold">🏥 Medicinsk anlæg</h3>
+            <p className="text-sm text-gray-600">Facilitetsstandard</p>
+            <div className="mt-1 flex gap-1">
+              {[1, 2, 3, 4, 5].map(level => (
+                <div
+                  key={level}
+                  className={`h-6 w-6 rounded ${level <= gameState.medicalFacilityLevel ? 'bg-green-500' : 'bg-gray-300'}`}
+                />
+              ))}
+            </div>
+            <p className="mt-2 text-sm font-semibold text-green-700">
+              Niveau {gameState.medicalFacilityLevel}/{MAX_FACILITY_LEVEL} • {getMedicalMatchBonus(gameState.medicalFacilityLevel).toFixed(1)} stabilitetsbonus
+            </p>
+            <p className="my-3 text-sm text-gray-700">Øger chance for uafgjort og begrænser sandsynligheden for en dårlig kamp.</p>
+            {medicalCost ? (
+              <ConfirmAction
+                label={`Opgrader medicinsk anlæg (${medicalCost.toLocaleString('da-DK')} kr)`}
+                confirmLabel="Bekræft opgradering"
+                confirmMessage={`Opgrader det medicinske anlæg fra niveau ${gameState.medicalFacilityLevel} til ${gameState.medicalFacilityLevel + 1} for ${medicalCost.toLocaleString('da-DK')} kr?`}
+                onConfirm={handleMedicalUpgrade}
+                disabled={gameState.budget < medicalCost}
+                disabledMessage={`Du mangler ${(medicalCost - gameState.budget).toLocaleString('da-DK')} kr.`}
+                buttonClassName="bg-green-600 hover:bg-green-700 text-white"
+                confirmButtonClassName="bg-green-700 hover:bg-green-800 text-white"
+              />
+            ) : (
+              <button type="button" className="w-full cursor-not-allowed rounded bg-gray-300 px-4 py-3 font-bold text-gray-600" disabled>
+                Maksimum niveau nået
+              </button>
             )}
           </div>
         </div>

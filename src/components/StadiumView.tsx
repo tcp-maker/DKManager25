@@ -1,17 +1,9 @@
 import React, { useState } from 'react';
 import ConfirmAction from './ConfirmAction';
 import { useGame } from '../context/GameContext';
-import {
-  getFacilityUpgradeCost,
-  getMedicalMatchBonus,
-  getTrainingMatchBonus,
-  MAX_FACILITY_LEVEL,
-  MEDICAL_FACILITY_COSTS,
-  TRAINING_FACILITY_COSTS,
-} from '../lib/facilities';
 
 const StadiumView: React.FC = () => {
-  const { gameState, upgradeStadium, upgradeTrainingFacility, upgradeMedicalFacility } = useGame();
+  const { gameState, upgradeStadium } = useGame();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const weeklyRevenue = Math.min(gameState.fanCount, gameState.stadiumCapacity) * 150;
@@ -30,23 +22,6 @@ const StadiumView: React.FC = () => {
 
     upgradeStadium();
     setStatusMessage('Stadionet blev udvidet med 2.500 pladser.');
-    return null;
-  };
-
-  const trainingCost = getFacilityUpgradeCost(gameState.trainingFacilityLevel, TRAINING_FACILITY_COSTS);
-  const medicalCost = getFacilityUpgradeCost(gameState.medicalFacilityLevel, MEDICAL_FACILITY_COSTS);
-
-  const handleTrainingUpgrade = (): string | null => {
-    const error = upgradeTrainingFacility();
-    if (error) return error;
-    setStatusMessage(`Træningsanlægget blev opgraderet til niveau ${Math.min(MAX_FACILITY_LEVEL, gameState.trainingFacilityLevel + 1)}.`);
-    return null;
-  };
-
-  const handleMedicalUpgrade = (): string | null => {
-    const error = upgradeMedicalFacility();
-    if (error) return error;
-    setStatusMessage(`Det medicinske anlæg blev opgraderet til niveau ${Math.min(MAX_FACILITY_LEVEL, gameState.medicalFacilityLevel + 1)}.`);
     return null;
   };
 
@@ -142,85 +117,6 @@ const StadiumView: React.FC = () => {
           buttonClassName="bg-blue-600 hover:bg-blue-700 text-white"
           confirmButtonClassName="bg-blue-700 hover:bg-blue-800 text-white"
         />
-      </div>
-
-      {/* Facilities */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-        {/* Training Facility */}
-        <div className="bg-white border border-gray-200 rounded-lg p-6">
-          <h3 className="text-xl font-bold mb-4">🏋️ Træningsanlæg</h3>
-          <div className="space-y-3">
-            <div>
-              <p className="text-sm text-gray-600">Facilitets Standard</p>
-              <div className="flex gap-1 mt-1">
-                {[1, 2, 3, 4, 5].map(i => (
-                  <div
-                    key={i}
-                    className={`w-6 h-6 rounded ${i <= gameState.trainingFacilityLevel ? 'bg-blue-500' : 'bg-gray-300'}`}
-                  />
-                ))}
-              </div>
-              <p className="mt-2 text-sm font-semibold text-blue-700">
-                Niveau {gameState.trainingFacilityLevel}/{MAX_FACILITY_LEVEL} • {getTrainingMatchBonus(gameState.trainingFacilityLevel).toFixed(1)} kampbonus
-              </p>
-            </div>
-            <p className="text-sm text-gray-700">Øger chance for sejr og stabiliserer holdets præstationer i kamp.</p>
-            {trainingCost ? (
-              <ConfirmAction
-                label={`Opgrader anlæg (${trainingCost.toLocaleString('da-DK')} kr)`}
-                confirmLabel="Bekræft opgradering"
-                confirmMessage={`Opgrader træningsanlægget fra niveau ${gameState.trainingFacilityLevel} til ${gameState.trainingFacilityLevel + 1} for ${trainingCost.toLocaleString('da-DK')} kr?`}
-                onConfirm={handleTrainingUpgrade}
-                disabled={gameState.budget < trainingCost}
-                disabledMessage={`Du mangler ${(trainingCost - gameState.budget).toLocaleString('da-DK')} kr.`}
-                buttonClassName="bg-blue-600 hover:bg-blue-700 text-white"
-                confirmButtonClassName="bg-blue-700 hover:bg-blue-800 text-white"
-              />
-            ) : (
-              <button type="button" className="w-full bg-gray-300 text-gray-600 font-bold py-2 px-4 rounded cursor-not-allowed" disabled>
-                Maksimum niveau nået
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Medical Facility */}
-        <div className="bg-white border border-gray-200 rounded-lg p-6">
-          <h3 className="text-xl font-bold mb-4">🏥 Medicinsk Facility</h3>
-          <div className="space-y-3">
-            <div>
-              <p className="text-sm text-gray-600">Facilitets Standard</p>
-              <div className="flex gap-1 mt-1">
-                {[1, 2, 3, 4, 5].map(i => (
-                  <div
-                    key={i}
-                    className={`w-6 h-6 rounded ${i <= gameState.medicalFacilityLevel ? 'bg-green-500' : 'bg-gray-300'}`}
-                  />
-                ))}
-              </div>
-              <p className="mt-2 text-sm font-semibold text-green-700">
-                Niveau {gameState.medicalFacilityLevel}/{MAX_FACILITY_LEVEL} • {getMedicalMatchBonus(gameState.medicalFacilityLevel).toFixed(1)} stabilitetsbonus
-              </p>
-            </div>
-            <p className="text-sm text-gray-700">Øger chance for uafgjort og begrænser sandsynligheden for en dårlig kamp.</p>
-            {medicalCost ? (
-              <ConfirmAction
-                label={`Opgrader anlæg (${medicalCost.toLocaleString('da-DK')} kr)`}
-                confirmLabel="Bekræft opgradering"
-                confirmMessage={`Opgrader det medicinske anlæg fra niveau ${gameState.medicalFacilityLevel} til ${gameState.medicalFacilityLevel + 1} for ${medicalCost.toLocaleString('da-DK')} kr?`}
-                onConfirm={handleMedicalUpgrade}
-                disabled={gameState.budget < medicalCost}
-                disabledMessage={`Du mangler ${(medicalCost - gameState.budget).toLocaleString('da-DK')} kr.`}
-                buttonClassName="bg-green-600 hover:bg-green-700 text-white"
-                confirmButtonClassName="bg-green-700 hover:bg-green-800 text-white"
-              />
-            ) : (
-              <button type="button" className="w-full bg-gray-300 text-gray-600 font-bold py-2 px-4 rounded cursor-not-allowed" disabled>
-                Maksimum niveau nået
-              </button>
-            )}
-          </div>
-        </div>
       </div>
 
       {/* Fan Engagement */}

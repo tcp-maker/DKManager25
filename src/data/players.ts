@@ -390,7 +390,7 @@ export const getPlayerAreaStrengths = (player: Player): Omit<SquadStrength, 'ove
 
 export const calculateSquadStrength = (players: Player[]): SquadStrength => {
   if (players.length === 0) {
-    return { goalkeeping: 70, defense: 70, midfield: 70, attack: 70, overall: 70 };
+    return { goalkeeping: 0, defense: 0, midfield: 0, attack: 0, overall: 0 };
   }
 
   const totals = players.reduce(

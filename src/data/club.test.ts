@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import App from '../App';
 import ClubView from '../components/ClubView';
 import EconomyView from '../components/EconomyView';
+import StadiumView from '../components/StadiumView';
 import { GameProvider } from '../context/GameContext';
 import {
   calculateAttendanceEstimate,
@@ -132,7 +133,11 @@ describe('club and economy navigation', () => {
 
 describe('club/squad presentation with an existing saved squad', () => {
   const economyOnlySections = /Finansiering|Sæsonbalance|Kassebeholdning|Lønmasse|Seneste transaktioner/;
-  const renderSaved = (component: React.ComponentType, location?: { hash: string; pathname: string }) => {
+  const renderSaved = (
+    component: React.ComponentType,
+    location?: { hash: string; pathname: string },
+    transactions: EconomyTransaction[] = [],
+  ) => {
     const club = LEAGUES[0].teams[0];
     const player = { ...Object.values(getTeamSquadRecord(club))[0], name: 'Gemt transferspiller', value: 123456 };
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -145,7 +150,7 @@ describe('club/squad presentation with an existing saved squad', () => {
       value: { getItem: () => JSON.stringify({
         selectedClub: club, squad: { clubId: club.id, players: { [player.id]: player } },
         budget: -200, season: 2, week: 3,
-        economy: { ...createDefaultEconomyState(club, 3000), transactions: [] },
+        economy: { ...createDefaultEconomyState(club, 3000), transactions },
       }) },
     });
     try {
@@ -193,11 +198,21 @@ describe('club/squad presentation with an existing saved squad', () => {
     assert.doesNotMatch(markup, /Stadionaktivitet|stadium-occupancy/);
   });
 
+  it('limits the economy ledger and history to the current season', () => {
+    const markup = renderSaved(EconomyView, undefined, [
+      transaction({ id: 'old-season', season: 1, description: 'Gammel sæsonspost' }),
+      transaction({ id: 'current-season', season: 2, description: 'Aktuel sæsonspost' }),
+    ]);
+
+    assert.match(markup, /Aktuel sæsonspost/);
+    assert.doesNotMatch(markup, /Gammel sæsonspost/);
+  });
+
   it('keeps the board summary and club identity alongside honest attendance labels', () => {
     const markup = renderSaved(ClubView);
     const headings = [...markup.matchAll(/<h[12]\b[^>]*>(.*?)<\/h[12]>/g)]
       .map(([, heading]) => heading);
-    assert.deepEqual(headings, ['Klub', 'Bestyrelse: Presset', 'Stadionaktivitet']);
+    assert.deepEqual(headings, ['Klub', 'Bestyrelse: Presset', 'Klubfaciliteter', 'Stadionaktivitet']);
     assert.match(markup, new RegExp(LEAGUES[0].teams[0].name));
     assert.match(markup, /Sæson 2 • Uge 3/);
     assert.match(markup, /Stadionværdi: 3\.800\.000 kr/);
@@ -209,7 +224,17 @@ describe('club/squad presentation with an existing saved squad', () => {
     assert.match(markup, /Endnu ingen tilskuerhistorik/);
     assert.match(markup, /<progress[^>]*max="100"[^>]*value=/);
     assert.match(markup, /for="stadium-occupancy"/);
+    assert.match(markup, /Træningsanlæg/);
+    assert.match(markup, /Medicinsk anlæg/);
     assert.doesNotMatch(markup, economyOnlySections);
+  });
+
+  it('keeps club facilities on the club page and stadium expansion on the stadium page', () => {
+    const clubMarkup = renderSaved(ClubView);
+    const stadiumMarkup = renderSaved(StadiumView);
+    assert.match(clubMarkup, /Klubfaciliteter/);
+    assert.match(stadiumMarkup, /Stadion Udvidelse/);
+    assert.doesNotMatch(stadiumMarkup, /Træningsanlæg|Medicinsk anlæg|Facilitets Standard/);
   });
 
   it('renders distinct full-width pages and marks the active main menu destination for direct links', () => {
