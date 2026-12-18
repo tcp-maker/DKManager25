@@ -18,6 +18,7 @@ import {
   MATCH_FORMATION_POSITIONS,
   normalizePlayerRecord,
   normalizeTransferMarket,
+  SKILL_KEYS,
 } from '../data/players';
 import {
   calculateBoardStatus,
@@ -478,10 +479,14 @@ export const updateOwnedPlayer = (state: GameState, playerId: string, updates: P
     ? Math.max(1, Math.min(100, Math.round(merged.asi)))
     : existing.asi;
   if (merged.skills) {
-    merged.skills = Object.fromEntries(Object.entries(merged.skills).map(([key, value]) => [
-      key,
-      Number.isFinite(value) ? Math.max(1, Math.min(100, Math.round(value))) : existing.skills[key as keyof typeof existing.skills],
-    ])) as Player['skills'];
+    const normalizedSkills = { ...merged.skills };
+    for (const key of SKILL_KEYS) {
+      const value = merged.skills[key];
+      normalizedSkills[key] = Number.isFinite(value)
+        ? Math.max(1, Math.min(100, Math.round(value)))
+        : existing.skills[key];
+    }
+    merged.skills = normalizedSkills;
   }
   return reconcileGameState({
     ...state,
