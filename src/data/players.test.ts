@@ -11,6 +11,7 @@ import {
   TRANSFER_CATEGORIES,
   calculateASI,
   calculateSquadStrength,
+  getCalibratedMatchPerformanceRating,
   getDeterministicPlayerName,
   getTeamSquad,
   playerMatchesTransferCategory,
@@ -31,6 +32,34 @@ const normalizeSeedName = (name: string) =>
     .toLocaleLowerCase('da-DK');
 
 describe('team-specific squad generation', () => {
+  it('calibrates each default lineup to its club rating for home and away matches', () => {
+    for (const team of allTeams) {
+      const baselineStrength = calculateSquadStrength(selectMatchSquad(getTeamSquad(team)));
+
+      assert.equal(
+        getCalibratedMatchPerformanceRating(baselineStrength, baselineStrength, team.baseRating, true),
+        team.baseRating + 3,
+        `${team.id} home rating should include only the standard home advantage`,
+      );
+      assert.equal(
+        getCalibratedMatchPerformanceRating(baselineStrength, baselineStrength, team.baseRating, false),
+        team.baseRating,
+        `${team.id} away rating should match its club rating`,
+      );
+    }
+  });
+
+  it('keeps lineup quality differences after calibrating to club rating', () => {
+    const team = allTeams.find(candidate => candidate.id === 'frem')!;
+    const baselineStrength = calculateSquadStrength(selectMatchSquad(getTeamSquad(team)));
+    const strongerStrength = { ...baselineStrength, midfield: baselineStrength.midfield + 10 };
+
+    assert.equal(
+      getCalibratedMatchPerformanceRating(strongerStrength, baselineStrength, team.baseRating, false),
+      team.baseRating + 3,
+    );
+  });
+
   it('reports zero strength for an empty squad', () => {
     assert.deepEqual(calculateSquadStrength([]), {
       goalkeeping: 0,

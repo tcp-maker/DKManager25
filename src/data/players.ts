@@ -497,6 +497,16 @@ export const getMatchPerformanceRating = (strength: SquadStrength, isHome: boole
     (isHome ? 3 : 0)
   );
 
+export const getCalibratedMatchPerformanceRating = (
+  strength: SquadStrength,
+  baselineStrength: SquadStrength,
+  clubRating: number,
+  isHome: boolean,
+) =>
+  clubRating
+  + getMatchPerformanceRating(strength, isHome)
+  - getMatchPerformanceRating(baselineStrength, false);
+
 export const getTopAndBottomSkills = (player: Player, limit = 3) => {
   const sortedSkills = SKILL_KEYS
     .map(skill => ({ key: skill, label: SKILL_LABELS[skill], value: player.skills[skill] }))

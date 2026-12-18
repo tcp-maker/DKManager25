@@ -3,8 +3,10 @@ import { useGame } from '../context/GameContext';
 import { MIN_MATCH_SQUAD_SIZE } from '../types/squads';
 import {
   calculateSquadStrength,
+  getCalibratedMatchPerformanceRating,
   getBalancedOpponentStrength,
   getMatchPerformanceRating,
+  getTeamSquad,
   MATCH_FORMATION_POSITIONS,
   selectMatchSquad,
 } from '../data/players';
@@ -339,6 +341,12 @@ const MatchView: React.FC = () => {
     () => calculateSquadStrength(matchSquad),
     [matchSquad],
   );
+  const baselineSquadStrength = useMemo(
+    () => selectedClub
+      ? calculateSquadStrength(selectMatchSquad(getTeamSquad(selectedClub)))
+      : null,
+    [selectedClub],
+  );
 
   useEffect(() => {
     if (matchSquadSize === 0 && squadPlayers.length >= MIN_MATCH_SQUAD_SIZE) {
@@ -413,18 +421,30 @@ const MatchView: React.FC = () => {
     : null;
 
   const simulateMatch = (match: ScheduledMatch) => {
-    if (isMatchPlaying || !selectedClub || matchSquadSize < MIN_MATCH_SQUAD_SIZE) {
+    if (isMatchPlaying || !selectedClub || !baselineSquadStrength || matchSquadSize < MIN_MATCH_SQUAD_SIZE) {
       return;
     }
 
     const opponentStrength = getBalancedOpponentStrength(match.opponentRating);
+    const userHomeRating = getCalibratedMatchPerformanceRating(
+      squadStrength,
+      baselineSquadStrength,
+      selectedClub.baseRating,
+      true,
+    );
+    const userAwayRating = getCalibratedMatchPerformanceRating(
+      squadStrength,
+      baselineSquadStrength,
+      selectedClub.baseRating,
+      false,
+    );
     const homeTeamName = match.isHome ? selectedClub.name : match.opponent;
     const awayTeamName = match.isHome ? match.opponent : selectedClub.name;
     const homeTeamId = match.isHome ? selectedClub.id : match.opponentId;
     const awayTeamId = match.isHome ? match.opponentId : selectedClub.id;
     const detailedResult = simulateDetailedMatch(
-      match.isHome ? getMatchPerformanceRating(squadStrength, true) : getMatchPerformanceRating(opponentStrength, true),
-      match.isHome ? getMatchPerformanceRating(opponentStrength, false) : getMatchPerformanceRating(squadStrength, false),
+      match.isHome ? userHomeRating : getMatchPerformanceRating(opponentStrength, true),
+      match.isHome ? getMatchPerformanceRating(opponentStrength, false) : userAwayRating,
       homeTeamName,
       awayTeamName,
       undefined,
