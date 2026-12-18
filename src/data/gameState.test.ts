@@ -46,6 +46,19 @@ describe('club and squad save migration', () => {
     }
   });
 
+  it('keeps only unique owned players in the saved starting lineup', () => {
+    const players = getTeamSquadRecord(club);
+    const playerIds = Object.keys(players);
+    const state = loadGameState({
+      selectedClub: club,
+      squad: { clubId: club.id, players },
+      startingLineup: [playerIds[0], playerIds[0], 'missing-player', playerIds[1]],
+    })!;
+
+    assert.deepEqual(state.startingLineup.slice(0, 4), [playerIds[0], '', '', playerIds[1]]);
+    assert.equal(state.startingLineup.length, 11);
+  });
+
   it('caps purchases at 20 players and prevents match results with fewer than eight', () => {
     let state = createNewClubGameState(club);
     state = { ...state, budget: 1000000000 };

@@ -12,7 +12,14 @@ import {
   type ScheduledMatch,
   type SeasonArchiveEntry,
 } from '../data/leagues';
-import { canonicalizePlayerId, getTeamSquadRecord, normalizePlayerRecord, normalizeTransferMarket } from '../data/players';
+import {
+  canonicalizePlayerId,
+  getTeamSquadRecord,
+  MATCH_FORMATION_POSITIONS,
+  normalizePlayerRecord,
+  normalizeTransferMarket,
+  SKILL_KEYS,
+} from '../data/players';
 import {
   calculateBoardStatus,
   calculateDebtInterestRate,
@@ -42,6 +49,7 @@ interface GameState {
   selectedClub: Club | null;
   budget: number;
   squad: SquadState;
+  startingLineup: string[];
   transferMarket: Record<string, Player>;
   fanCount: number;
   stadiumCapacity: number;
@@ -63,6 +71,7 @@ interface GameContextType {
   addPlayer: (player: Player) => boolean;
   sellPlayer: (playerId: string) => void;
   updatePlayer: (playerId: string, updates: Partial<Player>) => void;
+  setStartingLineup: (playerIds: string[]) => void;
   upgradeStadium: () => void;
   upgradeTrainingFacility: () => string | null;
   upgradeMedicalFacility: () => string | null;
@@ -97,10 +106,26 @@ const isSafeInteger = (value: unknown): value is number =>
 const normalizeSavedInteger = (value: unknown, fallback: number, minimum: number) =>
   isSafeInteger(value) && value >= minimum ? value : fallback;
 
+const normalizeStartingLineup = (value: unknown, players: Record<string, Player>): string[] => {
+  const candidates = Array.isArray(value) ? value : [];
+  const usedIds = new Set<string>();
+
+  return MATCH_FORMATION_POSITIONS.map((_, index) => {
+    const playerId = candidates[index];
+    if (typeof playerId !== 'string' || !Object.prototype.hasOwnProperty.call(players, playerId) || usedIds.has(playerId)) {
+      return '';
+    }
+
+    usedIds.add(playerId);
+    return playerId;
+  });
+};
+
 const createInitialGameState = (): GameState => ({
   selectedClub: null,
   budget: 10000000,
   squad: { clubId: '', players: {} },
+  startingLineup: [],
   transferMarket: normalizeTransferMarket(undefined, {}),
   fanCount: 1200,
   stadiumCapacity: 3000,
@@ -283,6 +308,7 @@ const reconcileGameState = (state: GameState): GameState => {
 
   return {
     ...state,
+    startingLineup: normalizeStartingLineup(state.startingLineup, state.squad.players),
     economy: {
       ...state.economy,
       transactions: trimmedTransactions,
@@ -362,6 +388,7 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
       selectedClub,
       budget: isSafeInteger(parsed.budget) ? parsed.budget : initialState.budget,
       squad: { clubId: selectedClub?.id ?? '', players },
+      startingLineup: normalizeStartingLineup(parsed.startingLineup, players),
       transferMarket: normalizeTransferMarket(parsed.transferMarket, players),
       fanCount: normalizeSavedInteger(parsed.fanCount, initialState.fanCount, 0),
       stadiumCapacity: normalizeSavedInteger(parsed.stadiumCapacity, initialState.stadiumCapacity, 1),
@@ -452,10 +479,14 @@ export const updateOwnedPlayer = (state: GameState, playerId: string, updates: P
     ? Math.max(1, Math.min(100, Math.round(merged.asi)))
     : existing.asi;
   if (merged.skills) {
-    merged.skills = Object.fromEntries(Object.entries(merged.skills).map(([key, value]) => [
-      key,
-      Number.isFinite(value) ? Math.max(1, Math.min(100, Math.round(value))) : existing.skills[key as keyof typeof existing.skills],
-    ])) as Player['skills'];
+    const normalizedSkills = { ...merged.skills };
+    for (const key of SKILL_KEYS) {
+      const value = merged.skills[key];
+      normalizedSkills[key] = Number.isFinite(value)
+        ? Math.max(1, Math.min(100, Math.round(value)))
+        : existing.skills[key];
+    }
+    merged.skills = normalizedSkills;
   }
   return reconcileGameState({
     ...state,
@@ -520,6 +551,13 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     }
 
     setGameState(prev => updateOwnedPlayer(prev, playerId, updates));
+  };
+
+  const setStartingLineup = (playerIds: string[]) => {
+    setGameState(prev => ({
+      ...prev,
+      startingLineup: normalizeStartingLineup(playerIds, prev.squad.players),
+    }));
   };
 
   const upgradeStadium = () => {
@@ -898,6 +936,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         addPlayer,
         sellPlayer,
         updatePlayer,
+        setStartingLineup,
         upgradeStadium,
         upgradeTrainingFacility,
         upgradeMedicalFacility,

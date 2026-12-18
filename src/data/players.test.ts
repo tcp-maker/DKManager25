@@ -344,6 +344,9 @@ describe('team-specific squad generation', () => {
     assert.equal(matchSquad.length, 11);
     assert.ok(matchSquad.every(player => prioritized.some(candidate => candidate.id === player.id)));
     assert.equal(matchSquad.filter(player => player.position === 'GK').length, 1);
+    assert.equal(matchSquad.filter(player => player.position === 'DF').length, 4);
+    assert.equal(matchSquad.filter(player => player.position === 'MF').length, 4);
+    assert.equal(matchSquad.filter(player => player.position === 'FW').length, 2);
   });
 
   it('categorizes transfer players by goalkeeper, defender, full-back, wing, midfield and attacking role', () => {
