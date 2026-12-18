@@ -5,6 +5,7 @@ import {
   calculateSquadStrength,
   getBalancedOpponentStrength,
   getMatchPerformanceRating,
+  MATCH_FORMATION_POSITIONS,
   selectMatchSquad,
 } from '../data/players';
 import {
@@ -23,6 +24,7 @@ import {
 } from '../data/leagues';
 import TeamBadge from './TeamBadge';
 import { getMedicalMatchBonus, getTrainingMatchBonus } from '../lib/facilities';
+import type { Player } from '../types/player';
 
 interface PlayedMatchSummary {
   id: string;
@@ -47,6 +49,32 @@ interface LiveMatchState {
 }
 
 const TICK_DURATION_MS = 250;
+const FORMATION_POSITION_LABELS = {
+  GK: 'Målmand',
+  DF: 'Forsvar',
+  MF: 'Midtbane',
+  FW: 'Angreb',
+} as const;
+
+const getRecommendedLineup = (players: Player[]) => {
+  const selected = selectMatchSquad(players);
+  const remaining = [...selected];
+
+  return MATCH_FORMATION_POSITIONS.map(position => {
+    const matchingIndex = remaining.findIndex(player => player.position === position);
+    const selectedIndex = matchingIndex >= 0 ? matchingIndex : remaining.length > 0 ? 0 : -1;
+    if (selectedIndex < 0) {
+      return '';
+    }
+
+    return remaining.splice(selectedIndex, 1)[0].id;
+  });
+};
+
+const getFormationSlotLabel = (position: keyof typeof FORMATION_POSITION_LABELS, index: number) => {
+  const positionNumber = MATCH_FORMATION_POSITIONS.slice(0, index + 1).filter(slot => slot === position).length;
+  return position === 'GK' ? FORMATION_POSITION_LABELS[position] : `${FORMATION_POSITION_LABELS[position]} ${positionNumber}`;
+};
 
 const getPhaseLabel = (phase: LiveMatchPhase, pauseMinute: number, halftimeMinutes: number) => {
   switch (phase) {
@@ -193,7 +221,7 @@ const MatchDetailsPanel = ({
 };
 
 const MatchView: React.FC = () => {
-  const { gameState, handleNextWeek, recordMatchResult } = useGame();
+  const { gameState, handleNextWeek, recordMatchResult, setStartingLineup } = useGame();
   const [activeTab, setActiveTab] = useState<'upcoming' | 'history'>('upcoming');
   const [currentMatch, setCurrentMatch] = useState<ScheduledMatch | null>(null);
   const [matchResult, setMatchResult] = useState<PlayedMatchSummary | null>(null);
@@ -299,15 +327,24 @@ const MatchView: React.FC = () => {
     && (playedFixtureIds.has(currentMatch.id) ? playedFixtureIds.size : playedFixtureIds.size + 1) >= fixtures.length
   );
 
+  const squadPlayers = Object.values(gameState.squad.players);
   const matchSquad = useMemo(
-    () => selectMatchSquad(Object.values(gameState.squad.players)),
-    [gameState.squad.players],
+    () => gameState.startingLineup
+      .map(playerId => gameState.squad.players[playerId])
+      .filter((player): player is NonNullable<typeof player> => Boolean(player)),
+    [gameState.startingLineup, gameState.squad.players],
   );
-  const matchSquadSize = Object.values(gameState.squad.players).length;
+  const matchSquadSize = matchSquad.length;
   const squadStrength = useMemo(
     () => calculateSquadStrength(matchSquad),
     [matchSquad],
   );
+
+  useEffect(() => {
+    if (matchSquadSize === 0 && squadPlayers.length >= MIN_MATCH_SQUAD_SIZE) {
+      setStartingLineup(getRecommendedLineup(squadPlayers));
+    }
+  }, [matchSquadSize, setStartingLineup, squadPlayers]);
   const currentOpponent = currentMatch ? getTeamById(currentMatch.opponentId) : null;
   const leftSideIsUser = Boolean(currentMatch?.isHome);
   const rightSideIsUser = currentMatch ? !currentMatch.isHome : false;
@@ -418,6 +455,12 @@ const MatchView: React.FC = () => {
     });
   };
 
+  const updateLineupSlot = (slotIndex: number, playerId: string) => {
+    const nextLineup = [...gameState.startingLineup];
+    nextLineup[slotIndex] = playerId;
+    setStartingLineup(nextLineup);
+  };
+
   return (
     <div className="p-4 max-w-6xl mx-auto">
       <h1 className="text-3xl font-bold mb-6">Kampe</h1>
@@ -475,6 +518,47 @@ const MatchView: React.FC = () => {
         {activeTab === 'upcoming' && (
           <div role="tabpanel" id="matches-upcoming-panel" aria-labelledby="matches-upcoming-tab" tabIndex={0}>
             <h2 className="text-2xl font-bold mb-4">Kommende Kampe</h2>
+
+            {!isMatchPlaying && !matchResult && selectedClub && (
+              <section aria-labelledby="starting-lineup-heading" className="mb-6 rounded-lg border border-gray-200 bg-white p-4">
+                <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 id="starting-lineup-heading" className="text-xl font-bold">Startopstilling · 4-4-2</h3>
+                  <p className="text-sm text-gray-600">Valgt: {matchSquadSize}/11 · mindst {MIN_MATCH_SQUAD_SIZE} for at spille</p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {MATCH_FORMATION_POSITIONS.map((position, index) => {
+                    const selectedId = gameState.startingLineup[index] ?? '';
+                    const selectedIds = new Set(gameState.startingLineup.filter(Boolean));
+                    const availablePlayers = squadPlayers.filter(player =>
+                      player.id === selectedId || !selectedIds.has(player.id),
+                    );
+
+                    return (
+                      <label key={`${position}-${index}`} className="text-sm font-medium text-gray-700">
+                        {getFormationSlotLabel(position, index)}
+                        <select
+                          aria-label={getFormationSlotLabel(position, index)}
+                          value={selectedId}
+                          disabled={isMatchPlaying}
+                          onChange={event => updateLineupSlot(index, event.target.value)}
+                          className="mt-1 block w-full rounded border border-gray-300 bg-white px-2 py-2"
+                        >
+                          <option value="">Ikke valgt</option>
+                          {availablePlayers.map(player => (
+                            <option key={player.id} value={player.id}>{player.name} · {player.asi} ASI</option>
+                          ))}
+                        </select>
+                      </label>
+                    );
+                  })}
+                </div>
+                {matchSquadSize < MIN_MATCH_SQUAD_SIZE && (
+                  <p role="status" className="mt-3 text-sm font-medium text-red-700">
+                    Vælg mindst {MIN_MATCH_SQUAD_SIZE} spillere for at starte kampen.
+                  </p>
+                )}
+              </section>
+            )}
 
             {matchResult && !isMatchPlaying && (
               <div className="bg-white border-2 border-green-500 rounded-lg p-6 mb-6">

@@ -434,13 +434,18 @@ export const calculateSquadStrength = (players: Player[]): SquadStrength => {
   };
 };
 
-export const selectMatchSquad = (players: Player[], limit = 11): Player[] => {
-  const targets: Record<Player['position'], number> = {
-    GK: 1,
-    DF: 4,
-    MF: 3,
-    FW: 3,
-  };
+export const MATCH_FORMATION_POSITIONS: readonly Player['position'][] = [
+  'GK',
+  'DF', 'DF', 'DF', 'DF',
+  'MF', 'MF', 'MF', 'MF',
+  'FW', 'FW',
+];
+
+export const selectMatchSquad = (players: Player[], limit = MATCH_FORMATION_POSITIONS.length): Player[] => {
+  const targets = MATCH_FORMATION_POSITIONS.reduce<Record<Player['position'], number>>(
+    (counts, position) => ({ ...counts, [position]: counts[position] + 1 }),
+    { GK: 0, DF: 0, MF: 0, FW: 0 },
+  );
   const compareForMatch = (a: Player, b: Player) => {
     const priorityDifference = (a.matchPriority ?? 4) - (b.matchPriority ?? 4);
     if (priorityDifference !== 0) return priorityDifference;
