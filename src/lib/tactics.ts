@@ -1,4 +1,5 @@
 import type { Player, SkillKey } from '../types/player';
+import { isFormation, MIN_FORMATION_RATING_BONUS, MAX_FORMATION_RATING_BONUS, type Formation } from './formationRules';
 
 export const MENTALITIES = ['defensive', 'normal', 'offensive'] as const;
 export type Mentality = typeof MENTALITIES[number];
@@ -6,7 +7,12 @@ export const PLAY_STYLES = ['varied', 'wings', 'central', 'press', 'counter'] as
 export type PlayStyle = typeof PLAY_STYLES[number];
 type SpecialistStyle = Exclude<PlayStyle, 'varied'>;
 export interface Tactics { mentality: Mentality; style: PlayStyle }
-export interface MatchTactics extends Tactics { styleRatingBonus: number }
+export interface MatchTactics extends Tactics {
+  styleRatingBonus: number;
+  formation?: Formation;
+  formationRatingBonus?: number;
+  lineup?: string[];
+}
 export const DEFAULT_TACTICS: Tactics = { mentality: 'normal', style: 'varied' };
 export const MAX_STYLE_RATING_BONUS = 4;
 export const MAX_DRAW_SHIFT = 0.06;
@@ -38,11 +44,22 @@ export const normalizeMatchTactics = (value:unknown): MatchTactics|undefined => 
   if (!isTactics(value)) return undefined;
   const bonus = (value as Partial<MatchTactics>).styleRatingBonus;
   if (typeof bonus !== 'number' || !Number.isFinite(bonus) || Math.abs(bonus)>MAX_STYLE_RATING_BONUS || (value.style==='varied' && bonus!==0)) return undefined;
-  return {...normalizeTactics(value),styleRatingBonus:bonus};
+  const snapshot:MatchTactics={...normalizeTactics(value),styleRatingBonus:bonus};
+  const candidate=value as Partial<MatchTactics>;
+  if(isFormation(candidate.formation)){
+    snapshot.formation=candidate.formation;
+    const formationBonus=candidate.formationRatingBonus;
+    if(typeof formationBonus==='number'&&Number.isFinite(formationBonus)&&formationBonus>=MIN_FORMATION_RATING_BONUS&&formationBonus<=MAX_FORMATION_RATING_BONUS)
+      snapshot.formationRatingBonus=formationBonus;
+    const lineup=candidate.lineup;
+    if(Array.isArray(lineup)&&lineup.length===11&&lineup.every(id=>typeof id==='string'&&id.length<=128)&&
+      new Set(lineup.filter(Boolean)).size===lineup.filter(Boolean).length) snapshot.lineup=[...lineup];
+  }
+  return snapshot;
 };
 
 export type TacticalPosition = 'goalkeeper'|'wide-defense'|'central-defense'|'wide-midfield'|'central-midfield'|'forward';
-/** The slot order is the game's fixed 4-4-2; empty slots never receive credit. */
+/** Legacy 4-4-2 default; active formation slots may override this order. */
 export const TACTICAL_POSITIONS: readonly TacticalPosition[] = [
   'goalkeeper','wide-defense','central-defense','central-defense','wide-defense',
   'wide-midfield','central-midfield','central-midfield','wide-midfield','forward','forward',
@@ -91,10 +108,10 @@ const getSkillFit = (player:Player, style:SpecialistStyle, position:Outfield) =>
 /** Compare the chosen tactical skill mix to the same player's mean tactical skill
  * mix in the assigned slot. This does not re-award raw ASI. Only real starters
  * contribute; vacant slots add no fit and the goalkeeper gets no outfield bonus. */
-export const getStyleRatingBonus = (style:PlayStyle,slots:readonly (Player|undefined)[],neutralRatingDifference:number):number => {
+export const getStyleRatingBonus = (style:PlayStyle,slots:readonly (Player|undefined)[],neutralRatingDifference:number,positions:readonly TacticalPosition[]=TACTICAL_POSITIONS):number => {
   if (style==='varied') return 0;
   let weighted=0,totalWeight=0,filledWeight=0;
-  for (const [index,position] of TACTICAL_POSITIONS.entries()) {
+  for (const [index,position] of positions.entries()) {
     if (position==='goalkeeper') continue;
     const player=slots[index],weight=RULES[style][position].weight;
     totalWeight+=weight;

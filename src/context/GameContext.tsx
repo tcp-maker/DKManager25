@@ -63,6 +63,7 @@ import { completeLeagueSeason } from '../data/promotion';
 import { CUP_ROUND_NAMES, buildCupRoundRecords, createCupSeason, getCupFixture, normalizeCupRound, normalizeCupSeasons, roundForWeek, type CupRecord, type CupSeason } from '../data/cup';
 import { getShootoutScore, isPenaltyZone, penaltyKey, replayShootout, type PenaltyZone } from '../lib/penalties';
 import { isCareerComplete, isGameOver, MAX_CAREER_SEASONS } from '../lib/career';
+import { DEFAULT_FORMATION, getFormationSlots, getFormationRatingEffect, getFormationAttackDefenseShift, isFormation, normalizeFormation, recommendLineup, type Formation } from '../lib/formations';
 import { DEFAULT_TACTICS, getStyleRatingBonus, isTactics, normalizeTactics, type Tactics, type MatchTactics } from '../lib/tactics';
 import { changePlaybackSpeed, DEFAULT_MATCH_SPEED, getElapsedMatchMs, isMatchSpeed,
   MATCH_CLOCK_POLL_MS, MATCH_TICK_DURATION_MS, normalizeMatchPlayback, normalizeMatchSpeed,
@@ -94,6 +95,7 @@ export interface GameState {
   budget: number;
   squad: SquadState;
   startingLineup: string[];
+  formation: Formation;
   transferMarket: Record<string, Player>;
   fanCount: number;
   stadiumCapacity: number;
@@ -123,6 +125,7 @@ interface GameContextType {
   sellPlayer: (playerId: string) => boolean;
   updatePlayer: (playerId: string, updates: Partial<Player>) => void;
   setStartingLineup: (playerIds: string[]) => void;
+  setFormation: (formation: Formation) => string | null;
   upgradeStadium: () => void;
   upgradeTrainingFacility: () => string | null;
   upgradeMedicalFacility: () => string | null;
@@ -193,6 +196,7 @@ const createInitialGameState = (): GameState => ({
   budget: DEFAULT_STARTING_BUDGET,
   squad: { clubId: '', players: {} },
   startingLineup: [],
+  formation: DEFAULT_FORMATION,
   transferMarket: normalizeTransferMarket(undefined, {}),
   fanCount: 1200,
   stadiumCapacity: 3000,
@@ -551,7 +555,7 @@ const normalizePendingMatch = (state: GameState, raw: unknown): PendingMatch | n
 };
 
 /** Calculate the exact setup used by the match engine, also used in the live
- * pre-match UI. Position fits are based on the ordered 4-4-2 slots. */
+ * pre-match UI. Position fits are based on the selected formation slots. */
 export const getMatchTacticalSetup = (state: GameState, fixture: ScheduledMatch) => {
   const selectedClub=state.selectedClub;
   if (!selectedClub) return null;
@@ -570,14 +574,17 @@ export const getMatchTacticalSetup = (state: GameState, fixture: ScheduledMatch)
   // Matchup uses the neutral rating difference: venue, facilities and coach
   // still affect overall match probabilities but are not a free tactical bonus.
   const neutralDifference=userRating-(fixture.isHome?3:0)-opponentRating+(!fixture.isHome?3:0);
-  const styleRatingBonus=getStyleRatingBonus(tactics.style,slots,neutralDifference);
-  const snapshot:MatchTactics={...tactics,styleRatingBonus};
+  const formation=normalizeFormation(state.formation);
+  const formationRatingBonus=getFormationRatingEffect(formation,slots,strength,neutralDifference);
+  const styleRatingBonus=getStyleRatingBonus(tactics.style,slots,neutralDifference,
+    getFormationSlots(formation).map(slot=>slot.tacticalPosition));
+  const snapshot:MatchTactics={...tactics,styleRatingBonus,formation,formationRatingBonus,lineup:ids};
   const homeRating=fixture.isHome?userRating:opponentRating;
   const awayRating=fixture.isHome?opponentRating:userRating;
   const modifiers:MatchFacilityModifiers={
-    ...(fixture.isHome ? {homeRatingBonus:bonus+styleRatingBonus,homeDrawBonus:drawBonus}
-      : {awayRatingBonus:bonus+styleRatingBonus,awayDrawBonus:drawBonus}),
-    tacticalMentality:{team:fixture.isHome?'home':'away',mentality:tactics.mentality,attackDefenseBalance:strength.attack-strength.defense},
+    ...(fixture.isHome ? {homeRatingBonus:bonus+styleRatingBonus+formationRatingBonus,homeDrawBonus:drawBonus}
+      : {awayRatingBonus:bonus+styleRatingBonus+formationRatingBonus,awayDrawBonus:drawBonus}),
+    tacticalMentality:{team:fixture.isHome?'home':'away',mentality:tactics.mentality,attackDefenseBalance:strength.attack-strength.defense+getFormationAttackDefenseShift(formation)},
   };
   const probabilities=getMatchProbabilities(homeRating,awayRating,modifiers);
   return {homeRating,awayRating,modifiers,snapshot,probabilities:{
@@ -710,6 +717,7 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
       budget: isSafeInteger(parsed.budget) ? parsed.budget : initialState.budget,
       squad: { clubId: selectedClub?.id ?? '', players },
       startingLineup: normalizeStartingLineup(parsed.startingLineup, players),
+      formation: selectedClub ? normalizeFormation(parsed.formation) : DEFAULT_FORMATION,
       transferMarket: normalizeTransferMarket(parsed.transferMarket, players),
       fanCount: normalizeSavedInteger(parsed.fanCount, initialState.fanCount, 0),
       stadiumCapacity: normalizeSavedInteger(parsed.stadiumCapacity, initialState.stadiumCapacity, 1),
@@ -914,10 +922,20 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
   };
 
   const setStartingLineup = (playerIds: string[]) => {
-    setGameState(prev => isGameOver(prev) ? prev : ({
+    setGameState(prev => !canChangeTactics(prev) ? prev : ({
       ...prev,
       startingLineup: normalizeStartingLineup(playerIds, prev.squad.players),
     }));
+  };
+
+  const setFormation = (formation:Formation):string|null => {
+    const prev=stateRef.current;
+    if(!isFormation(formation))return 'Vælg en gyldig formation.';
+    if(!canChangeTactics(prev))return 'Formationen er låst indtil næste kamp.';
+    if(formation!==prev.formation){
+      setGameState({...prev,formation,startingLineup:recommendLineup(getActiveMatchPlayers(prev),formation,true)});
+    }
+    return null;
   };
 
   const upgradeStadium = () => {
@@ -1343,6 +1361,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         sellPlayer,
         updatePlayer,
         setStartingLineup,
+        setFormation,
         upgradeStadium,
         upgradeTrainingFacility,
         upgradeMedicalFacility,
