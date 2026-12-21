@@ -67,7 +67,7 @@ const EconomyView: React.FC = () => {
   const [loanInput, setLoanInput] = useState('');
   const selectedClub = gameState.selectedClub;
   const forecast = getWeekForecast(gameState);
-  const wageRatio = forecast.wageBill / Math.max(forecast.income, 1);
+  const wageRatio = forecast.totalWageBill / Math.max(forecast.income, 1);
   const currentTransactions = gameState.economy.transactions.filter(transaction =>
     transaction.season === gameState.season && transaction.week === gameState.week);
   const currentSummary = calculatePeriodSummary(currentTransactions, gameState.season, gameState.week);
@@ -103,7 +103,7 @@ const EconomyView: React.FC = () => {
   const canBorrow = Boolean(selectedClub && !gameState.economy.isBankrupt && loanOffer.available && !loanBlockedThisWeek);
   const rows = [
     ['Billetsalg', forecast.ticketRevenue], ['Sponsorindtægter', forecast.sponsorIncome],
-    ['Lønninger', -forecast.wageBill], ['Klub- og stadiondrift', -forecast.operationsCost],
+    ['Spillerlønninger', -forecast.wageBill], ['Trænerløn', -forecast.coachSalary], ['Klub- og stadiondrift', -forecast.operationsCost],
     ['Renter', -forecast.interestCost],
     ['Afdrag på gæld', -forecast.principalRepayment],
   ] as const;
@@ -122,7 +122,8 @@ const EconomyView: React.FC = () => {
           </div>
         </div>
         <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-          <p className="font-semibold">Lønmasse pr. uge: {formatCurrency(forecast.wageBill)}</p>
+          <p className="font-semibold">Lønmasse pr. uge: {formatCurrency(forecast.totalWageBill)}</p>
+          <p>Heraf trænerløn: {formatCurrency(forecast.coachSalary)}</p>
           <p>Lønandel af prognosen: {(wageRatio * 100).toFixed(0)}%</p>
         </div>
       </div>
