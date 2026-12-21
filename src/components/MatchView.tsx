@@ -4,7 +4,10 @@ import TacticsPanel, { RecordedTactics } from './TacticsPanel';
 import { TACTICAL_POSITION_LABELS } from '../lib/tactics';
 import { MAX_CAREER_SEASONS } from '../lib/career';
 import React, { useEffect, useMemo, useState } from 'react';
-import { getActiveMatchPlayers, getCurrentWeekMatch, useGame } from '../context/GameContext';
+import { getActiveMatchPlayers, getCurrentWeekMatch, getCurrentCupRecord, getUpcomingCupFixture, getPendingPenaltyKicks, useGame } from '../context/GameContext';
+import { CUP_ROUND_NAMES, roundForWeek } from '../data/cup';
+import CupOverview, { CupResult } from './CupOverview';
+import { PenaltyShootout } from './PenaltyShootout';
 import { MIN_MATCH_SQUAD_SIZE } from '../types/squads';
 import {
   calculateSquadStrength,
@@ -198,8 +201,8 @@ export const MatchDetailsPanel = ({
 };
 
 const MatchView: React.FC = () => {
-  const { gameState, handleNextWeek, startMatch, setStartingLineup } = useGame();
-  const [activeTab, setActiveTab] = useState<'upcoming' | 'history'>('upcoming');
+  const { gameState, handleNextWeek, startMatch, setStartingLineup, choosePenaltyZone } = useGame();
+  const [activeTab, setActiveTab] = useState<'upcoming' | 'history' | 'cup'>('upcoming');
   const [historySeason, setHistorySeason] = useState(gameState.season);
   const [historyScope, setHistoryScope] = useState<'mine' | 'all'>('mine');
   const [clock, setClock] = useState(() => Date.now());
@@ -245,6 +248,11 @@ const MatchView: React.FC = () => {
   const matchResult = currentWeekRecord && currentMatch && selectedClub && !weekProcessed
     ? summarizeUserMatch(currentWeekRecord, selectedClub.id)
     : null;
+  const cupFixture=getUpcomingCupFixture(gameState);
+  const cupRecord=getCurrentCupRecord(gameState);
+  const cupReady=!!matchResult&&!!cupFixture&&!isMatchPlaying;
+  const setupFixture=cupReady?cupFixture:currentMatch;
+  const canPrepareMatch=!isMatchPlaying&&(!matchResult||cupReady)&&!weekProcessed;
   const weekForecast = matchResult && !isMatchPlaying ? getWeekForecast(gameState) : null;
   const upcomingMatches = currentMatch && !playedFixtureIds.has(currentMatch.id) && !weekProcessed
     ? [currentMatch] : [];
@@ -294,13 +302,13 @@ const MatchView: React.FC = () => {
   );
   const coachBonus = getCoachMatchBonus(getMatchPerformanceRating(squadStrength, false), gameState.coachLevel);
   useEffect(() => {
-    if (!isMatchPlaying && !matchResult && matchSquadSize === 0 && squadPlayers.length >= MIN_MATCH_SQUAD_SIZE) {
+    if (canPrepareMatch && matchSquadSize === 0 && squadPlayers.length >= MIN_MATCH_SQUAD_SIZE) {
       setStartingLineup(getRecommendedLineup(squadPlayers));
     }
-  }, [isMatchPlaying, matchResult, matchSquadSize, setStartingLineup, squadPlayers]);
+  }, [canPrepareMatch, matchSquadSize, setStartingLineup, squadPlayers]);
 
   useEffect(() => {
-    if (!pending) return undefined;
+    if (!pending||pending.shootout) return undefined;
     setClock(Date.now());
     const timer = window.setInterval(() => {
       const now=Date.now();
@@ -352,7 +360,7 @@ const MatchView: React.FC = () => {
             Kamptrup: {matchSquad.length} spillere
             {matchSquadSize < MIN_MATCH_SQUAD_SIZE ? ` • Mindst ${MIN_MATCH_SQUAD_SIZE} spillere kræves for at spille kamp` : ''}
           </p>
-          {!isMatchPlaying && !matchResult && (
+          {canPrepareMatch && (
             <p className="mt-2 text-sm font-semibold text-purple-800">
               {gameState.coachLevel > 0
                 ? `Cheftræner: ${'★'.repeat(gameState.coachLevel)} · +${getCoachBoostPercent(gameState.coachLevel)}% kampboost (+${coachBonus.toLocaleString('da-DK', { maximumFractionDigits: 2 })} ratingpoint for nuværende opstilling)`
@@ -368,7 +376,7 @@ const MatchView: React.FC = () => {
           </div>
         </div>
 
-        <div role="tablist" aria-label="Kampe" className="flex space-x-4 mb-6 border-b">
+        <div role="tablist" aria-label="Kampe" className="flex flex-wrap gap-1 mb-6 border-b">
           <button
             type="button"
             role="tab"
@@ -399,13 +407,18 @@ const MatchView: React.FC = () => {
           >
             Kamp Historie ({currentSeasonPlayedCount})
           </button>
+          <button type="button" role="tab" id="matches-cup-tab" aria-selected={activeTab==='cup'} aria-controls="matches-cup-panel"
+            onClick={()=>setActiveTab('cup')} className={`px-4 py-2 font-semibold border-b-2 ${activeTab==='cup'?'border-purple-600 text-purple-600':'border-transparent text-gray-600 hover:text-gray-900'}`}>
+            Pokal
+          </button>
         </div>
+        {activeTab==='cup'&&<div role="tabpanel" id="matches-cup-panel" aria-labelledby="matches-cup-tab"><CupOverview key={gameState.season} cups={gameState.cupSeasons} season={gameState.season} clubId={selectedClub?.id??''}/></div>}
 
-        {activeTab === 'upcoming' && (
+        {activeTab === 'upcoming'  && (
           <div role="tabpanel" id="matches-upcoming-panel" aria-labelledby="matches-upcoming-tab" tabIndex={0}>
-            <h2 className="text-2xl font-bold mb-4">{isMatchPlaying ? `Runde ${gameState.week} · live` : matchResult ? `Runde ${gameState.week} · afsluttet` : `Runde ${gameState.week} · næste kamp`}</h2>
+            <h2 className="text-2xl font-bold mb-4">{pending?.competition==='cup'||cupReady?`Pokal · ${CUP_ROUND_NAMES[roundForWeek(gameState.week)]}`:isMatchPlaying ? `Runde ${gameState.week} · live` : matchResult ? `Runde ${gameState.week} · afsluttet` : `Runde ${gameState.week} · næste kamp`}</h2>
 
-            {!isMatchPlaying && !matchResult && selectedClub && (
+            {canPrepareMatch && selectedClub && (
               <section aria-labelledby="starting-lineup-heading" className="mb-6 rounded-lg border border-gray-200 bg-white p-4">
                 <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                   <h3 id="starting-lineup-heading" className="text-xl font-bold">Startopstilling · 4-4-2</h3>
@@ -446,13 +459,35 @@ const MatchView: React.FC = () => {
               </section>
             )}
 
-            {!isMatchPlaying && !matchResult && currentMatch && !weekProcessed && (
-              <TacticsPanel fixture={currentMatch} lineupSize={matchSquadSize} />
+            {canPrepareMatch && setupFixture && (
+              <TacticsPanel fixture={setupFixture} lineupSize={matchSquadSize} />
             )}
+
+            {cupReady&&selectedClub&&cupFixture&&<section className="mb-6 rounded-lg border-2 border-amber-400 bg-amber-50 p-4">
+              <h3 className="mb-3 text-xl font-bold">Pokal · {CUP_ROUND_NAMES[roundForWeek(gameState.week)]}</h3>
+              <MatchScoreboard match={cupFixture.isHome
+                ?{homeTeamId:selectedClub.id,homeTeamName:selectedClub.name,awayTeamId:cupFixture.opponentId,awayTeamName:cupFixture.opponent}
+                :{homeTeamId:cupFixture.opponentId,homeTeamName:cupFixture.opponent,awayTeamId:selectedClub.id,awayTeamName:selectedClub.name}}
+                selectedTeamId={selectedClub.id} status="Kommende"/>
+              <p className="my-3 text-sm text-slate-700">Uafgjort afgøres på straffespark. Pokalkampen giver ikke en ekstra ugeafregning.</p>
+              <MatchSpeedControl/>
+              <button type="button" onClick={()=>startMatch(cupFixture.id)} disabled={matchSquadSize<MIN_MATCH_SQUAD_SIZE}
+                className="w-full rounded bg-purple-600 px-4 py-3 font-bold text-white disabled:bg-gray-300">Start pokalkamp</button>
+            </section>}
+
+            {pending?.shootout&&selectedClub&&pendingRecord&&<div>
+              <section className="mb-4 rounded-lg border border-slate-200 bg-white p-3">
+                <h3 className="mb-2 font-bold">Del 1 · Pokalkamp afsluttet</h3>
+                <MatchScoreboard match={pendingRecord} selectedTeamId={selectedClub.id} score={pendingRecord} status="90 min · Uafgjort" compact/>
+                <p className="mt-2 text-sm text-slate-600">Resultatet efter ordinær spilletid er fastlagt. Vinderen findes nu i straffespillet.</p>
+              </section>
+              <PenaltyShootout clubName={selectedClub.name}
+              opponentName={pendingRecord.homeTeamId===selectedClub.id?pendingRecord.awayTeamName:pendingRecord.homeTeamName}
+              kicks={getPendingPenaltyKicks(pending)} onChoose={(zone,turn)=>choosePenaltyZone(zone,turn,pending.fixtureId)}/></div>}
 
             {matchResult && !isMatchPlaying && (
               <div className="bg-white border-2 border-green-500 rounded-lg p-3 sm:p-6 mb-6">
-                <h3 className="text-2xl font-bold mb-4">Kamp Resultat</h3>
+                <h3 className="text-2xl font-bold mb-4">Kamp Resultat · Liga</h3>
                 <MatchScoreboard
                   match={matchResult.record}
                   selectedTeamId={selectedClub?.id ?? ''}
@@ -487,6 +522,11 @@ const MatchView: React.FC = () => {
 
                 {selectedClub && <RoundOverview club={selectedClub} season={gameState.season} week={gameState.week} matches={gameState.leagueMatches} membership={gameState.leagueMembership} />}
 
+                {cupRecord&&selectedClub&&<section className="mt-5">
+                  <h3 className="mb-2 text-lg font-bold">Pokal · {CUP_ROUND_NAMES[cupRecord.round]}</h3>
+                  <CupResult record={cupRecord} clubId={selectedClub.id}/>
+                  <MatchDetailsPanel details={cupRecord.details} homeLabel={cupRecord.homeTeamName} awayLabel={cupRecord.awayTeamName} compact/>
+                </section>}
                 {weekForecast && (
                   <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
                     <p className="font-bold">Ved ugeafregning</p>
@@ -503,19 +543,20 @@ const MatchView: React.FC = () => {
                 )}
                 <button
                   onClick={() => handleNextWeek(`${gameState.season}-${gameState.week}`)}
-                  className="mt-6 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition"
+                  disabled={!!cupFixture}
+                  className="mt-6 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition disabled:bg-gray-300 disabled:text-gray-600"
                 >
-                  {isSeasonComplete && currentMatch?.week === fixtures[fixtures.length - 1]?.week ? (gameState.season === MAX_CAREER_SEASONS ? 'Afslut managerkarriere' : 'Start næste sæson') : 'Gå til næste uge'}
+                  {cupFixture?'Spil pokalkampen først':isSeasonComplete && currentMatch?.week === fixtures[fixtures.length - 1]?.week ? (gameState.season === MAX_CAREER_SEASONS ? 'Afslut managerkarriere' : 'Start næste sæson') : 'Gå til næste uge'}
                 </button>
 
               </div>
             )}
 
-            {isMatchPlaying && currentMatch && liveMatch && livePhase && liveStats && (
+            {isMatchPlaying && !pending?.shootout && currentMatch && liveMatch && livePhase && liveStats && (
               <div className="bg-gradient-to-b from-green-100 to-green-50 rounded-lg p-3 sm:p-6 mb-6">
                 <div className="flex flex-col gap-4">
                   <div className="flex-1">
-                    <h3 className="text-2xl font-bold">⚽ Kamp i gang</h3>
+                    <h3 className="text-2xl font-bold">⚽ Kamp i gang{pending?.competition==='cup'?' · Pokal (del 1)':''}</h3>
                     <RecordedTactics tactics={liveMatch.tactics} />
                     <MatchSpeedControl />
                     <p className="text-sm text-gray-600">Kampen fortsætter også, hvis du skifter fane. Tidslinjen følger {liveMatch.details.timeline.firstHalfMinutes} + {liveMatch.details.timeline.secondHalfMinutes} minutter med {liveMatch.details.timeline.halftimeMinutes} minutters pause.</p>
@@ -568,6 +609,7 @@ const MatchView: React.FC = () => {
 
             {!isMatchPlaying && !matchResult && (
               <>
+                {cupFixture&&<p className="mb-3 rounded bg-amber-50 p-3 text-sm font-semibold text-amber-900">Denne uge spiller du også pokal mod {cupFixture.opponent} efter ligakampen.</p>}
                 {upcomingMatches.length === 0 ? (
                   <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-gray-600">
                     <p>{weekProcessed

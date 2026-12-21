@@ -20,10 +20,11 @@ const CareerSummary: React.FC<CareerSummaryProps> = ({ state, onRestart, onReset
   const finalSeason = state.seasonHistory.find(entry => entry.season === state.season && entry.teamId === club.id);
   const metrics = [
     ['Afsluttede sæsoner', summary.completedSeasons],
-    ['Registrerede kampe', summary.matches],
+    ['Registrerede ligakampe', summary.matches],
     ['Sejre / uafgjorte / nederlag', `${summary.wins} / ${summary.draws} / ${summary.losses}`],
     ['Sejrsprocent', summary.matches ? `${Math.round(100 * summary.wins / summary.matches)} %` : '–'],
     ['Danske mesterskaber', summary.championships],
+    ['Pokaltitler', summary.cupTitles],
     ['Optjente oprykninger', summary.promotions],
     ['Kassebeholdning', formatCurrency(state.budget)],
     ['Trupværdi', formatCurrency(squadValue)],

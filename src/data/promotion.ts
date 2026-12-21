@@ -51,6 +51,7 @@ interface SeasonTransition {
   selectedClub: Club;
   archive: SeasonArchiveEntry;
   matches: LeagueMatchRecord[];
+  nextCupSeedIds: string[];
 }
 
 /** Finalize all four divisions simultaneously. Only the manager's league keeps match-by-match history. */
@@ -92,6 +93,7 @@ export const completeLeagueSeason = (
       nextMembership[LEAGUES[destination].name].push(standing.teamId);
     }
   }
+  const nextCupSeedIds = [...nextMembership[LEAGUES[0].name], ...nextMembership[LEAGUES[1].name].slice(0,4)];
   // Preserve the canonical order of the 48 club IDs so new schedules are stable across reloads.
   const canonicalOrder = LEAGUES.flatMap(league => league.teams.map(team => team.id));
   for (const league of LEAGUES) {
@@ -104,7 +106,7 @@ export const completeLeagueSeason = (
   const archive = buildSeasonArchiveEntry(selectedClub, season, completedUserLeague, membership);
   if (!nextClub || !archive) return null;
   return {
-    membership: nextMembership, selectedClub: nextClub,
+    membership: nextMembership, selectedClub: nextClub, nextCupSeedIds,
     archive: { ...archive, nextLeagueName: nextClub.league },
     matches: [...matches.filter(match => match.season !== season), ...completedUserLeague],
   };

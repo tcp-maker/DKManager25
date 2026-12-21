@@ -1,3 +1,4 @@
+import { playRequiredCupMatch } from './cupTestHelper';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createElement } from 'react';
@@ -142,6 +143,7 @@ describe('loan cap and weekly amortization', () => {
       assert.equal(forecast.interestCost, Math.round(state.economy.debt * 0.20 / 22));
       totalInterest += forecast.interestCost;
       const actions = capture(state);
+      playRequiredCupMatch(actions,state);
       assert.notEqual(actions.handleNextWeek(`1-${week}`), null);
       assert.equal(actions.handleNextWeek(`1-${week}`), null);
       const next = loadGameState()!;

@@ -1,3 +1,4 @@
+import { playRequiredCupMatch } from './cupTestHelper';
 import assert from 'node:assert/strict';
 import {describe,it} from 'node:test';
 import {createElement} from 'react';
@@ -165,6 +166,7 @@ describe('academy budget, signing and long-term integration',()=>{
       assert.notEqual(actions.setAcademyLevel(6 as AcademyLevel),null);
       for(const fixture of getSeasonFixtures(state.selectedClub,state.leagueMembership)){
         actions.recordMatchResult(fixture,4,0);
+        playRequiredCupMatch(actions);
         const pending=loadGameState()!;
         assert.equal(canChangeAcademy(pending),false);
         if(fixture.week===1)assert.notEqual(actions.setAcademyLevel(0),null);
@@ -217,6 +219,7 @@ describe('academy budget, signing and long-term integration',()=>{
       assert.equal(actions.setAcademyLevel(0),null);
       for(const fixture of getSeasonFixtures(current.selectedClub,current.leagueMembership)){
         actions.recordMatchResult(fixture,4,0);
+        playRequiredCupMatch(actions);
         assert.notEqual(actions.handleNextWeek(`2-${fixture.week}`),null);
         const after=loadGameState()!;
         if(fixture.week<22){

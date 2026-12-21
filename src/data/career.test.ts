@@ -1,3 +1,4 @@
+import { playRequiredCupMatch } from './cupTestHelper';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { createElement } from 'react';
@@ -29,6 +30,7 @@ it('settles all 440 rounds, archives the final season, freezes actions and start
       const fixtures = getSeasonFixtures(current.selectedClub,current.leagueMembership);
       for (const fixture of fixtures) {
         actions.recordMatchResult(fixture,4,0);
+        playRequiredCupMatch(actions);
         if (season===20 && fixture.week===22) {
           const beforeSettlement = loadGameState()!;
           assert.equal(isCareerComplete(beforeSettlement),false);
@@ -51,8 +53,10 @@ it('settles all 440 rounds, archives the final season, freezes actions and start
     assert.equal(current.economy.lastWeekSummary?.season,20);
     assert.equal(current.seasonHistory.at(-1)?.season,20);
     assert.equal(current.leagueMatches.length,20*132);
+    assert.equal(current.cupSeasons.length,20);
+    assert.ok(current.cupSeasons.every(cup=>cup.matches.length===47));
     assert.ok(current.leagueMatches.every(match=>match.season<=20));
-    assert.deepEqual(getCareerSummary(current),{completedSeasons:20,matches:440,wins:440,draws:0,losses:0,championships:17,promotions:3});
+    assert.deepEqual(getCareerSummary(current),{completedSeasons:20,matches:440,wins:440,draws:0,losses:0,cupTitles:20,championships:17,promotions:3});
     assert.equal(isGameOver(current),true);
     const finalFixture = getSeasonFixtures(current.selectedClub,current.leagueMembership)[21];
     const unchanged = saved;
