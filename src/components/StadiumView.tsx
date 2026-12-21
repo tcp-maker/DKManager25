@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import ConfirmAction from './ConfirmAction';
 import { useGame } from '../context/GameContext';
-import { calculateTicketRevenue, formatCurrency, STADIUM_UPGRADE_COST, STADIUM_UPGRADE_SEATS, TICKET_PRICE } from '../lib/economy';
+import { formatCurrency, STADIUM_UPGRADE_COST, STADIUM_UPGRADE_SEATS, TICKET_PRICE } from '../lib/economy';
 import { getStadiumUpgradePreview } from '../lib/economyPreview';
 
 const StadiumView: React.FC = () => {
   const { gameState, upgradeStadium } = useGame();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const weeklyRevenue = calculateTicketRevenue(gameState.fanCount, gameState.stadiumCapacity);
   const preview = getStadiumUpgradePreview(gameState);
+  const weeklyRevenue = preview.before.ticketRevenue;
   const capacityUsage = gameState.stadiumCapacity > 0
     ? Math.max(0, Math.min(100, gameState.fanCount / gameState.stadiumCapacity * 100))
     : 0;
@@ -49,9 +49,9 @@ const StadiumView: React.FC = () => {
             <p className="text-xs text-gray-500 mt-1">{capacityUsage.toFixed(1)}% kapacitet</p>
           </div>
           <div>
-            <p className="text-sm text-gray-600">Estimeret billetindtægt pr. uge</p>
+            <p className="text-sm text-gray-600">Billetindtægt · denne uge</p>
             <p className="text-2xl font-bold text-green-600">{weeklyRevenue.toLocaleString('da-DK')} kr</p>
-            <p className="text-xs text-gray-500 mt-1">fra billetsalg</p>
+            <p className="text-xs text-gray-500 mt-1">{preview.before.isHome?'Ligahjemmekamp':'Ligaudekamp: intet billetsalg'}</p>
           </div>
           <div>
             <p className="text-sm text-gray-600">Fanhumør</p>
@@ -90,16 +90,16 @@ const StadiumView: React.FC = () => {
         <p className="mb-4 text-sm text-gray-700">Hver udvidelse koster {formatCurrency(STADIUM_UPGRADE_COST)} og giver {STADIUM_UPGRADE_SEATS.toLocaleString('da-DK')} ekstra pladser. Du har gennemført {upgrades} udvidelser.</p>
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
           <h3 className="font-bold">Økonomi ved udvidelse</h3>
-          <p className="mt-1 text-sm text-slate-600">Beregnet ved nuværende fans, humør, kampresultat, gæld og trup. Ikke en garanti for fremtidig indtjening.</p>
+          <p className="mt-1 text-sm text-slate-600">Gennemsnit over 11 hjemme- og 11 udekampe med nuværende fans, humør, trup og gæld. Kasseprognosen gælder denne uge. Ikke en garanti for fremtidig indtjening.</p>
           <dl className="mt-3 divide-y divide-slate-200 text-sm">
             {[
               ['Ny kapacitet', preview.capacity.toLocaleString('da-DK') + ' pladser'],
               ['Kasse efter køb', formatCurrency(preview.cash)],
-              ['Ekstra billetsalg pr. uge', formatCurrency(preview.ticketChange, true)],
+              ['Gns. ekstra billetsalg pr. uge', formatCurrency(preview.ticketChange, true)],
               ['Ændring i sponsorindtægt pr. uge', formatCurrency(preview.sponsorChange, true)],
               ['Ekstra drift pr. uge', formatCurrency(preview.operationsChange, true)],
               ['Ændring i renter pr. uge', formatCurrency(preview.interestChange, true)],
-              ['Ændring i ugentlig pengestrøm', formatCurrency(preview.netChange, true)],
+              ['Ændring i gns. ugentlig pengestrøm', formatCurrency(preview.netChange, true)],
               ['Forventet kasse efter afregning', formatCurrency(preview.after.cashAfterSettlement)],
             ].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-2 py-2"><dt>{label}</dt><dd className="font-semibold">{value}</dd></div>)}
           </dl>
@@ -107,7 +107,7 @@ const StadiumView: React.FC = () => {
             {preview.paybackWeeks === null ? 'Ingen tilbagebetalingstid ved den nuværende efterspørgsel og økonomi.'
               : `Simpel tilbagebetalingstid: ca. ${preview.paybackWeeks} uger, hvis pengestrømmen forbliver uændret.`}
           </p>
-          <p className="mt-2 text-xs text-slate-600">Maksimalt ekstra billetsalg: {formatCurrency(STADIUM_UPGRADE_SEATS * TICKET_PRICE)} pr. uge ved fuld udnyttelse af de nye pladser.</p>
+          <p className="mt-2 text-xs text-slate-600">Maksimalt ekstra billetsalg: {formatCurrency(STADIUM_UPGRADE_SEATS * TICKET_PRICE)} pr. ligahjemmekamp ved fuld udnyttelse af de nye pladser.</p>
           {preview.after.cashAfterSettlement < 0 && <p className="mt-2 text-sm font-semibold text-red-800">Prognose: Kassen risikerer at blive negativ efter afregning.</p>}
         </div>
         <div className="mt-4">

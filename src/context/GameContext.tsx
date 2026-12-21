@@ -146,6 +146,7 @@ const ECONOMY_TRANSACTION_LIMIT = 180;
 const VALID_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>([
   'ticket_sales',
   'sponsor',
+  'media_income',
   'player_sale',
   'player_purchase',
   'wages',
@@ -212,8 +213,8 @@ const createInitialGameState = (): GameState => ({
 const STARTING_BUDGET_BY_LEAGUE: Record<string, number> = {
   Superliga: 15000000,
   '1. division': 12000000,
-  '2. division': 9000000,
-  '3. division': 6000000,
+  '2. division': 10500000,
+  '3. division': 9500000,
 };
 
 export const getStartingBudget = (league: string): number =>
@@ -236,7 +237,7 @@ export const createNewClubGameState = (club: Club): GameState => {
   });
 };
 
-const getCurrentFixture = (state: GameState) =>
+export const getCurrentFixture = (state: GameState) =>
   getSeasonFixtures(state.selectedClub, state.leagueMembership).find(fixture => fixture.week === state.week);
 
 export const getCurrentWeekMatch = (state: GameState): LeagueMatchRecord | undefined => {
@@ -308,6 +309,7 @@ export const getWeeklyMatchResult = (state: GameState): 'win' | 'draw' | 'loss' 
 const OPERATING_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>([
   'ticket_sales',
   'sponsor',
+  'media_income',
   'wages',
   'coach_wages',
   'academy',
@@ -403,16 +405,18 @@ const reconcileGameState = (state: GameState): GameState => {
     calculateStadiumBookValue(state.selectedClub, state.stadiumCapacity),
   );
   const repayment = getRepaymentPlan(state.economy);
-  const { equity, solvency, interestRate: weeklyInterestRate, income: projectedIncome, totalWageBill, expenses: projectedExpenses } =
+  const { equity, solvency, interestRate: weeklyInterestRate, averageWeekIncome: projectedIncome, averageWeekNet, averageTicketRevenue, totalWageBill } =
     calculateOperatingForecast({
       selectedClub: state.selectedClub, fanCount: state.fanCount, fanMood: state.fanMood,
       stadiumCapacity: state.stadiumCapacity, players: state.squad.players, cash: state.budget, coachLevel: state.coachLevel, academyLevel:state.academy.level,
-      debt: state.economy.debt, stadiumBookValue, matchResult: getWeeklyMatchResult(state), principalRepayment: repayment.amount,
+      debt: state.economy.debt, stadiumBookValue, matchResult: getWeeklyMatchResult(state), isHome: getCurrentFixture(state)?.isHome ?? false, principalRepayment: repayment.amount,
     });
   const currentWeekOperatingTransactions = getCurrentWeekOperatingTransactions(trimmedTransactions, state.season, state.week);
   const weeklyCashflow = currentWeekOperatingTransactions.length > 0
     ? calculatePeriodSummary(currentWeekOperatingTransactions, state.season, state.week).net
-    : projectedIncome - projectedExpenses;
+      - currentWeekOperatingTransactions.filter(t=>t.category==='ticket_sales'&&t.type==='income').reduce((sum,t)=>sum+t.amount,0)
+      + averageTicketRevenue
+    : averageWeekNet;
 
   // Bankruptcy is permanent once reached; old bankrupt saves stay closed.
   const isBankrupt = Boolean(state.selectedClub && (state.economy.isBankrupt || solvency.isBankrupt));
@@ -1171,89 +1175,30 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       if (isSeasonFinished && !transition) return prev;
 
       const repayment = applyLoanRepayment(prev.economy);
-      const { ticketRevenue, sponsorIncome, wageBill, coachSalary, totalWageBill, operationsCost, academyCost, squadValue, interestCost } =
+      const { ticketRevenue, sponsorIncome, mediaIncome, wageBill, coachSalary, totalWageBill, operationsCost, academyCost, squadValue, interestCost, averageWeekIncome, averageWeekNet } =
         calculateOperatingForecast({
           selectedClub: prev.selectedClub, fanCount: prev.fanCount, fanMood: prev.fanMood,
           stadiumCapacity: prev.stadiumCapacity, players: prev.squad.players, cash: prev.budget, coachLevel: prev.coachLevel, academyLevel:prev.academy.level,
-          debt: prev.economy.debt, stadiumBookValue: prev.economy.stadiumBookValue, matchResult, principalRepayment: repayment.amount,
+          debt: prev.economy.debt, stadiumBookValue: prev.economy.stadiumBookValue, matchResult, isHome:currentFixture.isHome, principalRepayment: repayment.amount,
         });
 
-      const newTransactions = [
-        createEconomyTransaction(
-          prev.economy.transactionSequence + 1,
-          prev.season,
-          prev.week,
-          'income',
-          'ticket_sales',
-          ticketRevenue,
-          `Billetindtægter i uge ${prev.week}`,
-        ),
-        createEconomyTransaction(
-          prev.economy.transactionSequence + 2,
-          prev.season,
-          prev.week,
-          'income',
-          'sponsor',
-          sponsorIncome,
-          matchResult === 'win'
-            ? 'Sponsorindtægt efter sejr'
-            : matchResult === 'draw'
-              ? 'Sponsorindtægt efter uafgjort'
-              : matchResult === 'loss'
-                ? 'Sponsorindtægt efter nederlag'
-                : 'Ugentlig sponsorindtægt',
-        ),
-        createEconomyTransaction(
-          prev.economy.transactionSequence + 3,
-          prev.season,
-          prev.week,
-          'expense',
-          'wages',
-          wageBill,
-          'Ugentlig lønudbetaling',
-        ),
-        createEconomyTransaction(
-          prev.economy.transactionSequence + 4,
-          prev.season,
-          prev.week,
-          'expense',
-          'operations',
-          operationsCost,
-          'Drift af stadion og klub',
-        ),
-        ...(interestCost > 0
-          ? [
-            createEconomyTransaction(
-              prev.economy.transactionSequence + 5,
-              prev.season,
-              prev.week,
-              'expense',
-              'interest',
-              interestCost,
-              'Ugentlig rente på gæld',
-            ),
-          ]
-          : []),
-        ...(repayment.amount > 0 ? [
-          createEconomyTransaction(
-            prev.economy.transactionSequence + (interestCost > 0 ? 6 : 5),
-            prev.season, prev.week, 'expense', 'loan_repayment', repayment.amount,
-            'Ugentligt afdrag på gæld',
-          ),
-        ] : []),
-      ];
-
-      if (coachSalary > 0) newTransactions.push(createEconomyTransaction(
-        prev.economy.transactionSequence + newTransactions.length + 1,
-        prev.season, prev.week, 'expense', 'coach_wages', coachSalary,
-        `Ugentlig løn til cheftræner (${prev.coachLevel} stjerner)`,
-      ));
-
-      if (academyCost > 0) newTransactions.push(createEconomyTransaction(
-        prev.economy.transactionSequence + newTransactions.length + 1,
-        prev.season,prev.week,'expense','academy',academyCost,
-        `Ugentlig drift af ungdomsakademi (niveau ${prev.academy.level})`,
-      ));
+      const newTransactions:EconomyTransaction[] = [];
+      const addOperatingTransaction=(type:EconomyTransaction['type'],category:EconomyTransaction['category'],amount:number,description:string)=>{
+        newTransactions.push(createEconomyTransaction(
+          prev.economy.transactionSequence+newTransactions.length+1,prev.season,prev.week,type,category,amount,description));
+      };
+      // Only the scheduled home league match earns gate receipts. The cup is
+      // excluded until the independently approved cup-economy stage.
+      if(currentFixture.isHome) addOperatingTransaction('income','ticket_sales',ticketRevenue,`Billetindtægter fra ligahjemmekamp i uge ${prev.week}`);
+      addOperatingTransaction('income','sponsor',sponsorIncome,
+        matchResult==='win'?'Sponsorindtægt efter sejr':matchResult==='draw'?'Sponsorindtægt efter uafgjort':matchResult==='loss'?'Sponsorindtægt efter nederlag':'Ugentlig sponsorindtægt');
+      addOperatingTransaction('income','media_income',mediaIncome,`Medie- og TV-indtægter · ${prev.selectedClub.league}`);
+      addOperatingTransaction('expense','wages',wageBill,'Ugentlig lønudbetaling');
+      addOperatingTransaction('expense','operations',operationsCost,'Drift af stadion og klub');
+      if(interestCost>0)addOperatingTransaction('expense','interest',interestCost,'Ugentlig rente på gæld');
+      if(repayment.amount>0)addOperatingTransaction('expense','loan_repayment',repayment.amount,'Ugentligt afdrag på gæld');
+      if(coachSalary>0)addOperatingTransaction('expense','coach_wages',coachSalary,`Ugentlig løn til cheftræner (${prev.coachLevel} stjerner)`);
+      if(academyCost>0)addOperatingTransaction('expense','academy',academyCost,`Ugentlig drift af ungdomsakademi (niveau ${prev.academy.level})`);
 
       const totalIncome = newTransactions
         .filter(transaction => transaction.type === 'income')
@@ -1278,8 +1223,8 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         debt: repayment.debt,
         equity: completedWeekEquity,
         wageBill: totalWageBill,
-        projectedIncome: ticketRevenue + sponsorIncome,
-        weeklyCashflow: lastWeekSummary.net,
+        projectedIncome: averageWeekIncome,
+        weeklyCashflow: averageWeekNet,
       });
       const consecutiveCrisisWeeks = completedWeekBoardStatus.level === 'Krise'
         ? prev.economy.consecutiveCrisisWeeks + 1

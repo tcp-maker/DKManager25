@@ -33,7 +33,7 @@ afterEach(() => {
 
 describe('club and squad save migration', () => {
   it('starts new clubs with league-based budgets, empty squads and their players on the market', () => {
-    const startingBudgets = [15000000, 12000000, 9000000, 6000000];
+    const startingBudgets = [15000000, 12000000, 10500000, 9500000];
 
     for (const [index, league] of LEAGUES.entries()) {
       const selectedClub = league.teams[0];
@@ -105,7 +105,7 @@ describe('club and squad save migration', () => {
     assert.equal(actions.handleNextWeek(), null);
     const fixture = getSeasonFixtures(club)[0];
     actions.recordMatchResult(fixture, 2, 0);
-    assert.equal(actions.handleNextWeek(), 1250 * 150);
+    assert.equal(actions.handleNextWeek(), fixture.isHome ? 1250 * 150 : 0);
     assert.equal(actions.handleNextWeek(), null);
     assert.equal(actions.takeLoan(), null);
     assert.match(actions.takeLoan()!, /ét nyt lån/);
@@ -595,7 +595,7 @@ describe('resumable matchday progression', () => {
     assert.notEqual(actions.handleNextWeek('1-2'), null);
     const next = loadGameState()!;
     assert.equal(next.week, 3);
-    assert.deepEqual(next.economy.transactions.filter(t => t.category === 'ticket_sales').map(t => t.week), [1, 2]);
+    assert.deepEqual(next.economy.transactions.filter(t => t.category === 'ticket_sales').map(t => t.week), fixtures.slice(0,2).filter(f=>f.isHome).map(f=>f.week));
   });
 
   it('completes 22 ordered rounds with reloads, one settlement per round and a correct season transition', () => {
@@ -618,7 +618,8 @@ describe('resumable matchday progression', () => {
       state = loadGameState()!;
       assert.equal(state.economy.lastProcessedWeekKey, `1-${fixture.week}`);
       const period = state.economy.transactions.filter(t => t.season === 1 && t.week === fixture.week);
-      assert.equal(period.filter(t => t.category === 'ticket_sales').length, 1);
+      assert.equal(period.filter(t => t.category === 'ticket_sales').length, Number(fixture.isHome));
+      assert.equal(period.filter(t => t.category === 'media_income').length, 1);
       assert.equal(period.filter(t => t.category === 'sponsor').length, 1);
       assert.equal(period.filter(t => t.category === 'wages').length, 1);
       assert.equal(period.filter(t => t.category === 'operations').length, 1);
@@ -632,6 +633,6 @@ describe('resumable matchday progression', () => {
     assert.equal(state.seasonHistory[0].season, 1);
     assert.ok(buildLeagueStandings(club, 1, state.leagueMatches).every(team => team.played === 22));
     assert.ok(buildLeagueStandings(club, 2, state.leagueMatches).every(team => team.played === 0));
-    assert.equal(state.economy.transactionSequence, 88);
+    assert.equal(state.economy.transactionSequence, 99);
   });
 });

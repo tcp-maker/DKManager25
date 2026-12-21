@@ -15,6 +15,7 @@ import type { BoardStatusLevel } from '../types/economy';
 import ConfirmAction from './ConfirmAction';
 import TeamBadge from './TeamBadge';
 import CoachPanel from './CoachPanel';
+import { getSeasonFixtures } from '../data/leagues';
 import { getCareerSummary } from '../lib/career';
 import AcademyPanel from './AcademyPanel';
 
@@ -33,6 +34,7 @@ const ClubView: React.FC = () => {
   const solvency = calculateClubSolvency(gameState.budget, squadValue, gameState.economy.stadiumBookValue, gameState.economy.debt);
   const attendance = calculateAttendanceEstimate(
     gameState.economy.transactions, gameState.season, gameState.fanCount, gameState.stadiumCapacity,
+    new Set(getSeasonFixtures(selectedClub,gameState.leagueMembership).filter(fixture=>fixture.isHome).map(fixture=>fixture.week)),
   );
   const formatAttendance = (value: number) => value.toLocaleString('da-DK', { maximumFractionDigits: 0 });
   const occupancyLabel = attendance.average === null ? 'Aktuel estimeret belægning' : 'Estimeret gennemsnitlig belægning';
@@ -229,11 +231,11 @@ const ClubView: React.FC = () => {
         </dl>
         <p className="mt-4 text-sm text-gray-600">
           {attendance.average === null
-            ? `Ingen billetsalg bogført i sæson ${gameState.season}. Aktuelt estimat er min(fans, kapacitet).`
-            : `Sæson ${gameState.season}, uge ${attendance.firstWeek}–${attendance.lastWeek}: ${attendance.periodCount} bevarede bogførte billetuger. Billetsalg / ${TICKET_PRICE} kr pr. billet / ${attendance.periodCount} uge = gennemsnit.`
+            ? `Ingen billetindtægter fra ligahjemmekampe bogført i sæson ${gameState.season}. Aktuelt estimat er min(fans, kapacitet).`
+            : `Sæson ${gameState.season}, uge ${attendance.firstWeek}–${attendance.lastWeek}: ${attendance.periodCount} bevarede bogførte ligahjemmekampe. Billetsalg / ${TICKET_PRICE} kr pr. billet / ${attendance.periodCount} hjemmekampe = gennemsnit.`
           }
         </p>
-        <p className="mt-2 text-xs text-gray-500">Der registreres ikke tilskuertal pr. kamp. Historikken er begrænset til de seneste 180 transaktioner og kan være ufuldstændig. Belægning sammenholdes med nuværende kapacitet.</p>
+        <p className="mt-2 text-xs text-gray-500">Tilskuertallet estimeres ud fra bogførte ligahjemmekampe; eventuelle historiske billetindtægter fra udekampe tæller ikke med. Historikken er begrænset til de seneste 180 transaktioner og kan være ufuldstændig. Belægning sammenholdes med nuværende kapacitet.</p>
         <label htmlFor="stadium-occupancy" className="mt-4 block text-sm font-semibold">
           {occupancyLabel}: {attendance.occupancy.toLocaleString('da-DK', { maximumFractionDigits: 1 })}% (0–100%)
         </label>

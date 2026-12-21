@@ -531,6 +531,8 @@ const MatchView: React.FC = () => {
                   <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
                     <p className="font-bold">Ved ugeafregning</p>
                     <dl className="mt-2 grid grid-cols-2 gap-2">
+                      <div><dt className="text-slate-600">{weekForecast.isHome?'Billetsalg (hjemme)':'Billetsalg (ude)'}</dt><dd className="font-semibold">{formatCurrency(weekForecast.ticketRevenue)}</dd></div>
+                      <div><dt className="text-slate-600">Medie- og TV-indtægter</dt><dd className="font-semibold">{formatCurrency(weekForecast.mediaIncome)}</dd></div>
                       <div><dt className="text-slate-600">Ugens netto</dt><dd className="font-bold">{formatCurrency(weekForecast.net, true)}</dd></div>
                       <div><dt className="text-slate-600">Kasse efter afregning</dt><dd className="font-bold">{formatCurrency(weekForecast.cashAfterSettlement)}</dd></div>
                       {weekForecast.principalRepayment > 0 && <div><dt className="text-slate-600">Afdrag</dt><dd className="font-semibold">{formatCurrency(weekForecast.principalRepayment)}</dd></div>}

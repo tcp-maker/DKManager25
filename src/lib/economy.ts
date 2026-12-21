@@ -9,6 +9,7 @@ export type MatchEconomyResult = 'win' | 'draw' | 'loss' | 'none';
 
 interface LeagueEconomyProfile {
   sponsorBase: number;
+  mediaIncome: number;
   operationsBase: number;
   stadiumBaseValue: number;
 }
@@ -36,6 +37,7 @@ export interface EconomyTimelinePoint extends EconomyPeriodSummary {
 
 const DEFAULT_PROFILE: LeagueEconomyProfile = {
   sponsorBase: 20000,
+  mediaIncome: 0,
   operationsBase: 24000,
   stadiumBaseValue: 1600000,
 };
@@ -43,21 +45,25 @@ const DEFAULT_PROFILE: LeagueEconomyProfile = {
 const LEAGUE_ECONOMY_PROFILES: Record<string, LeagueEconomyProfile> = {
   Superliga: {
     sponsorBase: 55000,
+    mediaIncome: 90000,
     operationsBase: 42000,
     stadiumBaseValue: 3800000,
   },
   '1. division': {
     sponsorBase: 40000,
+    mediaIncome: 75000,
     operationsBase: 34000,
     stadiumBaseValue: 2800000,
   },
   '2. division': {
     sponsorBase: 28000,
+    mediaIncome: 60000,
     operationsBase: 28000,
     stadiumBaseValue: 2100000,
   },
   '3. division': {
     sponsorBase: 18000,
+    mediaIncome: 45000,
     operationsBase: 22000,
     stadiumBaseValue: 1500000,
   },
@@ -172,6 +178,11 @@ export const WEEKS_PER_SEASON = 22;
 export const WEEKLY_INTEREST_RATE = SEASON_INTEREST_RATE / WEEKS_PER_SEASON;
 export const BANKRUPTCY_EQUITY_RATIO = -0.5;
 
+/** An ordinary league season has exactly 11 home and 11 away fixtures. */
+export const LEAGUE_HOME_SHARE = 0.5;
+export const calculateWeeklyMediaIncome = (selectedClub:Club|null):number =>
+  selectedClub ? getLeagueEconomyProfile(selectedClub).mediaIncome : 0;
+
 export const calculateTicketRevenue = (fanCount: number, stadiumCapacity: number) =>
   Math.max(0, Math.min(fanCount, stadiumCapacity) * TICKET_PRICE);
 
@@ -185,12 +196,13 @@ export const calculateAttendanceEstimate = (
   season: number,
   fanCount: number,
   stadiumCapacity: number,
+  homeWeeks?: ReadonlySet<number>,
 ) => {
   const capacity = Number.isFinite(stadiumCapacity) ? Math.max(0, stadiumCapacity) : 0;
   const current = Math.min(Number.isFinite(fanCount) ? Math.max(0, fanCount) : 0, capacity);
   const periods = new Map<number, number>();
   for (const transaction of transactions) {
-    if (transaction.season !== season || transaction.category !== 'ticket_sales'
+    if (transaction.season !== season || (homeWeeks && !homeWeeks.has(transaction.week)) || transaction.category !== 'ticket_sales'
       || transaction.type !== 'income' || !Number.isFinite(transaction.amount) || transaction.amount < 0) {
       continue;
     }
@@ -266,6 +278,7 @@ interface OperatingForecastInput {
   debt: number;
   stadiumBookValue: number;
   matchResult: MatchEconomyResult;
+  isHome: boolean;
   principalRepayment?: number;
   coachLevel?: CoachLevel;
   academyLevel?: AcademyLevel;
@@ -273,9 +286,12 @@ interface OperatingForecastInput {
 
 /** The same operating figures for the next settlement, the board and UI previews. */
 export const calculateOperatingForecast = ({
-  selectedClub, fanCount, fanMood, stadiumCapacity, players, cash, debt, stadiumBookValue, matchResult, principalRepayment = 0, coachLevel = 0, academyLevel = 0,
+  selectedClub, fanCount, fanMood, stadiumCapacity, players, cash, debt, stadiumBookValue, matchResult, isHome, principalRepayment = 0, coachLevel = 0, academyLevel = 0,
 }: OperatingForecastInput) => {
-  const ticketRevenue = calculateTicketRevenue(fanCount, stadiumCapacity);
+  const homeTicketRevenue = selectedClub ? calculateTicketRevenue(fanCount, stadiumCapacity) : 0;
+  const ticketRevenue = isHome ? homeTicketRevenue : 0;
+  const averageTicketRevenue = homeTicketRevenue * LEAGUE_HOME_SHARE;
+  const mediaIncome = calculateWeeklyMediaIncome(selectedClub);
   const sponsorIncome = calculateWeeklySponsorIncome(selectedClub, fanCount, fanMood, stadiumCapacity, matchResult);
   const wageBill = calculateSquadWageBill(players);
   const coachSalary = getCoachSalary(coachLevel);
@@ -286,11 +302,14 @@ export const calculateOperatingForecast = ({
   const solvency = calculateClubSolvency(cash, squadValue, stadiumBookValue, debt);
   const interestRate = WEEKLY_INTEREST_RATE;
   const interestCost = Math.round(debt * interestRate);
-  const income = ticketRevenue + sponsorIncome;
+  const income = ticketRevenue + sponsorIncome + mediaIncome;
+  // A single away week has no gate receipts. The underlying operating trend uses
+  // a half-season share of gate receipts, while actual cash and insolvency use exact venue.
+  const averageWeekIncome = averageTicketRevenue + sponsorIncome + mediaIncome;
   const expenses = totalWageBill + operationsCost + academyCost + interestCost + principalRepayment;
   const cashAfterSettlement = cash + income - expenses;
   const projectedSolvency = calculateClubSolvency(cashAfterSettlement, squadValue, stadiumBookValue, Math.max(0, debt - principalRepayment));
-  return { principalRepayment, ticketRevenue, sponsorIncome, wageBill, coachSalary, totalWageBill, operationsCost, academyCost, squadValue, equity: solvency.equity,
+  return { principalRepayment, ticketRevenue, homeTicketRevenue, averageTicketRevenue, sponsorIncome, mediaIncome, isHome, averageWeekIncome, averageWeekNet:averageWeekIncome-expenses, wageBill, coachSalary, totalWageBill, operationsCost, academyCost, squadValue, equity: solvency.equity,
     solvency, projectedSolvency, interestRate, interestCost, income, expenses, net: income - expenses, cashAfterSettlement, matchResult };
 };
 
@@ -423,7 +442,7 @@ export const calculateBoardStatus = ({
 
   if (weeklyCashflow < 0) {
     score += weeklyCashflow < -150000 ? 2 : 1;
-    warnings.push(`Det ugentlige cashflow er negativt (${weeklyCashflow.toLocaleString('da-DK')} kr).`);
+    warnings.push(`Det gennemsnitlige ugentlige cashflow er negativt (${weeklyCashflow.toLocaleString('da-DK')} kr).`);
     recommendations.push('Skab et positivt cashflow via højere indtægter eller lavere udgifter.');
   }
 
