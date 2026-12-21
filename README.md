@@ -51,6 +51,7 @@ Spilflowet er:
 2. Modtag divisionens startbudget (Superliga: 15 mio., 1. division: 12 mio., 2. division: 9 mio., 3. division: 6 mio. kr.), og køb 8–20 spillere på transfermarkedet
    - Inden første kamp viser Trup og Transfer, hvor mange spillere der mangler, budgettet og næste handling. Med færre end otte spillere åbner Transfer direkte på købslisten, sorteret efter laveste købspris; sorteringen kan ændres.
 3. Spil den planlagte ligakamp i den aktuelle uge, når mindst 8 spillere er i truppen
+   - Før, under og efter kampen samt i historikken vises hjemmeholdet til venstre og udeholdet til højre. Efter kampen vises alle rundens resultater og klubbens placering, point og målforskel; de øvrige resultater afsløres først efter afsluttet kamp.
 4. Få kampens fanpåvirkning registreret og bogfør derefter billetindtægter, sponsorindtægter, løn, drift og renter ved ugefremskridt
 5. Brug Økonomi-fanen til at følge pengestrøm, transaktioner, gæld, egenkapital og bestyrelsens vurdering
 6. Udvid stadion, når budgettet tillader det
