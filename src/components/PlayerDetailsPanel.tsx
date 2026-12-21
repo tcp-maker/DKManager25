@@ -1,6 +1,7 @@
 import React from 'react';
 import { getPlayerAreaStrengths, getTopAndBottomSkills, ROLE_LABELS, SKILL_KEYS, SKILL_LABELS } from '../data/players';
 import { Player } from '../types/player';
+import { getAgeDevelopmentRate, DEVELOPMENT_UNITS } from '../lib/developmentRules';
 
 interface PlayerDetailsPanelProps {
   player: Player;
@@ -11,6 +12,9 @@ interface PlayerDetailsPanelProps {
 const PlayerDetailsPanel: React.FC<PlayerDetailsPanelProps> = ({ player, title = 'Spillerdetaljer', onClose }) => {
   const { strengths, weaknesses } = getTopAndBottomSkills(player);
   const areas = getPlayerAreaStrengths(player);
+  const ageRate = getAgeDevelopmentRate(player.age);
+  const development = player.development;
+  const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toLocaleString('da-DK', { maximumFractionDigits: 2 })}`;
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -56,6 +60,19 @@ const PlayerDetailsPanel: React.FC<PlayerDetailsPanelProps> = ({ player, title =
           <p className="text-2xl font-bold text-orange-700">{areas.attack}</p>
         </div>
       </div>
+
+      <section className="mb-5 rounded-lg border border-gray-200 bg-gray-50 p-4">
+        <h4 className="font-semibold text-gray-800">Spillerudvikling</h4>
+        <p className="mt-1 text-sm text-gray-700">Aldersprofil: <strong>{signed(ageRate)} ASI-point pr. sæson</strong> ved grundniveau og fuld spilletid, før færdighedsgrænser.</p>
+        <p className="mt-1 text-xs text-gray-600">Reserver får 60 % af positiv udvikling; træningsanlæg kan øge den med op til 40 %. Aldersbetinget tilbagegang gælder uanset spilletid.</p>
+        {development && (
+          <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+            <div><dt className="text-gray-600">ASI denne sæson</dt><dd className="font-semibold">{signed(player.asi - development.seasonStartAsi)}</dd></div>
+            <div><dt className="text-gray-600">Opsamlet delpoint</dt><dd className="font-semibold">{signed(development.remainder / DEVELOPMENT_UNITS)}</dd></div>
+            {development.lastSeasonChange !== undefined && <div><dt className="text-gray-600">ASI sidste sæson</dt><dd className="font-semibold">{signed(development.lastSeasonChange)}</dd></div>}
+          </dl>
+        )}
+      </section>
 
       <div className="mb-5 grid gap-4 lg:grid-cols-2">
         <div className="rounded-lg border border-green-100 bg-green-50 p-4">

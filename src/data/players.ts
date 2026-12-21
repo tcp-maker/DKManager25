@@ -3,6 +3,7 @@ import { Team } from '../types/teams';
 import type { SquadState } from '../types/squads';
 import { estimateWeeklySalary, getAgeSkillFactor } from '../lib/economy';
 import { isFiniteNumber } from '../lib/numbers';
+import { normalizePlayerDevelopment } from '../lib/developmentRules';
 import { LEAGUES, getTeamById } from './leagues';
 import { INTERNET_ROSTERS_2025_26, ROSTER_SEASON, type InternetRosterPlayer, type RosterCoverage } from './rosters2526';
 
@@ -1154,6 +1155,7 @@ export const normalizePlayer = (rawPlayer: LegacyPlayerShape, fallbackId?: strin
 
   if (rawPlayer.skills && isPlayerRole(rawPlayer.primaryRole)) {
     const skills = normalizeAbsoluteSkills(rawPlayer.skills);
+    const development = normalizePlayerDevelopment(rawPlayer.development);
     const normalizedPlayer = {
       id: normalizedId ?? normalizedName,
       name: normalizedName,
@@ -1178,6 +1180,7 @@ export const normalizePlayer = (rawPlayer: LegacyPlayerShape, fallbackId?: strin
       }),
       isForSale: rawPlayer.isForSale ?? false,
       askingPrice: rawPlayer.askingPrice,
+      ...(development ? { development } : {}),
     } as Player;
 
     return {

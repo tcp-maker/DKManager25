@@ -35,6 +35,7 @@ import {
   calculateBoardStatus,
   WEEKLY_INTEREST_RATE,
   calculateEquity,
+  calculateClubSolvency,
   calculateLoanOffer,
   calculateOperatingForecast,
   calculatePeriodSummary,
@@ -56,6 +57,8 @@ import { clampFacilityLevel, getFacilityUpgradeCost, getMedicalMatchBonus, getTr
 import { applyLoanRepayment, getRepaymentPlan, normalizeLoanBalances } from '../lib/loans';
 import { getCoachMatchBonus, isCoachLevel, normalizeCoachLevel, type CoachLevel } from '../lib/coaches';
 import { completeLeagueSeason } from '../data/promotion';
+import { developPlayerPool } from '../lib/playerDevelopment';
+import type { MatchDevelopmentContext } from '../lib/developmentRules';
 import { loadStoredGameState, saveStoredGameState, deleteStoredGameState } from '../platform/storage';
 
 export interface PendingMatch {
@@ -224,6 +227,13 @@ export const canChangeCoach = (state: GameState): boolean =>
 export const getActiveMatchPlayers = (state: GameState): Player[] =>
   normalizeStartingLineup(state.startingLineup, state.squad.players)
     .filter(Boolean).map(id => state.squad.players[id]);
+
+/** Capture the actual squad and starters before the simulation, not at next-week settlement. */
+export const getMatchDevelopmentContext = (state: GameState): MatchDevelopmentContext => {
+  const starterIds = getActiveMatchPlayers(state).map(player => player.id);
+  const squadIds = [...new Set([...starterIds, ...Object.keys(state.squad.players)])].slice(0, MAX_SQUAD_SIZE);
+  return { squadIds, starterIds, trainingLevel: state.trainingFacilityLevel };
+};
 
 const canStartCurrentFixture = (state: GameState, fixtureId: string) =>
   Boolean(state.selectedClub && !state.economy.isBankrupt && !state.pendingMatch
@@ -479,7 +489,7 @@ export const startRoundMatch = (state: GameState, fixtureId: string, now = Date.
     fixture.isHome ? { homeRatingBonus: bonus, homeDrawBonus: drawBonus } : { awayRatingBonus: bonus, awayDrawBonus: drawBonus },
   );
   const records = buildRoundMatchRecords(getLeagueSeasonSchedule(selectedClub, state.leagueMembership), state.season, selectedClub.id,
-    fixtureId, result, state.leagueMatches);
+    fixtureId, { ...result, development: getMatchDevelopmentContext(state) }, state.leagueMatches);
   if (!records.some(record => record.isUserMatch)) return state;
   return { ...state, pendingMatch: { season: state.season, week: state.week, fixtureId, startedAt: now, records } };
 };
@@ -1061,12 +1071,20 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         ? prev.economy.consecutiveCrisisWeeks + 1
         : 0;
 
+      // Post wages/interest using the current week values first. Training/aging changes the
+      // next week's assets and ratings only, never the just-settled cash transactions.
+      const settledSolvency = calculateClubSolvency(updatedBudget, squadValue, prev.economy.stadiumBookValue, repayment.debt);
+      const progressed = settledSolvency.isBankrupt
+        ? { players: prev.squad.players, market: prev.transferMarket }
+        : developPlayerPool(prev.squad.players, prev.transferMarket, getCurrentWeekMatch(prev)?.development, isSeasonFinished);
       revenue = ticketRevenue;
       return reconcileGameState({
         ...prev,
         week: isSeasonFinished ? 1 : prev.week + 1,
         season: isSeasonFinished ? prev.season + 1 : prev.season,
         budget: updatedBudget,
+        squad: { ...prev.squad, players: progressed.players },
+        transferMarket: progressed.market,
         selectedClub: transition?.selectedClub ?? prev.selectedClub,
         leagueMembership: transition?.membership ?? prev.leagueMembership,
         leagueMatches: transition?.matches ?? prev.leagueMatches,
@@ -1080,6 +1098,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
           loanBalances: repayment.loanBalances,
           preferredWeeklyRepayment: repayment.preferredWeeklyRepayment,
           consecutiveCrisisWeeks,
+          isBankrupt: settledSolvency.isBankrupt,
           lastProcessedWeekKey: currentWeekKey,
           transactions: combinedTransactions,
           transactionSequence: prev.economy.transactionSequence + newTransactions.length,
@@ -1101,7 +1120,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       const awayGoals = current.isHome ? opponentGoals : userGoals;
       return commitRoundRecords(prev, buildRoundMatchRecords(
         getLeagueSeasonSchedule(prev.selectedClub, prev.leagueMembership), prev.season, prev.selectedClub.id,
-        current.id, { homeGoals, awayGoals, details }, prev.leagueMatches,
+        current.id, { homeGoals, awayGoals, details, development: getMatchDevelopmentContext(prev) }, prev.leagueMatches,
       ));
     });
   };

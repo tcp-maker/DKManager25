@@ -43,6 +43,13 @@ export interface PlayerSkills {
   wingPlay: number;
 }
 
+export interface PlayerDevelopment {
+  /** Signed fixed-point remainder; 22,000 units equal one skill point. */
+  remainder: number;
+  seasonStartAsi: number;
+  lastSeasonChange?: number;
+}
+
 export interface Player {
   id: string;
   name: string;
@@ -57,4 +64,5 @@ export interface Player {
   salary: number;
   isForSale: boolean;
   askingPrice?: number;
+  development?: PlayerDevelopment;
 }
