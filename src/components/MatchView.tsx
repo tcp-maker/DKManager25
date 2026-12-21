@@ -1,8 +1,10 @@
+import MatchSpeedControl from './MatchSpeedControl';
+import { getLiveMatchTick, MATCH_CLOCK_POLL_MS } from '../lib/matchClock';
 import TacticsPanel, { RecordedTactics } from './TacticsPanel';
 import { TACTICAL_POSITION_LABELS } from '../lib/tactics';
 import { MAX_CAREER_SEASONS } from '../lib/career';
 import React, { useEffect, useMemo, useState } from 'react';
-import { getActiveMatchPlayers, getCurrentWeekMatch, MATCH_TICK_DURATION_MS, useGame } from '../context/GameContext';
+import { getActiveMatchPlayers, getCurrentWeekMatch, useGame } from '../context/GameContext';
 import { MIN_MATCH_SQUAD_SIZE } from '../types/squads';
 import {
   calculateSquadStrength,
@@ -300,10 +302,14 @@ const MatchView: React.FC = () => {
   useEffect(() => {
     if (!pending) return undefined;
     setClock(Date.now());
-    const timer = window.setInterval(() => setClock(Date.now()), MATCH_TICK_DURATION_MS);
+    const timer = window.setInterval(() => {
+      const now=Date.now();
+      // Poll fast enough for ×5, but only redraw when a simulated minute changes.
+      setClock(previous=>getLiveMatchTick(pending,now)>getLiveMatchTick(pending,previous)?now:previous);
+    }, MATCH_CLOCK_POLL_MS);
     return () => window.clearInterval(timer);
   }, [pending]);
-  const liveTick = pending ? Math.max(0, Math.floor((clock - pending.startedAt) / MATCH_TICK_DURATION_MS)) : 0;
+  const liveTick = pending ? getLiveMatchTick(pending,clock) : 0;
 
   const livePhase = liveMatch ? getLivePhase(liveTick, liveMatch.details.timeline) : null;
   const liveEvents = liveMatch && livePhase
@@ -510,6 +516,7 @@ const MatchView: React.FC = () => {
                   <div className="flex-1">
                     <h3 className="text-2xl font-bold">⚽ Kamp i gang</h3>
                     <RecordedTactics tactics={liveMatch.tactics} />
+                    <MatchSpeedControl />
                     <p className="text-sm text-gray-600">Kampen fortsætter også, hvis du skifter fane. Tidslinjen følger {liveMatch.details.timeline.firstHalfMinutes} + {liveMatch.details.timeline.secondHalfMinutes} minutter med {liveMatch.details.timeline.halftimeMinutes} minutters pause.</p>
                     <div className="mt-4">
                       <MatchScoreboard
@@ -581,7 +588,7 @@ const MatchView: React.FC = () => {
                           status="Kommende"
                         />}
                         <p className="my-3 text-sm text-gray-600">Modstanderrating: {match.opponentRating.toFixed(1)} · {match.difficulty}</p>
-
+                        <MatchSpeedControl />
                         <button
                           onClick={() => startMatch(match.id)}
                           disabled={isMatchPlaying || matchSquadSize < MIN_MATCH_SQUAD_SIZE}

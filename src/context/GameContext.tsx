@@ -61,6 +61,9 @@ import { getCoachMatchBonus, isCoachLevel, normalizeCoachLevel, type CoachLevel 
 import { completeLeagueSeason } from '../data/promotion';
 import { isCareerComplete, isGameOver, MAX_CAREER_SEASONS } from '../lib/career';
 import { DEFAULT_TACTICS, getStyleRatingBonus, isTactics, normalizeTactics, type Tactics, type MatchTactics } from '../lib/tactics';
+import { changePlaybackSpeed, DEFAULT_MATCH_SPEED, getElapsedMatchMs, isMatchSpeed,
+  MATCH_CLOCK_POLL_MS, MATCH_TICK_DURATION_MS, normalizeMatchPlayback, normalizeMatchSpeed,
+  type MatchPlayback, type MatchSpeed } from '../lib/matchClock';
 import { developPlayerPool } from '../lib/playerDevelopment';
 import type { MatchDevelopmentContext } from '../lib/developmentRules';
 import { loadStoredGameState, saveStoredGameState, deleteStoredGameState } from '../platform/storage';
@@ -70,10 +73,11 @@ export interface PendingMatch {
   week: number;
   fixtureId: string;
   startedAt: number;
+  playback?: MatchPlayback;
   records: LeagueMatchRecord[];
 }
 
-export const MATCH_TICK_DURATION_MS = 250;
+export { MATCH_TICK_DURATION_MS } from '../lib/matchClock';
 export const MATCH_DURATION_MS = (
   MATCH_TIMELINE.firstHalfMinutes + MATCH_TIMELINE.halftimeMinutes + MATCH_TIMELINE.secondHalfMinutes + 1
 ) * MATCH_TICK_DURATION_MS;
@@ -90,6 +94,7 @@ export interface GameState {
   medicalFacilityLevel: number;
   coachLevel: CoachLevel;
   tactics: Tactics;
+  matchSpeed: MatchSpeed;
   fanMood: number;
   season: number;
   week: number;
@@ -114,6 +119,7 @@ interface GameContextType {
   upgradeMedicalFacility: () => string | null;
   setCoachLevel: (level: number) => string | null;
   setTactics: (tactics: Tactics) => string | null;
+  setMatchSpeed: (speed: MatchSpeed) => string | null;
   takeLoan: (amount?: number) => string | null;
   setWeeklyRepayment: (amount: number) => void;
   handleNextWeek: (expectedWeekKey?: string) => number | null;
@@ -177,6 +183,7 @@ const createInitialGameState = (): GameState => ({
   medicalFacilityLevel: 1,
   coachLevel: 0,
   tactics: {...DEFAULT_TACTICS},
+  matchSpeed: DEFAULT_MATCH_SPEED,
   fanMood: 50,
   season: 1,
   week: 1,
@@ -471,7 +478,9 @@ const normalizePendingMatch = (state: GameState, raw: unknown): PendingMatch | n
   const finalEvent = userRecord?.details?.events.find(event => event.type === 'full_time');
   if (!userRecord || !finalEvent || finalEvent.homeGoals !== userRecord.homeGoals
     || finalEvent.awayGoals !== userRecord.awayGoals) return null;
-  return { season: state.season, week: state.week, fixtureId: candidate.fixtureId, startedAt: candidate.startedAt, records: normalized };
+  const playback=normalizeMatchPlayback(candidate.playback,candidate.startedAt,MATCH_DURATION_MS);
+  return { season: state.season, week: state.week, fixtureId: candidate.fixtureId, startedAt: candidate.startedAt,
+    ...(playback?{playback}:{}), records: normalized };
 };
 
 /** Calculate the exact setup used by the match engine, also used in the live
@@ -527,7 +536,8 @@ export const startRoundMatch = (state: GameState, fixtureId: string, now = Date.
   const records = buildRoundMatchRecords(getLeagueSeasonSchedule(selectedClub, state.leagueMembership), state.season, selectedClub.id,
     fixtureId, { ...result, development: getMatchDevelopmentContext(state), tactics:setup.snapshot }, state.leagueMatches);
   if (!records.some(record => record.isUserMatch)) return state;
-  return { ...state, pendingMatch: { season: state.season, week: state.week, fixtureId, startedAt: now, records } };
+  return { ...state, pendingMatch: { season: state.season, week: state.week, fixtureId, startedAt: now,
+    playback:{speed:normalizeMatchSpeed(state.matchSpeed),elapsedMs:0,updatedAt:now},records } };
 };
 
 const commitRoundRecords = (state: GameState, records: LeagueMatchRecord[]): GameState => {
@@ -551,9 +561,22 @@ const commitRoundRecords = (state: GameState, records: LeagueMatchRecord[]): Gam
 export const finishRoundMatch = (state: GameState, pending: PendingMatch, now = Date.now()): GameState => {
   if (state.pendingMatch !== pending || isGameOver(state)
     || pending.season !== state.season || pending.week !== state.week
-    || now - pending.startedAt < MATCH_DURATION_MS) return state;
+    || !Number.isFinite(now) || getElapsedMatchMs(pending,now) < MATCH_DURATION_MS) return state;
   const validated = normalizePendingMatch({ ...state, pendingMatch: null }, pending);
   return validated ? commitRoundRecords(state, validated.records) : { ...state, pendingMatch: null };
+};
+
+/** Playback changes never resimulate a kickoff or modify the stored round.
+ * A match already due for completion is finalized before recording the preference. */
+export const setMatchPlaybackSpeed = (state:GameState,speed:MatchSpeed,now=Date.now()):GameState => {
+  if (!state.selectedClub || isGameOver(state) || !isMatchSpeed(speed) || !isSafeInteger(now) || now<0) return state;
+  const pending=state.pendingMatch;
+  if (!pending) return state.matchSpeed===speed ? state : {...state,matchSpeed:speed};
+  if (getElapsedMatchMs(pending,now)>=MATCH_DURATION_MS) {
+    return {...finishRoundMatch(state,pending,now),matchSpeed:speed};
+  }
+  if (pending.playback?.speed===speed && state.matchSpeed===speed) return state;
+  return {...state,matchSpeed:speed,pendingMatch:{...pending,playback:changePlaybackSpeed(pending,speed,now,MATCH_DURATION_MS)}};
 };
 
 export const loadGameState = (savedState: unknown = loadStoredGameState()): GameState | null => {
@@ -593,6 +616,7 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
       medicalFacilityLevel: clampFacilityLevel(parsed.medicalFacilityLevel),
       coachLevel: selectedClub ? normalizeCoachLevel(parsed.coachLevel) : 0,
       tactics: selectedClub ? normalizeTactics(parsed.tactics) : {...DEFAULT_TACTICS},
+      matchSpeed: normalizeMatchSpeed(parsed.matchSpeed),
       fanMood: isFiniteNumber(parsed.fanMood) ? Math.max(0, Math.min(100, Math.round(parsed.fanMood))) : initialState.fanMood,
       season: normalizeSavedInteger(season, initialState.season, 1),
       week: normalizeSavedInteger(parsed.week, initialState.week, 1),
@@ -606,6 +630,7 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
     const archiveBoundary = loadedState.season + (loadedState.season === MAX_CAREER_SEASONS && isCareerComplete(loadedState) ? 1 : 0);
     loadedState.seasonHistory = normalizeSeasonHistory(parsed.seasonHistory, selectedClub, archiveBoundary, leagueMatches);
     loadedState.pendingMatch = normalizePendingMatch(loadedState, parsed.pendingMatch);
+    if (loadedState.pendingMatch?.playback) loadedState.matchSpeed=loadedState.pendingMatch.playback.speed;
     return reconcileGameState(loadedState);
   } catch (error) {
     console.error('Fejl ved indlæsning af game state:', error);
@@ -729,7 +754,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     if (!pending) return undefined;
     const complete = () => setGameState(prev => finishRoundMatch(prev, pending));
     complete();
-    const timer = window.setInterval(complete, MATCH_TICK_DURATION_MS);
+    const timer = window.setInterval(complete, MATCH_CLOCK_POLL_MS);
     return () => window.clearInterval(timer);
   }, [gameState.pendingMatch]);
 
@@ -914,6 +939,14 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     if (tactics.mentality!==prev.tactics.mentality || tactics.style!==prev.tactics.style) {
       setGameState({...prev,tactics:normalizeTactics(tactics)});
     }
+    return null;
+  };
+
+  const setMatchSpeed = (speed:MatchSpeed):string|null => {
+    const prev=stateRef.current;
+    if (!isMatchSpeed(speed)) return 'Vælg ×0,5, ×1 eller ×5.';
+    if (!prev.selectedClub || isGameOver(prev)) return 'Der er ingen aktiv manageransættelse.';
+    setGameState(setMatchPlaybackSpeed(prev,speed));
     return null;
   };
 
@@ -1202,6 +1235,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         upgradeMedicalFacility,
         setCoachLevel,
         setTactics,
+        setMatchSpeed,
         takeLoan,
         setWeeklyRepayment,
         handleNextWeek,
