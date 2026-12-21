@@ -8,6 +8,7 @@ import {
   playerMatchesTransferCategory,
   type TransferCategory,
 } from '../data/players';
+import { estimateWeeklySalary, formatCurrency } from '../lib/economy';
 import { useGame } from '../context/GameContext';
 import { Player } from '../types/player';
 import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE } from '../types/squads';
@@ -291,12 +292,13 @@ const TransferMarketView: React.FC = () => {
                         <PlayerDetailsPanel player={player} title="Spillerprofil" />
                       </div>
                       <p className="text-sm text-gray-700 mb-4">
-                        Købt denne spiller til {getPurchasePrice(player).toLocaleString('da-DK')} kr. Du vil have{' '}
+                        Køb denne spiller til {getPurchasePrice(player).toLocaleString('da-DK')} kr. Du vil have{' '}
                         <span className="font-bold text-green-600">
                           {(gameState.budget - getPurchasePrice(player)).toLocaleString('da-DK')} kr
                         </span>{' '}
                         tilbage.
                       </p>
+                      <p className="mb-3 text-sm text-gray-700">Ekstra lønudgift pr. uge: <strong>{formatCurrency(estimateWeeklySalary(player))}</strong></p>
                       <div>
                         <ConfirmAction
                           label={isSquadFull ? 'Trup fuld' : gameState.budget >= getPurchasePrice(player) ? 'Køb Spiller' : 'Ikke råd'}

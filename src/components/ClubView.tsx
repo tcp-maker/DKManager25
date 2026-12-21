@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useGame } from '../context/GameContext';
-import { calculateAttendanceEstimate, calculateSquadValue, formatCurrency, TICKET_PRICE } from '../lib/economy';
+import { getWeekForecast } from '../lib/economyPreview';
+import { calculateClubSolvency, calculateAttendanceEstimate, calculateSquadValue, formatCurrency, TICKET_PRICE } from '../lib/economy';
 import {
   getFacilityUpgradeCost,
   getMedicalMatchBonus,
@@ -25,6 +26,7 @@ const ClubView: React.FC = () => {
   const [facilityStatusMessage, setFacilityStatusMessage] = useState<string | null>(null);
   const selectedClub = gameState.selectedClub;
   const squadValue = calculateSquadValue(gameState.squad.players);
+  const solvency = calculateClubSolvency(gameState.budget, squadValue, gameState.economy.stadiumBookValue, gameState.economy.debt);
   const attendance = calculateAttendanceEstimate(
     gameState.economy.transactions, gameState.season, gameState.fanCount, gameState.stadiumCapacity,
   );
@@ -32,6 +34,8 @@ const ClubView: React.FC = () => {
   const occupancyLabel = attendance.average === null ? 'Aktuel estimeret belægning' : 'Estimeret gennemsnitlig belægning';
   const trainingCost = getFacilityUpgradeCost(gameState.trainingFacilityLevel, TRAINING_FACILITY_COSTS);
   const medicalCost = getFacilityUpgradeCost(gameState.medicalFacilityLevel, MEDICAL_FACILITY_COSTS);
+  const trainingAfter = trainingCost ? getWeekForecast(gameState, { cash: gameState.budget - trainingCost }) : null;
+  const medicalAfter = medicalCost ? getWeekForecast(gameState, { cash: gameState.budget - medicalCost }) : null;
 
   const handleTrainingUpgrade = (): string | null => {
     const error = upgradeTrainingFacility();
@@ -71,7 +75,10 @@ const ClubView: React.FC = () => {
           </span>
         </div>
         <p className="mt-3 text-sm">{gameState.economy.boardStatus.summary}</p>
+        {(gameState.economy.consecutiveCrisisWeeks > 0 || gameState.economy.boardStatus.level === 'Krise') &&
+          <p className="mt-2 text-sm font-semibold">{gameState.economy.consecutiveCrisisWeeks} afsluttede uger i træk i Krise.</p>}
 
+        <p className="mt-2 text-sm">Egenkapital: {formatCurrency(solvency.equity)} · Klubværdi: {formatCurrency(solvency.clubValue)} · Konkursgrænse: {formatCurrency(solvency.bankruptcyThreshold)} (−50%).</p>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           <div>
             <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide">Advarsler</h3>
@@ -131,6 +138,14 @@ const ClubView: React.FC = () => {
               Niveau {gameState.trainingFacilityLevel}/{MAX_FACILITY_LEVEL} • {getTrainingMatchBonus(gameState.trainingFacilityLevel).toFixed(1)} kampbonus
             </p>
             <p className="my-3 text-sm text-gray-700">Øger chance for sejr og stabiliserer holdets præstationer i kamp.</p>
+            {trainingCost && trainingAfter && (
+              <div className="mb-3 rounded bg-slate-50 p-3 text-sm">
+                <p>Kasse efter investering: <strong>{formatCurrency(gameState.budget - trainingCost)}</strong></p>
+                <p>Forventet kasse efter næste afregning: <strong>{formatCurrency(trainingAfter.cashAfterSettlement)}</strong></p>
+                <p className="mt-1 text-xs text-slate-600">Sportslig bonus indregnes ikke som garanteret indtægt.</p>
+                {trainingAfter.cashAfterSettlement < 0 && <p className="mt-1 font-semibold text-red-800">Risiko for negativ kasse.</p>}
+              </div>
+            )}
             {trainingCost ? (
               <ConfirmAction
                 label={`Opgrader træningsanlæg (${trainingCost.toLocaleString('da-DK')} kr)`}
@@ -164,6 +179,14 @@ const ClubView: React.FC = () => {
               Niveau {gameState.medicalFacilityLevel}/{MAX_FACILITY_LEVEL} • {getMedicalMatchBonus(gameState.medicalFacilityLevel).toFixed(1)} stabilitetsbonus
             </p>
             <p className="my-3 text-sm text-gray-700">Øger chance for uafgjort og begrænser sandsynligheden for en dårlig kamp.</p>
+            {medicalCost && medicalAfter && (
+              <div className="mb-3 rounded bg-slate-50 p-3 text-sm">
+                <p>Kasse efter investering: <strong>{formatCurrency(gameState.budget - medicalCost)}</strong></p>
+                <p>Forventet kasse efter næste afregning: <strong>{formatCurrency(medicalAfter.cashAfterSettlement)}</strong></p>
+                <p className="mt-1 text-xs text-slate-600">Sportslig bonus indregnes ikke som garanteret indtægt.</p>
+                {medicalAfter.cashAfterSettlement < 0 && <p className="mt-1 font-semibold text-red-800">Risiko for negativ kasse.</p>}
+              </div>
+            )}
             {medicalCost ? (
               <ConfirmAction
                 label={`Opgrader medicinsk anlæg (${medicalCost.toLocaleString('da-DK')} kr)`}

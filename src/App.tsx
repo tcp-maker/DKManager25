@@ -12,6 +12,7 @@ import LeagueTableCard from './components/LeagueTableCard';
 import LeagueTablesView from './components/LeagueTablesView';
 import TeamBadge from './components/TeamBadge';
 import SquadReadiness from './components/SquadReadiness';
+import { calculateClubSolvency, calculateSquadValue, formatCurrency } from './lib/economy';
 import { MIN_MATCH_SQUAD_SIZE } from './types/squads';
 import { buildLeagueStandings, getTeamById } from './data/leagues';
 import { resolveAppView, type AppView } from './lib/navigation';
@@ -33,6 +34,7 @@ const App: React.FC = () => {
 
   const selectedClub = gameState.selectedClub ? (getTeamById(gameState.selectedClub.id) ?? gameState.selectedClub) : null;
   const isBankrupt = gameState.economy.isBankrupt;
+  const solvency = calculateClubSolvency(gameState.budget, calculateSquadValue(gameState.squad.players), gameState.economy.stadiumBookValue, gameState.economy.debt);
   const squadSize = Object.keys(gameState.squad.players).length;
   const isFirstMatch = gameState.season === 1 && gameState.week === 1;
   const showSquadReadiness = (activeView === 'team' || activeView === 'transfers')
@@ -197,11 +199,13 @@ const App: React.FC = () => {
               <p className="text-sm font-semibold uppercase tracking-wide text-red-700">Spillet er slut</p>
               <h1 id="bankruptcy-title" className="mt-2 text-3xl font-bold">Klubben er gået konkurs</h1>
               <p className="mt-4 text-base leading-7" id="bankruptcy-description">
-                Klubben er solgt til Stanglakrids FC. Bestyrelsen har erklæret klubben konkurs, og din ledelse er afsluttet.
+                Klubben må dreje nøglen om. Din ledelse er afsluttet.
               </p>
               <p className="mt-3 text-sm leading-6 text-red-900/80">
-                {selectedClub.name} nåede tre sammenhængende afsluttede uger i status <span className="font-semibold">Krise</span>.
-                Du kan ikke fortsætte sæsonen fra denne gemte tilstand.
+                {solvency.isBankrupt
+                  ? `Egenkapitalen på ${formatCurrency(solvency.equity)} har nået eller passeret konkursgrænsen på ${formatCurrency(solvency.bankruptcyThreshold)} (−50% af klubværdien på ${formatCurrency(solvency.clubValue)}).`
+                  : `${selectedClub.name} er allerede erklæret konkurs i dette gemte spil.`}
+                {' '}Du kan ikke fortsætte sæsonen fra denne gemte tilstand.
               </p>
             </div>
 

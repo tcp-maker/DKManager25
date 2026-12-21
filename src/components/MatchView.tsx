@@ -20,6 +20,8 @@ import {
 } from '../data/leagues';
 import MatchScoreboard from './MatchScoreboard';
 import RoundOverview, { RoundResultsList } from './RoundOverview';
+import { formatCurrency } from '../lib/economy';
+import { getWeekForecast } from '../lib/economyPreview';
 import type { Player } from '../types/player';
 
 interface PlayedMatchSummary {
@@ -241,6 +243,7 @@ const MatchView: React.FC = () => {
   const matchResult = currentWeekRecord && currentMatch && selectedClub && !weekProcessed
     ? summarizeUserMatch(currentWeekRecord, selectedClub.id)
     : null;
+  const weekForecast = matchResult && !isMatchPlaying ? getWeekForecast(gameState) : null;
   const upcomingMatches = currentMatch && !playedFixtureIds.has(currentMatch.id) && !weekProcessed
     ? [currentMatch] : [];
 
@@ -467,6 +470,18 @@ const MatchView: React.FC = () => {
 
                 {selectedClub && <RoundOverview club={selectedClub} season={gameState.season} week={gameState.week} matches={gameState.leagueMatches} />}
 
+                {weekForecast && (
+                  <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+                    <p className="font-bold">Ved ugeafregning</p>
+                    <dl className="mt-2 grid grid-cols-2 gap-2">
+                      <div><dt className="text-slate-600">Ugens netto</dt><dd className="font-bold">{formatCurrency(weekForecast.net, true)}</dd></div>
+                      <div><dt className="text-slate-600">Kasse efter afregning</dt><dd className="font-bold">{formatCurrency(weekForecast.cashAfterSettlement)}</dd></div>
+                      {weekForecast.principalRepayment > 0 && <div><dt className="text-slate-600">Afdrag</dt><dd className="font-semibold">{formatCurrency(weekForecast.principalRepayment)}</dd></div>}
+                      {weekForecast.interestCost > 0 && <div><dt className="text-slate-600">Renter</dt><dd className="font-semibold">{formatCurrency(weekForecast.interestCost)}</dd></div>}
+                    </dl>
+                    {weekForecast.cashAfterSettlement < 0 && <p className="mt-2 font-semibold text-red-800">Prognosen viser negativ kasse. Se Økonomi inden afregning.</p>}
+                  </div>
+                )}
                 <button
                   onClick={() => handleNextWeek(`${gameState.season}-${gameState.week}`)}
                   className="mt-6 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition"

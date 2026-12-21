@@ -10,7 +10,8 @@ export type EconomyTransactionCategory =
   | 'facility_upgrade'
   | 'operations'
   | 'loan'
-  | 'interest';
+  | 'interest'
+  | 'loan_repayment';
 
 export interface EconomyTransaction {
   id: string;
@@ -40,8 +41,16 @@ export interface EconomyPeriodSummary {
   net: number;
 }
 
+export interface LoanBalance {
+  id: string;
+  principal: number;
+  remaining: number;
+}
+
 export interface EconomyState {
   debt: number;
+  loanBalances: LoanBalance[];
+  preferredWeeklyRepayment: number | null;
   transactions: EconomyTransaction[];
   transactionSequence: number;
   stadiumBookValue: number;
@@ -65,4 +74,5 @@ export const ECONOMY_CATEGORY_LABELS: Record<EconomyTransactionCategory, string>
   operations: 'Drift',
   loan: 'Lån',
   interest: 'Renter',
+  loan_repayment: 'Afdrag',
 };
