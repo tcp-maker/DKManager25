@@ -81,6 +81,14 @@ Ved hver uge bogføres:
 - Kasse, gæld/afdragsplan, spillertrup, træner, fans, stadion og faciliteter følger klubben. Sponsorindtægt og drift følger den nye divisions eksisterende profil fra næste uge/sæson; stadionets bogførte værdi ændres ikke automatisk ved divisionsskift. Der gives ingen ny startkapital, oprykningsbonus eller gældseftergivelse. Ugens sidste afregning bruger altid den gamle division.
 - Ældre saves starter med den hidtidige divisionsfordeling og bevarer historiske sæsoner; der gennemføres ingen retroaktive op-/nedrykninger. Genstart af en klub starter en ny karriere i dens oprindelige række.
 
+### Spillerudvikling og aldring
+- Spillerens færdigheder udvikles ved hver afsluttet og bogført kampuge, baseret på alderen ved kampstart. Godkendte grundsatser i ASI-/færdighedspoint pr. 22 uger: 16–20 år +2,5; 21–24 +1,5; 25–27 +0,75; 28–32 +0,25; 33–35 −1; 36–38 −2; 39+ −3.
+- Positiv udvikling ganges med 1,0/1,1/1,2/1,3/1,4 for træningsniveau 1–5 og med 1 for spillende startere (højst 11), 0,6 for reserver i kampens klubtrup og 0 for spillere udenfor. Aldersbetinget tilbagegang gælder uanset spilletid og anlæg. Cheftrænerens kampboost er uændret og indgår ikke som træningsbonus.
+- Kampens trup-ID'er, aktive ID'er og træningsniveau gemmes ved kampstart. Udvikling sker én gang, efter ugens økonomiske afregning; omrokering, salg/køb og genindlæsning ændrer ikke kampens snapshot. Den fraktionelle udvikling gemmes med spilleren som heltalsdelpoint (22.000 = ét færdighedspoint), også ved transfer og sæsonskift.
+- Hvert opnået helt point ændrer de 14 færdigheder med +1/−1 inden for 1–100; ASI beregnes derefter igen. Værdi justeres proportionalt med den eksisterende værdimodel, så en spillers tidligere prisniveau bevares, og aftalt løn er uændret. Værdiændringen er ikke en indtægt/udgift, men indgår i efterfølgende egenkapital/solvens. En konkurs ved afregning kan ikke ophæves af efterfølgende træningsværdi.
+- Efter den sidste afregnede runde bliver alle spillere i den gemte trup og på transfermarkedet ét år ældre og værdiansættes tilsvarende. Spillere udenfor kamptruppen opnår ikke positiv træning i klubben, men følger stadig aldersbetinget tilbagegang. Øvrige AI-klubbers faste roster-skabeloner og basisrating bruges fortsat til den forenklede modstandersimulation; ikke en komplet simulering af AI-spillerkarrierer.
+- Truppen viser sæsonens ASI-ændring, og spillerdetaljerne viser aldersprofil, delpoint og sidste sæsons ændring. Ældre saves fortsætter fra deres registrerede alder, uden retroaktiv vækst, og en allerede registreret kamp uden snapshot giver ikke retrospektiv træning. Pensionering og fornyelse af spillerpuljen afventes (ungdomsakademi).
+
 ### Cheftræner
 - Ansæt, udskift eller afskedig én cheftræner under Klub → Træner. Niveau 1–5 stjerner giver henholdsvis 2, 4, 6, 8 og 10% af den neutrale kampstyrke for den aktive startopstilling (højst 11 spillere) i ekstra ratingpoint til kampmotoren. Ingen træner = ingen bonus. Bonus ændrer ikke færdigheder, ASI, værdi eller reserver; hjemmebanefordel og faciliteter beregnes uafhængigt som før.
 - Ugelønnen er 10.000 kr pr. stjerne. Ingen engangsgebyrer eller kontraktbinding; træneren forbliver ansat på tværs af uger og sæsoner. Træneren kan ændres før kampstart og er låst indtil ugeafregning for at undgå gratis kampboost. Økonomiprognose og bestyrelsens lønandel omfatter trænerløn; den bogføres én gang pr. afsluttet uge, også ved negativ kasse. Eksisterende gemte spil starter uden træner, og restart nulstiller ansættelsen.
@@ -284,3 +292,7 @@ npm run preview
 - `src/components/` – UI for holdvalg, trup, transfermarked, kampe og stadion
 - `public/manifest.webmanifest` og `public/sw.js` – minimal PWA-understøttelse
 - `android/` og `capacitor.config.ts` – Android-wrapper for mobil-app
+
+### Manageransættelse (maks. 20 sæsoner)
+
+Ved klubvalg indledes en ansættelse på op til 20 sæsoner (440 ligakampe ved 22 runder pr. sæson). Konkurs afslutter ansættelsen tidligere. Den 20. sæson afsluttes først efter sidste kamp, ugens løn, renter og afdrag samt sæsonens udvikling og arkivering. Der åbnes ikke en 21. sæson. Slutopgørelsen viser registrerede kampe, mesterskaber, optjente oprykninger og klubbens økonomi. Ældre gemte spil efter sæson 20 afsluttes ved indlæsning uden at slette deres registrerede historik. Manageren kan starte en ny ansættelse efter bekræftelse; den erstatter den afsluttede karriere. Reglen indfører ikke fyring eller andre nye kontraktbrud.

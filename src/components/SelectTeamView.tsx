@@ -3,6 +3,7 @@ import { getStartingBudget } from '../context/GameContext';
 import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE } from '../types/squads';
 import { LEAGUES } from '../data/leagues';
 import type { Club } from '../types/clubs';
+import { MAX_CAREER_SEASONS } from '../lib/career';
 import TeamBadge from './TeamBadge';
 
 interface SelectTeamViewProps {
@@ -20,7 +21,7 @@ const SelectTeamView: React.FC<SelectTeamViewProps> = ({ onSelectClub }) => {
           <div className="mt-6 grid gap-3 text-left sm:grid-cols-3">
             <div className="rounded-xl bg-white/80 p-4 shadow-sm">
               <p className="text-sm font-semibold text-blue-700">1. Vælg en klub</p>
-              <p className="mt-1 text-sm text-gray-600">Vælg en af de fire divisioner. Startbudgettet fremgår ud for hver division.</p>
+              <p className="mt-1 text-sm text-gray-600">Vælg en klub, som ansætter dig som manager i op til {MAX_CAREER_SEASONS} sæsoner. Ved konkurs ophører ansættelsen tidligere.</p>
             </div>
             <div className="rounded-xl bg-white/80 p-4 shadow-sm">
               <p className="text-sm font-semibold text-blue-700">2. Få overblik</p>

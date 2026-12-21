@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useGame } from '../context/GameContext';
 import { getWeekForecast } from '../lib/economyPreview';
+import { getTrainingDevelopmentFactor } from '../lib/developmentRules';
 import { calculateClubSolvency, calculateAttendanceEstimate, calculateSquadValue, formatCurrency, TICKET_PRICE } from '../lib/economy';
 import {
   getFacilityUpgradeCost,
@@ -141,6 +142,7 @@ const ClubView: React.FC = () => {
               Niveau {gameState.trainingFacilityLevel}/{MAX_FACILITY_LEVEL} • {getTrainingMatchBonus(gameState.trainingFacilityLevel).toFixed(1)} kampbonus
             </p>
             <p className="my-3 text-sm text-gray-700">Øger chance for sejr og stabiliserer holdets præstationer i kamp.</p>
+            <p className="mb-3 text-sm font-semibold text-blue-700">Positiv spillerudvikling: +{Math.round((getTrainingDevelopmentFactor(gameState.trainingFacilityLevel) - 1) * 100)} %</p>
             {trainingCost && trainingAfter && (
               <div className="mb-3 rounded bg-slate-50 p-3 text-sm">
                 <p>Kasse efter investering: <strong>{formatCurrency(gameState.budget - trainingCost)}</strong></p>

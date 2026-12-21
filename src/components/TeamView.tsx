@@ -123,7 +123,15 @@ const TeamView: React.FC = () => {
                     </td>
                     <td className="p-3">{ROLE_LABELS[player.primaryRole]}</td>
                     <td className="p-3">{player.age}</td>
-                    <td className="p-3 font-bold text-blue-600">{player.asi}</td>
+                    <td className="p-3 font-bold text-blue-600">
+                      {player.asi}
+                      {player.development && player.asi !== player.development.seasonStartAsi && (
+                        <span className={`ml-1 text-xs ${player.asi > player.development.seasonStartAsi ? 'text-green-700' : 'text-red-700'}`}
+                          title="ASI-ændring i denne sæson">
+                          {player.asi > player.development.seasonStartAsi ? '+' : ''}{player.asi - player.development.seasonStartAsi}
+                        </span>
+                      )}
+                    </td>
                     <td className="p-3">
                       <select
                         aria-label={`Kampprioritet for ${player.name}`}

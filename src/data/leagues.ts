@@ -1,5 +1,6 @@
 import { Team } from '../types/teams';
 import { isFiniteNumber } from '../lib/numbers';
+import { normalizeMatchDevelopment, type MatchDevelopmentContext } from '../lib/developmentRules';
 
 export type MatchDifficulty = 'Nem' | 'Moderat' | 'Svær';
 
@@ -40,6 +41,7 @@ export interface LeagueMatchRecord {
   awayGoals: number;
   isUserMatch: boolean;
   details?: MatchDetails;
+  development?: MatchDevelopmentContext;
 }
 
 export type MatchEventPhase = 'FIRST_HALF' | 'HALFTIME' | 'SECOND_HALF' | 'FULL_TIME';
@@ -656,6 +658,7 @@ export const normalizeLeagueMatchRecord = (rawMatch: unknown): LeagueMatchRecord
     return null;
   }
 
+  const development = candidate.isUserMatch ? normalizeMatchDevelopment(candidate.development) : undefined;
   return {
     fixtureId: candidate.fixtureId,
     season: Math.max(1, Math.floor(candidate.season)),
@@ -668,6 +671,7 @@ export const normalizeLeagueMatchRecord = (rawMatch: unknown): LeagueMatchRecord
     awayGoals: Math.max(0, Math.floor(candidate.awayGoals)),
     isUserMatch: candidate.isUserMatch,
     details: normalizeMatchDetails(candidate.details),
+    ...(development ? { development } : {}),
   };
 };
 
@@ -916,7 +920,7 @@ export const buildRoundMatchRecords = (
   season: number,
   userTeamId: string,
   userFixtureId: string,
-  userScore: { homeGoals: number; awayGoals: number; details?: MatchDetails },
+  userScore: { homeGoals: number; awayGoals: number; details?: MatchDetails; development?: MatchDevelopmentContext },
   existingMatches: LeagueMatchRecord[],
   simulate: MatchScoreSimulator = simulateScoreByTeamRatings,
 ): LeagueMatchRecord[] => {
@@ -948,6 +952,7 @@ export const buildRoundMatchRecords = (
         awayGoals: score.awayGoals,
         isUserMatch,
         ...(isUserMatch && userScore.details ? { details: userScore.details } : {}),
+        ...(isUserMatch && userScore.development ? { development: userScore.development } : {}),
       };
     });
 };

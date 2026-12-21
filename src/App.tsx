@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCurrentWeekMatch, useGame } from './context/GameContext';
+import CareerSummary from './components/CareerSummary';
+import { isCareerComplete, MAX_CAREER_SEASONS } from './lib/career';
 import SelectTeamView from './components/SelectTeamView';
 import ConfirmAction from './components/ConfirmAction';
 import TransferMarketView from './components/TransferMarketView';
@@ -35,6 +37,7 @@ const App: React.FC = () => {
 
   const selectedClub = gameState.selectedClub;
   const isBankrupt = gameState.economy.isBankrupt;
+  const careerComplete = isCareerComplete(gameState);
   const previousSeason = gameState.seasonHistory.find(entry => entry.season === gameState.season - 1);
   const divisionChanged = previousSeason?.nextLeagueName && previousSeason.leagueName !== previousSeason.nextLeagueName;
   const solvency = calculateClubSolvency(gameState.budget, calculateSquadValue(gameState.squad.players), gameState.economy.stadiumBookValue, gameState.economy.debt);
@@ -56,7 +59,7 @@ const App: React.FC = () => {
         return;
       }
 
-      if (isBankrupt) {
+      if (isBankrupt || careerComplete) {
         return;
       }
 
@@ -110,7 +113,7 @@ const App: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isBankrupt, selectedClub]);
+  }, [isBankrupt, careerComplete, selectedClub]);
 
   useEffect(() => {
     if (!isBankrupt) {
@@ -232,6 +235,8 @@ const App: React.FC = () => {
             </div>
           </section>
         </main>
+      ) : careerComplete ? (
+        <CareerSummary state={gameState} onRestart={handleStartNewGame} onReset={handleResetGame} />
       ) : (
         <>
           <nav aria-label="Hovedmenu" className="bg-blue-600 text-white p-4">
@@ -272,6 +277,10 @@ const App: React.FC = () => {
           </nav>
 
           <main className="max-w-7xl mx-auto px-4 py-8">
+            <section className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700" aria-label="Manageransættelse">
+              <span className="font-semibold">Manageransættelse · Sæson {gameState.season} af {MAX_CAREER_SEASONS}</span>
+              <span>Uge {gameState.week}</span>
+            </section>
             {gameState.week === 1 && divisionChanged && previousSeason && !isBankrupt && (
               <section role="status" className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-blue-900">
                 <h2 className="font-bold">{getMovementLabel(previousSeason.leagueName, previousSeason.nextLeagueName!)}!</h2>

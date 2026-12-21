@@ -152,8 +152,15 @@ describe('promotion and relegation across all four divisions', () => {
       assert.equal(promoted.season, 2);
       assert.equal(promoted.week, 1);
       assert.equal(promoted.coachLevel, 3);
-      assert.deepEqual(promoted.squad, loadGameState(state)!.squad);
-      assert.deepEqual(promoted.transferMarket, loadGameState(state)!.transferMarket);
+      const before = loadGameState(state)!;
+      assert.deepEqual(Object.keys(promoted.squad.players).sort(), Object.keys(before.squad.players).sort());
+      assert.deepEqual(Object.keys(promoted.transferMarket).sort(), Object.keys(before.transferMarket).sort());
+      for (const [id, player] of Object.entries(before.squad.players)) {
+        assert.equal(promoted.squad.players[id].age, player.age + 1);
+        assert.equal(promoted.squad.players[id].salary, player.salary);
+        assert.deepEqual(promoted.squad.players[id].skills, player.skills);
+      }
+      for (const [id, player] of Object.entries(before.transferMarket)) assert.equal(promoted.transferMarket[id].age, player.age + 1);
       assert.equal(promoted.economy.stadiumBookValue, baseline.economy.stadiumBookValue);
       assert.equal(promoted.economy.transactions.filter(t => t.category === 'coach_wages').length, 1);
       assert.equal(promoted.seasonHistory[0].leagueName, '3. division');
