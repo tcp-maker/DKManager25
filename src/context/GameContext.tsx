@@ -145,9 +145,11 @@ const normalizeStartingLineup = (value: unknown, players: Record<string, Player>
   });
 };
 
+const DEFAULT_STARTING_BUDGET = 10000000;
+
 const createInitialGameState = (): GameState => ({
   selectedClub: null,
-  budget: 10000000,
+  budget: DEFAULT_STARTING_BUDGET,
   squad: { clubId: '', players: {} },
   startingLineup: [],
   transferMarket: normalizeTransferMarket(undefined, {}),
@@ -171,13 +173,16 @@ const STARTING_BUDGET_BY_LEAGUE: Record<string, number> = {
   '3. division': 6000000,
 };
 
+export const getStartingBudget = (league: string): number =>
+  STARTING_BUDGET_BY_LEAGUE[league] ?? DEFAULT_STARTING_BUDGET;
+
 export const createNewClubGameState = (club: Club): GameState => {
   const resolvedClub = getTeamById(club.id) ?? club;
   const initialState = createInitialGameState();
   return reconcileGameState({
     ...initialState,
     selectedClub: resolvedClub,
-    budget: STARTING_BUDGET_BY_LEAGUE[resolvedClub.league] ?? initialState.budget,
+    budget: getStartingBudget(resolvedClub.league),
     squad: { clubId: resolvedClub.id, players: {} },
     transferMarket: {
       ...initialState.transferMarket,

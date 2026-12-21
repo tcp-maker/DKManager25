@@ -88,12 +88,6 @@ const TeamView: React.FC = () => {
         </div>
       </div>
 
-      {players.length === 0 && (
-        <p className="mb-6 rounded border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
-          Truppen er tom. Køb mindst 8 spillere på transfermarkedet, før du kan spille kampe. Du kan have op til 20 spillere.
-        </p>
-      )}
-
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,1fr)]">
         <div className="bg-white rounded shadow overflow-hidden">
           <div className="overflow-x-auto">

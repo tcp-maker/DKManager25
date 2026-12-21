@@ -10,11 +10,18 @@ import {
 } from '../data/players';
 import { useGame } from '../context/GameContext';
 import { Player } from '../types/player';
-import { MAX_SQUAD_SIZE } from '../types/squads';
+import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE } from '../types/squads';
+
+export const getPurchasePrice = (player: Player) => player.askingPrice ?? player.value;
+
+export const sortTransferPlayers = (players: Player[], sort: 'standard' | 'price'): Player[] =>
+  sort === 'price' ? [...players].sort((a, b) => getPurchasePrice(a) - getPurchasePrice(b) || a.name.localeCompare(b.name, 'da-DK')) : players;
 
 const TransferMarketView: React.FC = () => {
   const { gameState, sellPlayer, updatePlayer, addPlayer } = useGame();
-  const [activeTab, setActiveTab] = useState<'squad' | 'market'>('squad');
+  const needsPlayers = Object.keys(gameState.squad.players).length < MIN_MATCH_SQUAD_SIZE;
+  const [activeTab, setActiveTab] = useState<'squad' | 'market'>(() => needsPlayers ? 'market' : 'squad');
+  const [marketSort, setMarketSort] = useState<'standard' | 'price'>(() => needsPlayers ? 'price' : 'standard');
   const [activeMarketCategory, setActiveMarketCategory] = useState<TransferCategory>('all');
   const [selectedBuyPlayer, setSelectedBuyPlayer] = useState<Player | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -27,9 +34,10 @@ const TransferMarketView: React.FC = () => {
 
   const availableForBuy = Object.values(gameState.transferMarket)
     .filter(player => !Object.prototype.hasOwnProperty.call(gameState.squad.players, player.id));
-  const filteredAvailableForBuy = availableForBuy
-    .filter(player => playerMatchesTransferCategory(player, activeMarketCategory));
-  const getPurchasePrice = (player: Player) => player.askingPrice ?? player.value;
+  const filteredAvailableForBuy = sortTransferPlayers(
+    availableForBuy.filter(player => playerMatchesTransferCategory(player, activeMarketCategory)),
+    marketSort,
+  );
 
   const handleSellPlayer = (playerId: string): string | null => {
     const player = gameState.squad.players[playerId];
@@ -222,6 +230,21 @@ const TransferMarketView: React.FC = () => {
                 </button>
               );
             })}
+          </div>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="transfer-sort" className="text-sm font-semibold text-gray-700">Sortér spillere</label>
+            <select
+              id="transfer-sort"
+              value={marketSort}
+              onChange={event => {
+                setMarketSort(event.target.value === 'price' ? 'price' : 'standard');
+                setSelectedBuyPlayer(null);
+              }}
+              className="rounded border border-gray-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="standard">Standard</option>
+              <option value="price">Laveste købspris først</option>
+            </select>
           </div>
           {isSquadFull && (
             <p role="status" className="mb-4 rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">

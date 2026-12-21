@@ -48,7 +48,8 @@ Topnavigationen er **Trup, Transfer, Kampe, Stadion, Klub, Økonomi og Tabel**. 
 Spilflowet er:
 
 1. Vælg en klub i Superliga, 1. division, 2. division eller 3. division
-2. Modtag 10.000.000 kr. i startbudget, og køb 8–20 spillere på transfermarkedet
+2. Modtag divisionens startbudget (Superliga: 15 mio., 1. division: 12 mio., 2. division: 9 mio., 3. division: 6 mio. kr.), og køb 8–20 spillere på transfermarkedet
+   - Inden første kamp viser Trup og Transfer, hvor mange spillere der mangler, budgettet og næste handling. Med færre end otte spillere åbner Transfer direkte på købslisten, sorteret efter laveste købspris; sorteringen kan ændres.
 3. Spil den planlagte ligakamp i den aktuelle uge, når mindst 8 spillere er i truppen
 4. Få kampens fanpåvirkning registreret og bogfør derefter billetindtægter, sponsorindtægter, løn, drift og renter ved ugefremskridt
 5. Brug Økonomi-fanen til at følge pengestrøm, transaktioner, gæld, egenkapital og bestyrelsens vurdering
@@ -241,7 +242,7 @@ npm run preview
 - Hver division har 12 klubber og et komplet hjemme/ude-program, så hvert hold spiller 22 ligakampe pr. sæson
 - Når alle 22 kampe er spillet, arkiveres sæsonen: kampene bevares, og sluttabellen gemmes i `seasonHistory`, så tidligere sæsoner kan ses under **Kampe** (Kamp Historie) og **Tabel**
 - Ældre saves uden `seasonHistory` får automatisk genopbygget arkivet for de afsluttede sæsoner, der stadig findes kampe for
-- Nye spil starter med en tom trup og 10.000.000 kr.; klubbens spillerpulje og øvrige transfermarkedsspillere kan købes, med højst 20 spillere i truppen
+- Nye spil starter med en tom trup og divisionens startbudget (15/12/9/6 mio. kr.); klubbens spillerpulje og øvrige transfermarkedsspillere kan købes, med højst 20 spillere i truppen
 - Kampe kan først spilles, når mindst 8 spillere er købt ind
 - Eksisterende saves med `selectedTeam` og `players` migreres automatisk til `selectedClub` og `squad` uden at nulstille økonomi eller sæson. Manglende spillerdata udfyldes med klubbens starttrup; en gemt tom trup bevares. Nye saves bruger kun de nye felter, og `leagueMatches` normaliseres fortsat.
 
