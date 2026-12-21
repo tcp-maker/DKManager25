@@ -41,9 +41,9 @@ Topnavigationen er **Trup, Transfer, Kampe, Stadion, Klub, Økonomi og Tabel**. 
 
 **Klub** viser klubidentitet, fans og stadionaktivitet. **Økonomi** viser lønmasse, bestyrelsens økonomiske vurdering, finansiering, økonomi/sæsonbalance, indtægts-/udgiftskategorier og seneste transaktioner. Begge sider bruger den samme gemte game state; navigation nulstiller ikke spillet. **Stadion** bruges fortsat til udvidelser. URL-hash og sti understøtter `club`/`klub` til Klub (`#club`) og `economy`/`okonomi`/`økonomi` til Økonomi (`#economy`). Android bruger samme webnavigation.
 
-**Sæsonbalance** er indtægter minus udgifter for den aktuelle sæsons bevarede bogføringer. Lån, afdrag, transfers og stadioninvesteringer indgår: tallet er pengestrøm, ikke et revideret overskud. Kun de seneste 180 transaktioner bevares, så sæsonbalancen og kategorisummerne kan være ufuldstændige.
+**Sæsonbalance** er indtægter minus udgifter for den aktuelle sæsons bevarede bogføringer. Lån, afdrag, transfers og stadioninvesteringer indgår: tallet er pengestrøm, ikke et revideret overskud. De seneste 180 transaktioner bevares som detaljerede bilag, og alle ældre beløb arkiveres pr. sæson, uge, kategori og retning. Tidligere slettede posteringer i ældre saves kan ikke genskabes og markeres som ufuldstændige.
 
-**Estimeret gennemsnitligt tilskuertal** beregnes som bevaret billetsalg divideret med den fælles billetpris (150 kr) og antal forskellige bogførte billetuger i sæsonen. Visningen angiver sæson, ugeinterval og antal bevarede perioder. Kun uger med planlagt ligahjemmekamp medregnes; historiske udebilletindtægter ændrer ikke den eksisterende kasse. Det er ikke en fuldstændig sæsonhistorik. Uden billetsalgsperioder vises **Endnu ingen tilskuerhistorik** og et særskilt aktuelt estimat `min(fans, kapacitet)`. Belægning sammenholdes med den nuværende kapacitet og vises som en tilgængelig indikator fra 0–100%; historiske kapaciteter og tilskuertal pr. kamp registreres ikke.
+**Estimeret gennemsnitligt tilskuertal** beregnes som bevaret billetsalg divideret med den fælles billetpris (150 kr) og antal forskellige bogførte billetuger i sæsonen. Visningen angiver sæson, ugeinterval og antal bevarede perioder. Kun uger med planlagt ligahjemmekamp medregnes; historiske udebilletindtægter ændrer ikke den eksisterende kasse. Ældre beløb indgår via ugearkivet; kun allerede slettet historik fra gamle saves kan mangle. Uden billetsalgsperioder vises **Endnu ingen tilskuerhistorik** og et særskilt aktuelt estimat `min(fans, kapacitet)`. Belægning sammenholdes med den nuværende kapacitet og vises som en tilgængelig indikator fra 0–100%; historiske kapaciteter og tilskuertal pr. kamp registreres ikke.
 
 Spilflowet er:
 
@@ -106,7 +106,7 @@ Optælling før og efter identitetsrettelsen: **869 unikke spilbare spiller-ID'e
 
 Ved indlæsning bliver kendte gamle kopier (`own_buy1`, `own_buy1_1_2_1` osv.) til deres oprindelige `buy1`-ID. Registerets nøgle bliver altid spillerens indre ID. Dubletter afgøres deterministisk: først en kanonisk indre ID med matchende nøgle, derefter andre kanoniske poster, derefter gamle kopier med matchende nøgle, og til sidst øvrige kopier. Ved lige prioritet vinder leksikografisk første kildenøgle; det er ikke en vurdering af nyeste eller bedste progression. Vinderens attributter bevares gennem den eksisterende feltvalidering; dubletternes progression sammenlægges ikke. Navne bruges aldrig til identitetsdeduplikering.
 
-Gemte tal valideres som endelige værdier, så `NaN` og uendelighed ikke videreføres til beregninger. Økonomien gemmer en stigende transaktionstæller uafhængigt af de seneste 180 posteringer; ældre saves får tælleren migreret fra eksisterende ID'er.
+Gemte tal valideres som endelige værdier, så `NaN` og uendelighed ikke videreføres til beregninger. Økonomien gemmer en stigende transaktionstæller uafhængigt af de seneste 180 detaljerede posteringer og ugearkivet; ældre saves får tælleren migreret fra eksisterende ID'er.
 
 På Android bruges Capacitor Preferences, som indlæses før spillet starter. Ældre browserbaserede saves bruges som fallback ved migrering; webversionen bruger fortsat localStorage. Gemning og nulstilling udføres i rækkefølge, og Android-cloudbackup er deaktiveret. PWA-builds får en indholdshash-versioneret cache med de aktuelle JS-/CSS-filer; navigation hentes fra netværket først med offline-fallback.
 
@@ -339,3 +339,35 @@ Nye karrierer får 15 / 12 / 10,5 / 9,5 mio. kr. i startbudget. Gamle saves beho
 ### 6A.5 – Pokaløkonomi
 
 Ved den ordinære ugeafregning tilføjes billetindtægt for en afsluttet pokalhjemmekamp (150 kr. × min(fans, stadionkapacitet)) og en præmie for en faktisk vundet kamp: 50.000 / 100.000 / 150.000 / 250.000 / 400.000 / 750.000 kr. i runde 1–6. Finaletaberen får 250.000 kr. Ingen præmie for en oversprunget runde eller tidligere afregnet uge. En uafgjort kamp kvalificerer først efter afgjort straffesparkskonkurrence. Samlet teoretisk præmiepulje: 6,4 mio. kr. for 48 klubber; kun den styrede klubs indtægter bogføres. Pokalposterne er adskilt fra ligabilletsalg, indgår i kasseprognosen efter kampens afslutning, men ikke i gennemsnitlig ugentlig drift, ligatilskuertal eller stadionets tilbagebetalingstid. Der afregnes ikke ekstra løn, træning, renter eller afdrag.
+
+### 6A.6 – Økonomisk stresstest og regnskabsarkiv
+
+Ugearkivet gemmer beløb pr. kategori og retning uden at duplikere de seneste 180 detaljerede posteringer. Sæsonvisningen omfatter både arkivet og de detaljerede bilag, og tidligere sæsoner kan vælges. Klubvisningens ligatilskuertal bruger tilsvarende det fulde bevarede regnskab. Afsluttede karrierer og konkurs viser også sæsonregnskaberne. Ældre saves med allerede slettede poster får en tydelig markering; historiske beløb, kasse, gæld og regler ændres ikke. Et stort save pakkes tabsfrit med en ordbog over gentagne nøgler og tekstværdier. Små saves bevarer almindelig JSON, og tidligere JSON-saves indlæses fortsat.
+
+**Reproducerbar stresstest:** `npx --yes tsx scripts/economy-stress.ts` (eventuelt divisionsindeks 0–3 og strategi `cautious`, `balanced` eller `aggressive`). Scenarier bruger en klub pr. division, de reelle startbudgetter, køb, lån, kampmotor, oprykning/nedrykning, ungdom, aldring, faciliteter og ugeafregning. Der spilles med deterministiske tilfældighedsfrø og automatisk afgjorte pokalstraffe. Det er scenarier med simple automatiserede valg, ikke en repræsentativ Monte Carlo-undersøgelse eller en test af interaktiv navigation. Der tilføres ikke testpenge. Den økonomiske stresstest før aktivering af save-komprimering gav 12/12 afsluttede karrierer, 5.280 betalte uger og 37.852 bogførte poster med afstemt kasse; ingen konkurser i de valgte scenarier. Gæld, renter og negative kasseuger er reelle modelresultater.
+
+| Klub | Strategi | Slutkasse (mio. kr.) | Laveste kasse (mio. kr.) | Maks. gæld (mio. kr.) | Negative kasseuger |
+|---|---|---:|---:|---:|---:|
+| FC København | cautious | 159.73 | 8.41 | 0.00 | 0 |
+| FC København | balanced | 114.73 | 3.19 | 0.00 | 0 |
+| FC København | aggressive | 87.43 | -19.41 | 49.21 | 217 |
+| AaB | cautious | 165.91 | 5.35 | 0.00 | 0 |
+| AaB | balanced | 159.21 | 2.16 | 0.00 | 0 |
+| AaB | aggressive | 7.93 | -15.60 | 11.00 | 369 |
+| Næstved BK | cautious | 184.24 | 3.85 | 0.00 | 0 |
+| Næstved BK | balanced | 142.08 | 2.09 | 0.00 | 0 |
+| Næstved BK | aggressive | 3.34 | -13.03 | 7.19 | 352 |
+| FC Helsingør | cautious | 182.26 | 3.38 | 0.00 | 0 |
+| FC Helsingør | balanced | 156.00 | 1.60 | 0.00 | 0 |
+| FC Helsingør | aggressive | 65.22 | -10.78 | 37.13 | 252 |
+
+Obs.: forsigtig/balanceret drift opbyggede store reserver; aggressiv drift gav større sejrsandel, men 1.190 negative kasseuger og store lån. Stresstesten ændrer ikke godkendte økonomiske parametre. Eventuelle nye balancetiltag skal godkendes særskilt.
+
+**Kontrol efter save-komprimering:** de to største oprindelige saves blev genkørt med et simuleret 5 MiB UTF-16-lagerbudget. Begge karrierer gennemførte alle 440 uger med identiske økonomiske og sportslige slutresultater samt genindlæsning pr. sæson.
+
+| Scenarie | Oprindelig maks. UTF-16 (byte) | Komprimeret maks. UTF-16 (byte) |
+|---|---:|---:|
+| FC Helsingør / balanced | 7465072 | 3635798 |
+| FC København / aggressive | 7649578 | 3561358 |
+
+Det målte lagerbudget er en konservativ simulering, ikke en fysisk mobil- eller browserkvotetest.

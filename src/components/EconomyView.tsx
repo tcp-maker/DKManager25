@@ -8,6 +8,7 @@ import {
   calculateSeasonSummary,
   formatCurrency,
 } from '../lib/economy';
+import { getAccountingEntries } from '../lib/economyHistory';
 import { getLoanPreview, getWeekForecast } from '../lib/economyPreview';
 import { getRepaymentPlan, getMinimumLoanPayment, LOAN_MINIMUM_PRINCIPAL_RATE } from '../lib/loans';
 import ConfirmAction from './ConfirmAction';
@@ -65,26 +66,28 @@ const EconomyView: React.FC = () => {
   const { gameState, takeLoan, setWeeklyRepayment } = useGame();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [loanInput, setLoanInput] = useState('');
+  const [selectedHistorySeason,setSelectedHistorySeason] = useState<number | null>(null);
+  const historySeason = selectedHistorySeason ?? gameState.season;
   const selectedClub = gameState.selectedClub;
   const forecast = getWeekForecast(gameState);
   const wageRatio = forecast.totalWageBill / Math.max(forecast.averageWeekIncome, 1);
-  const currentTransactions = gameState.economy.transactions.filter(transaction =>
-    transaction.season === gameState.season && transaction.week === gameState.week);
+  const currentTransactions = getAccountingEntries(gameState.economy,gameState.season,gameState.week);
   const currentSummary = calculatePeriodSummary(currentTransactions, gameState.season, gameState.week);
   const lastWeekSummary = gameState.economy.lastWeekSummary;
   const seasonSummary = useMemo(
-    () => calculateSeasonSummary(gameState.economy.transactions, gameState.season),
-    [gameState.economy.transactions, gameState.season],
+    () => calculateSeasonSummary(getAccountingEntries(gameState.economy,gameState.season), gameState.season),
+    [gameState.economy, gameState.season],
   );
   const seasonTransactions = useMemo(
-    () => gameState.economy.transactions.filter(transaction => transaction.season === gameState.season),
-    [gameState.economy.transactions, gameState.season],
+    () => getAccountingEntries(gameState.economy,historySeason),
+    [gameState.economy, historySeason],
   );
+  const historySummary = calculateSeasonSummary(seasonTransactions,historySeason);
   const incomeByCategory = Object.entries(sumByCategory(seasonTransactions, 'income'))
     .sort(([, leftAmount], [, rightAmount]) => (rightAmount ?? 0) - (leftAmount ?? 0)) as Array<[EconomyTransactionCategory, number]>;
   const expenseByCategory = Object.entries(sumByCategory(seasonTransactions, 'expense'))
     .sort(([, leftAmount], [, rightAmount]) => (rightAmount ?? 0) - (leftAmount ?? 0)) as Array<[EconomyTransactionCategory, number]>;
-  const recentTransactions = [...seasonTransactions].reverse().slice(0, 10);
+  const recentTransactions = gameState.economy.transactions.filter(t=>t.season===historySeason).slice(-10).reverse();
   const loanOffer = calculateLoanOffer({
     cash: gameState.budget,
     debt: gameState.economy.debt,
@@ -295,15 +298,23 @@ const EconomyView: React.FC = () => {
         />
       </section>
 
-      <h2 className="mb-2 text-2xl font-bold">Økonomi / sæsonbalance</h2>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-2xl font-bold">Økonomi / sæsonbalance</h2>
+        <label className="text-sm font-semibold">Regnskabssæson <select className="rounded border p-2" value={historySeason}
+          onChange={event=>setSelectedHistorySeason(Number(event.target.value))}>
+          {Array.from({length:Math.min(gameState.season,20)},(_,i)=>i+1).reverse().map(season=><option key={season} value={season}>Sæson {season}</option>)}
+          {gameState.season>20&&<option value={gameState.season}>Sæson {gameState.season}</option>}
+        </select></label>
+      </div>
       <p className="mb-4 text-sm text-gray-600">
-        Sæson {gameState.season}: indtægter minus udgifter i bevarede bogføringer, inklusive lån, afdrag, transfers og stadionkøb.
-        Dette er pengestrøm, ikke et revideret overskud. Kun de seneste 180 transaktioner bevares; sæsonbalancen og kategorierne kan derfor være ufuldstændige.
+        Sæson {historySeason}: indtægter minus udgifter, inklusive lån, afdrag, transfers og stadionkøb.
+        Dette er pengestrøm, ikke et revideret overskud. Ældre posteringer er samlet pr. uge og kategori; de seneste 180 bevares som detaljerede bilag.
       </p>
+      {historySeason<=gameState.economy.historyIncompleteThroughSeason&&<p role="status" className="mb-4 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Ufuldstændigt historisk regnskab: tidligere versioner har slettet enkelte posteringer. Beløbene kan ikke genskabes.</p>}
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        <Metric label="Sæsonindtægter" value={seasonSummary.income} />
-        <Metric label="Sæsonudgifter" value={seasonSummary.expenses} />
-        <Metric label="Sæsonbalance" value={seasonSummary.net} signed />
+        <Metric label="Sæsonindtægter" value={historySummary.income} />
+        <Metric label="Sæsonudgifter" value={historySummary.expenses} />
+        <Metric label="Sæsonbalance" value={historySummary.net} signed />
       </div>
 
       <div className="mb-6 grid gap-6 lg:grid-cols-2">
@@ -320,7 +331,7 @@ const EconomyView: React.FC = () => {
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <h2 className="mb-4 text-2xl font-bold">Seneste transaktioner</h2>
         {recentTransactions.length === 0 ? (
-          <p className="text-sm text-gray-500">Der er endnu ingen transaktioner i regnskabet for denne sæson.</p>
+          <p className="text-sm text-gray-500">Der er ingen detaljerede bilag tilbage for denne sæson. Arkiverede beløb indgår i sæsonregnskabet.</p>
         ) : (
           <div className="space-y-3">
             {recentTransactions.map(transaction => (

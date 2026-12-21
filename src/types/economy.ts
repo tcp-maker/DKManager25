@@ -53,11 +53,23 @@ export interface LoanBalance {
   remaining: number;
 }
 
+/** Older journal entries grouped by actual week, category and direction. */
+export interface EconomyArchiveWeek {
+  season: number;
+  week: number;
+  count: number;
+  income: Partial<Record<EconomyTransactionCategory, number>>;
+  expenses: Partial<Record<EconomyTransactionCategory, number>>;
+}
+
 export interface EconomyState {
   debt: number;
   loanBalances: LoanBalance[];
   preferredWeeklyRepayment: number | null;
   transactions: EconomyTransaction[];
+  archivedWeeks: EconomyArchiveWeek[];
+  /** Includes all seasons through this one if pre-update entries were already lost. */
+  historyIncompleteThroughSeason: number;
   transactionSequence: number;
   stadiumBookValue: number;
   weeklyInterestRate: number;

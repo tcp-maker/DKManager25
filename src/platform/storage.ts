@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
+import { encodeGameSave, decodeGameSave } from './saveCodec';
 
 const STORAGE_KEY = 'dkmanager25_gamestate';
 let pendingWrite = Promise.resolve();
@@ -14,7 +15,7 @@ export const loadStoredGameState = (): unknown => {
       return null;
     }
 
-    return JSON.parse(saved);
+    return decodeGameSave(saved);
   } catch (error) {
     console.error('Fejl ved indlæsning af game state:', error);
     return null;
@@ -33,7 +34,7 @@ export const loadNativeStoredGameState = async (): Promise<unknown> => {
       return loadStoredGameState();
     }
 
-    return JSON.parse(value);
+    return decodeGameSave(value);
   } catch (error) {
     console.error('Fejl ved indlæsning af native game state:', error);
     return loadStoredGameState();
@@ -41,7 +42,7 @@ export const loadNativeStoredGameState = async (): Promise<unknown> => {
 };
 
 export const saveStoredGameState = (state: unknown): Promise<void> => {
-  const serializedState = JSON.stringify(state);
+  const serializedState = encodeGameSave(state);
   if (!isNativePlatform()) {
     try {
       localStorage.setItem(STORAGE_KEY, serializedState);

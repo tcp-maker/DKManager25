@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCurrentWeekMatch, useGame } from './context/GameContext';
 import { getCareerWeekIndex } from './lib/academyRules';
 import CareerSummary from './components/CareerSummary';
+import SeasonAccountsTable from './components/SeasonAccountsTable';
 import { isCareerComplete, MAX_CAREER_SEASONS } from './lib/career';
 import SelectTeamView from './components/SelectTeamView';
 import ConfirmAction from './components/ConfirmAction';
@@ -216,6 +217,7 @@ const App: React.FC = () => {
               </p>
             </div>
 
+            <SeasonAccountsTable state={gameState}/>
             <div className="mt-6 flex flex-col gap-3 rounded-xl bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
                 <TeamBadge team={selectedClub} size="lg" />
