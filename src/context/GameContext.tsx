@@ -5,6 +5,8 @@ import {
   type LeagueMembership,
   buildRoundMatchRecords,
   getLeagueSeasonSchedule,
+  getMatchProbabilities,
+  type MatchFacilityModifiers,
   getSeasonFixtures,
   getTeamById,
   normalizeLeagueMatchRecords,
@@ -58,6 +60,10 @@ import { applyLoanRepayment, getRepaymentPlan, normalizeLoanBalances } from '../
 import { getCoachMatchBonus, isCoachLevel, normalizeCoachLevel, type CoachLevel } from '../lib/coaches';
 import { completeLeagueSeason } from '../data/promotion';
 import { isCareerComplete, isGameOver, MAX_CAREER_SEASONS } from '../lib/career';
+import { DEFAULT_TACTICS, getStyleRatingBonus, isTactics, normalizeTactics, type Tactics, type MatchTactics } from '../lib/tactics';
+import { changePlaybackSpeed, DEFAULT_MATCH_SPEED, getElapsedMatchMs, isMatchSpeed,
+  MATCH_CLOCK_POLL_MS, MATCH_TICK_DURATION_MS, normalizeMatchPlayback, normalizeMatchSpeed,
+  type MatchPlayback, type MatchSpeed } from '../lib/matchClock';
 import { developPlayerPool } from '../lib/playerDevelopment';
 import type { MatchDevelopmentContext } from '../lib/developmentRules';
 import { loadStoredGameState, saveStoredGameState, deleteStoredGameState } from '../platform/storage';
@@ -67,10 +73,11 @@ export interface PendingMatch {
   week: number;
   fixtureId: string;
   startedAt: number;
+  playback?: MatchPlayback;
   records: LeagueMatchRecord[];
 }
 
-export const MATCH_TICK_DURATION_MS = 250;
+export { MATCH_TICK_DURATION_MS } from '../lib/matchClock';
 export const MATCH_DURATION_MS = (
   MATCH_TIMELINE.firstHalfMinutes + MATCH_TIMELINE.halftimeMinutes + MATCH_TIMELINE.secondHalfMinutes + 1
 ) * MATCH_TICK_DURATION_MS;
@@ -86,6 +93,8 @@ export interface GameState {
   trainingFacilityLevel: number;
   medicalFacilityLevel: number;
   coachLevel: CoachLevel;
+  tactics: Tactics;
+  matchSpeed: MatchSpeed;
   fanMood: number;
   season: number;
   week: number;
@@ -109,6 +118,8 @@ interface GameContextType {
   upgradeTrainingFacility: () => string | null;
   upgradeMedicalFacility: () => string | null;
   setCoachLevel: (level: number) => string | null;
+  setTactics: (tactics: Tactics) => string | null;
+  setMatchSpeed: (speed: MatchSpeed) => string | null;
   takeLoan: (amount?: number) => string | null;
   setWeeklyRepayment: (amount: number) => void;
   handleNextWeek: (expectedWeekKey?: string) => number | null;
@@ -171,6 +182,8 @@ const createInitialGameState = (): GameState => ({
   trainingFacilityLevel: 1,
   medicalFacilityLevel: 1,
   coachLevel: 0,
+  tactics: {...DEFAULT_TACTICS},
+  matchSpeed: DEFAULT_MATCH_SPEED,
   fanMood: 50,
   season: 1,
   week: 1,
@@ -224,6 +237,8 @@ export const getCurrentWeekMatch = (state: GameState): LeagueMatchRecord | undef
 export const canChangeCoach = (state: GameState): boolean =>
   Boolean(state.selectedClub && !isGameOver(state) && !state.pendingMatch && !getCurrentWeekMatch(state)
     && state.economy.lastProcessedWeekKey !== buildWeekKey(state.season, state.week));
+
+export const canChangeTactics = canChangeCoach;
 
 export const getActiveMatchPlayers = (state: GameState): Player[] =>
   normalizeStartingLineup(state.startingLineup, state.squad.players)
@@ -463,7 +478,45 @@ const normalizePendingMatch = (state: GameState, raw: unknown): PendingMatch | n
   const finalEvent = userRecord?.details?.events.find(event => event.type === 'full_time');
   if (!userRecord || !finalEvent || finalEvent.homeGoals !== userRecord.homeGoals
     || finalEvent.awayGoals !== userRecord.awayGoals) return null;
-  return { season: state.season, week: state.week, fixtureId: candidate.fixtureId, startedAt: candidate.startedAt, records: normalized };
+  const playback=normalizeMatchPlayback(candidate.playback,candidate.startedAt,MATCH_DURATION_MS);
+  return { season: state.season, week: state.week, fixtureId: candidate.fixtureId, startedAt: candidate.startedAt,
+    ...(playback?{playback}:{}), records: normalized };
+};
+
+/** Calculate the exact setup used by the match engine, also used in the live
+ * pre-match UI. Position fits are based on the ordered 4-4-2 slots. */
+export const getMatchTacticalSetup = (state: GameState, fixture: ScheduledMatch) => {
+  const selectedClub=state.selectedClub;
+  if (!selectedClub) return null;
+  const ids=normalizeStartingLineup(state.startingLineup,state.squad.players);
+  const slots=ids.map(id=>id ? state.squad.players[id] : undefined);
+  const players=slots.filter((player):player is Player=>Boolean(player));
+  const strength=calculateSquadStrength(players);
+  const baseline=calculateSquadStrength(selectMatchSquad(getTeamSquad(selectedClub)));
+  const opponentStrength=getBalancedOpponentStrength(fixture.opponentRating);
+  const userRating=getCalibratedMatchPerformanceRating(strength,baseline,selectedClub.baseRating,fixture.isHome);
+  const opponentRating=getMatchPerformanceRating(opponentStrength,!fixture.isHome);
+  const bonus=getTrainingMatchBonus(state.trainingFacilityLevel)+getMedicalMatchBonus(state.medicalFacilityLevel)
+    +getCoachMatchBonus(getMatchPerformanceRating(strength,false),state.coachLevel);
+  const drawBonus=getMedicalMatchBonus(state.medicalFacilityLevel)/100;
+  const tactics=normalizeTactics(state.tactics);
+  // Matchup uses the neutral rating difference: venue, facilities and coach
+  // still affect overall match probabilities but are not a free tactical bonus.
+  const neutralDifference=userRating-(fixture.isHome?3:0)-opponentRating+(!fixture.isHome?3:0);
+  const styleRatingBonus=getStyleRatingBonus(tactics.style,slots,neutralDifference);
+  const snapshot:MatchTactics={...tactics,styleRatingBonus};
+  const homeRating=fixture.isHome?userRating:opponentRating;
+  const awayRating=fixture.isHome?opponentRating:userRating;
+  const modifiers:MatchFacilityModifiers={
+    ...(fixture.isHome ? {homeRatingBonus:bonus+styleRatingBonus,homeDrawBonus:drawBonus}
+      : {awayRatingBonus:bonus+styleRatingBonus,awayDrawBonus:drawBonus}),
+    tacticalMentality:{team:fixture.isHome?'home':'away',mentality:tactics.mentality,attackDefenseBalance:strength.attack-strength.defense},
+  };
+  const probabilities=getMatchProbabilities(homeRating,awayRating,modifiers);
+  return {homeRating,awayRating,modifiers,snapshot,probabilities:{
+    win:fixture.isHome?probabilities.homeWin:probabilities.awayWin,draw:probabilities.draw,
+    loss:fixture.isHome?probabilities.awayWin:probabilities.homeWin,
+  }};
 };
 
 export const startRoundMatch = (state: GameState, fixtureId: string, now = Date.now()): GameState => {
@@ -472,27 +525,19 @@ export const startRoundMatch = (state: GameState, fixtureId: string, now = Date.
   if (!selectedClub || !fixture || !canStartCurrentFixture(state, fixtureId)) return state;
   const players = getActiveMatchPlayers(state);
   if (players.length < MIN_MATCH_SQUAD_SIZE || !isSafeInteger(now) || now < 0) return state;
-
-  const strength = calculateSquadStrength(players);
-  const baseline = calculateSquadStrength(selectMatchSquad(getTeamSquad(selectedClub)));
-  const opponentStrength = getBalancedOpponentStrength(fixture.opponentRating);
-  const userRating = getCalibratedMatchPerformanceRating(strength, baseline, selectedClub.baseRating, fixture.isHome);
-  const opponentRating = getMatchPerformanceRating(opponentStrength, !fixture.isHome);
-  const bonus = getTrainingMatchBonus(state.trainingFacilityLevel) + getMedicalMatchBonus(state.medicalFacilityLevel)
-    + getCoachMatchBonus(getMatchPerformanceRating(strength, false), state.coachLevel);
-  const drawBonus = getMedicalMatchBonus(state.medicalFacilityLevel) / 100;
+  const setup=getMatchTacticalSetup(state,fixture);
+  if (!setup) return state;
   const result = simulateDetailedMatch(
-    fixture.isHome ? userRating : opponentRating,
-    fixture.isHome ? opponentRating : userRating,
+    setup.homeRating,setup.awayRating,
     fixture.isHome ? selectedClub.name : fixture.opponent,
     fixture.isHome ? fixture.opponent : selectedClub.name,
-    undefined,
-    fixture.isHome ? { homeRatingBonus: bonus, homeDrawBonus: drawBonus } : { awayRatingBonus: bonus, awayDrawBonus: drawBonus },
+    undefined,setup.modifiers,
   );
   const records = buildRoundMatchRecords(getLeagueSeasonSchedule(selectedClub, state.leagueMembership), state.season, selectedClub.id,
-    fixtureId, { ...result, development: getMatchDevelopmentContext(state) }, state.leagueMatches);
+    fixtureId, { ...result, development: getMatchDevelopmentContext(state), tactics:setup.snapshot }, state.leagueMatches);
   if (!records.some(record => record.isUserMatch)) return state;
-  return { ...state, pendingMatch: { season: state.season, week: state.week, fixtureId, startedAt: now, records } };
+  return { ...state, pendingMatch: { season: state.season, week: state.week, fixtureId, startedAt: now,
+    playback:{speed:normalizeMatchSpeed(state.matchSpeed),elapsedMs:0,updatedAt:now},records } };
 };
 
 const commitRoundRecords = (state: GameState, records: LeagueMatchRecord[]): GameState => {
@@ -516,9 +561,22 @@ const commitRoundRecords = (state: GameState, records: LeagueMatchRecord[]): Gam
 export const finishRoundMatch = (state: GameState, pending: PendingMatch, now = Date.now()): GameState => {
   if (state.pendingMatch !== pending || isGameOver(state)
     || pending.season !== state.season || pending.week !== state.week
-    || now - pending.startedAt < MATCH_DURATION_MS) return state;
+    || !Number.isFinite(now) || getElapsedMatchMs(pending,now) < MATCH_DURATION_MS) return state;
   const validated = normalizePendingMatch({ ...state, pendingMatch: null }, pending);
   return validated ? commitRoundRecords(state, validated.records) : { ...state, pendingMatch: null };
+};
+
+/** Playback changes never resimulate a kickoff or modify the stored round.
+ * A match already due for completion is finalized before recording the preference. */
+export const setMatchPlaybackSpeed = (state:GameState,speed:MatchSpeed,now=Date.now()):GameState => {
+  if (!state.selectedClub || isGameOver(state) || !isMatchSpeed(speed) || !isSafeInteger(now) || now<0) return state;
+  const pending=state.pendingMatch;
+  if (!pending) return state.matchSpeed===speed ? state : {...state,matchSpeed:speed};
+  if (getElapsedMatchMs(pending,now)>=MATCH_DURATION_MS) {
+    return {...finishRoundMatch(state,pending,now),matchSpeed:speed};
+  }
+  if (pending.playback?.speed===speed && state.matchSpeed===speed) return state;
+  return {...state,matchSpeed:speed,pendingMatch:{...pending,playback:changePlaybackSpeed(pending,speed,now,MATCH_DURATION_MS)}};
 };
 
 export const loadGameState = (savedState: unknown = loadStoredGameState()): GameState | null => {
@@ -557,6 +615,8 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
       trainingFacilityLevel: clampFacilityLevel(parsed.trainingFacilityLevel),
       medicalFacilityLevel: clampFacilityLevel(parsed.medicalFacilityLevel),
       coachLevel: selectedClub ? normalizeCoachLevel(parsed.coachLevel) : 0,
+      tactics: selectedClub ? normalizeTactics(parsed.tactics) : {...DEFAULT_TACTICS},
+      matchSpeed: normalizeMatchSpeed(parsed.matchSpeed),
       fanMood: isFiniteNumber(parsed.fanMood) ? Math.max(0, Math.min(100, Math.round(parsed.fanMood))) : initialState.fanMood,
       season: normalizeSavedInteger(season, initialState.season, 1),
       week: normalizeSavedInteger(parsed.week, initialState.week, 1),
@@ -570,6 +630,7 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
     const archiveBoundary = loadedState.season + (loadedState.season === MAX_CAREER_SEASONS && isCareerComplete(loadedState) ? 1 : 0);
     loadedState.seasonHistory = normalizeSeasonHistory(parsed.seasonHistory, selectedClub, archiveBoundary, leagueMatches);
     loadedState.pendingMatch = normalizePendingMatch(loadedState, parsed.pendingMatch);
+    if (loadedState.pendingMatch?.playback) loadedState.matchSpeed=loadedState.pendingMatch.playback.speed;
     return reconcileGameState(loadedState);
   } catch (error) {
     console.error('Fejl ved indlæsning af game state:', error);
@@ -693,7 +754,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     if (!pending) return undefined;
     const complete = () => setGameState(prev => finishRoundMatch(prev, pending));
     complete();
-    const timer = window.setInterval(complete, MATCH_TICK_DURATION_MS);
+    const timer = window.setInterval(complete, MATCH_CLOCK_POLL_MS);
     return () => window.clearInterval(timer);
   }, [gameState.pendingMatch]);
 
@@ -868,6 +929,24 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     if (!isCoachLevel(level)) return 'Vælg en træner med 1–5 stjerner, eller 0 for ingen træner.';
     if (!canChangeCoach(prev)) return 'Træneren kan kun ændres før kampstart. Afslut ugens afregning for at skifte træner.';
     if (level !== prev.coachLevel) setGameState(reconcileGameState({ ...prev, coachLevel: level }));
+    return null;
+  };
+
+  const setTactics = (tactics: Tactics): string | null => {
+    const prev=stateRef.current;
+    if (!isTactics(tactics)) return 'Vælg en gyldig mentalitet og spillestil.';
+    if (!canChangeTactics(prev)) return 'Taktikken er låst fra kampstart til ugeafregning.';
+    if (tactics.mentality!==prev.tactics.mentality || tactics.style!==prev.tactics.style) {
+      setGameState({...prev,tactics:normalizeTactics(tactics)});
+    }
+    return null;
+  };
+
+  const setMatchSpeed = (speed:MatchSpeed):string|null => {
+    const prev=stateRef.current;
+    if (!isMatchSpeed(speed)) return 'Vælg ×0,5, ×1 eller ×5.';
+    if (!prev.selectedClub || isGameOver(prev)) return 'Der er ingen aktiv manageransættelse.';
+    setGameState(setMatchPlaybackSpeed(prev,speed));
     return null;
   };
 
@@ -1129,7 +1208,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       const awayGoals = current.isHome ? opponentGoals : userGoals;
       return commitRoundRecords(prev, buildRoundMatchRecords(
         getLeagueSeasonSchedule(prev.selectedClub, prev.leagueMembership), prev.season, prev.selectedClub.id,
-        current.id, { homeGoals, awayGoals, details, development: getMatchDevelopmentContext(prev) }, prev.leagueMatches,
+        current.id, { homeGoals, awayGoals, details, development: getMatchDevelopmentContext(prev), tactics:getMatchTacticalSetup(prev,current)?.snapshot }, prev.leagueMatches,
       ));
     });
   };
@@ -1155,6 +1234,8 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         upgradeTrainingFacility,
         upgradeMedicalFacility,
         setCoachLevel,
+        setTactics,
+        setMatchSpeed,
         takeLoan,
         setWeeklyRepayment,
         handleNextWeek,
