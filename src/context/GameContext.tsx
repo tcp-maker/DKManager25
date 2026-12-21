@@ -31,7 +31,7 @@ import {
 } from '../data/players';
 import {
   calculateBoardStatus,
-  calculateDebtInterestRate,
+  WEEKLY_INTEREST_RATE,
   calculateEquity,
   calculateLoanOffer,
   calculateOperatingForecast,
@@ -42,7 +42,6 @@ import {
   createEconomyTransaction,
   getTransactionSequence,
   trimTransactions,
-  BANKRUPTCY_CRISIS_WEEKS,
   STADIUM_UPGRADE_COST,
   STADIUM_UPGRADE_SEATS,
 } from '../lib/economy';
@@ -331,7 +330,7 @@ const reconcileGameState = (state: GameState): GameState => {
     calculateStadiumBookValue(state.selectedClub, state.stadiumCapacity),
   );
   const repayment = getRepaymentPlan(state.economy);
-  const { equity, interestRate: weeklyInterestRate, income: projectedIncome, wageBill, expenses: projectedExpenses } =
+  const { equity, solvency, interestRate: weeklyInterestRate, income: projectedIncome, wageBill, expenses: projectedExpenses } =
     calculateOperatingForecast({
       selectedClub: state.selectedClub, fanCount: state.fanCount, fanMood: state.fanMood,
       stadiumCapacity: state.stadiumCapacity, players: state.squad.players, cash: state.budget,
@@ -342,8 +341,11 @@ const reconcileGameState = (state: GameState): GameState => {
     ? calculatePeriodSummary(currentWeekOperatingTransactions, state.season, state.week).net
     : projectedIncome - projectedExpenses;
 
+  // Bankruptcy is permanent once reached; old bankrupt saves stay closed.
+  const isBankrupt = Boolean(state.selectedClub && (state.economy.isBankrupt || solvency.isBankrupt));
   return {
     ...state,
+    pendingMatch: isBankrupt ? null : state.pendingMatch,
     startingLineup: normalizeStartingLineup(state.startingLineup, state.squad.players),
     economy: {
       ...state.economy,
@@ -352,6 +354,7 @@ const reconcileGameState = (state: GameState): GameState => {
       loanBalances: repayment.loans,
       preferredWeeklyRepayment: repayment.max > 0 ? state.economy.preferredWeeklyRepayment : null,
       weeklyInterestRate,
+      isBankrupt,
       boardStatus: calculateBoardStatus({
         cash: state.budget,
         debt: state.economy.debt,
@@ -379,7 +382,6 @@ const normalizeEconomyState = (
   const debt = isSafeInteger(parsedEconomy?.debt) && parsedEconomy.debt > 0
     ? parsedEconomy.debt
     : 0;
-  const equity = calculateEquity(state.budget, calculateSquadValue(state.squad.players), stadiumBookValue, debt);
 
   return {
     ...fallbackEconomy,
@@ -390,7 +392,7 @@ const normalizeEconomyState = (
     preferredWeeklyRepayment: debt > 0 && isSafeInteger(parsedEconomy?.preferredWeeklyRepayment) && parsedEconomy.preferredWeeklyRepayment > 0
       ? parsedEconomy.preferredWeeklyRepayment : null,
     stadiumBookValue,
-    weeklyInterestRate: calculateDebtInterestRate(state.selectedClub, debt, equity),
+    weeklyInterestRate: WEEKLY_INTEREST_RATE,
     consecutiveCrisisWeeks: isSafeInteger(parsedEconomy?.consecutiveCrisisWeeks) && parsedEconomy.consecutiveCrisisWeeks > 0
       ? parsedEconomy.consecutiveCrisisWeeks
       : 0,
@@ -1017,7 +1019,6 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       const consecutiveCrisisWeeks = completedWeekBoardStatus.level === 'Krise'
         ? prev.economy.consecutiveCrisisWeeks + 1
         : 0;
-      const isBankrupt = consecutiveCrisisWeeks >= BANKRUPTCY_CRISIS_WEEKS;
 
       revenue = ticketRevenue;
       return reconcileGameState({
@@ -1034,7 +1035,6 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
           loanBalances: repayment.loanBalances,
           preferredWeeklyRepayment: repayment.preferredWeeklyRepayment,
           consecutiveCrisisWeeks,
-          isBankrupt,
           lastProcessedWeekKey: currentWeekKey,
           transactions: combinedTransactions,
           transactionSequence: prev.economy.transactionSequence + newTransactions.length,

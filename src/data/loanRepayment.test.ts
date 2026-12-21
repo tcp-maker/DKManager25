@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import App from '../App';
 import EconomyView from '../components/EconomyView';
 import StadiumView from '../components/StadiumView';
 import { createNewClubGameState, finishRoundMatch, GameProvider, loadGameState, MATCH_DURATION_MS, startRoundMatch, useGame, type GameState } from '../context/GameContext';
-import { calculateLoanOffer, calculateSquadValue, calculatePeriodSummary, createEconomyTransaction, STADIUM_UPGRADE_COST } from '../lib/economy';
+import { calculateClubSolvency, SEASON_INTEREST_RATE, WEEKLY_INTEREST_RATE, calculateLoanOffer, calculateSquadValue, calculatePeriodSummary, createEconomyTransaction, STADIUM_UPGRADE_COST } from '../lib/economy';
 import { getLoanPreview, getStadiumUpgradePreview, getWeekForecast } from '../lib/economyPreview';
 import { applyLoanRepayment, getMinimumLoanPayment, getRepaymentPlan } from '../lib/loans';
 import { getSeasonFixtures, LEAGUES } from './leagues';
@@ -129,6 +130,7 @@ describe('loan cap and weekly amortization', () => {
   it('settles 20 minimum installments using the original principal, separate opening-balance interest and exactly-once bookkeeping', () => {
     let state = createState(1000000);
     const fixtures = getSeasonFixtures(club);
+    let totalInterest = 0;
     for (let week = 1; week <= 20; week++) {
       const opened = startRoundMatch(state, fixtures[week - 1].id, 1000);
       assert.ok(opened.pendingMatch);
@@ -136,7 +138,9 @@ describe('loan cap and weekly amortization', () => {
       state = finishRoundMatch(opened, opened.pendingMatch!, 1000 + MATCH_DURATION_MS);
       const forecast = getWeekForecast(state);
       assert.equal(forecast.principalRepayment, 50000);
-      assert.equal(forecast.interestCost, Math.round(state.economy.debt * forecast.interestRate));
+      assert.equal(forecast.interestRate, 0.20 / 22);
+      assert.equal(forecast.interestCost, Math.round(state.economy.debt * 0.20 / 22));
+      totalInterest += forecast.interestCost;
       const actions = capture(state);
       assert.notEqual(actions.handleNextWeek(`1-${week}`), null);
       assert.equal(actions.handleNextWeek(`1-${week}`), null);
@@ -150,6 +154,7 @@ describe('loan cap and weekly amortization', () => {
       assert.deepEqual(next.economy.lastWeekSummary, calculatePeriodSummary(tx, 1, week));
       state = next;
     }
+    assert.equal(totalInterest, 95455);
     assert.equal(state.economy.debt, 0);
     assert.equal(state.economy.loanBalances.length, 0);
     assert.equal(getWeekForecast(state).principalRepayment, 0);
@@ -219,6 +224,10 @@ describe('loan cap and weekly amortization', () => {
     assert.match(html, /Senest afsluttede uge/);
     assert.match(html, /Afdrag på gæld/);
     assert.match(html, /Renter/);
+    assert.match(html, /Ugens minimumsbetaling/);
+    assert.match(html, /59[.]091 kr/);
+    assert.match(html, /Rente pr. sæson/);
+    assert.match(html, /0,9091%/);
     assert.match(html, /50% af klubbens egenkapital/);
     assert.match(html, /44[.]445 kr/);
     assert.match(html, /12[.]345 kr/);
@@ -237,5 +246,82 @@ describe('loan cap and weekly amortization', () => {
     assert.ok(highDemand.paybackWeeks !== null);
     const html = renderToStaticMarkup(createElement(GameProvider, { initialState: state, children: createElement(StadiumView) }));
     assert.match(html, /Ingen tilbagebetalingstid/);
+  });
+});
+
+describe('fixed season interest and equity bankruptcy', () => {
+  it('uses the same 20% nominal season rate over 22 weeks for every division and level of debt', () => {
+    assert.equal(SEASON_INTEREST_RATE, 0.20);
+    assert.equal(WEEKLY_INTEREST_RATE, 0.20 / 22);
+    for (const league of LEAGUES) {
+      const state = createNewClubGameState(league.teams[0]);
+      const forecast = getWeekForecast(state, { debt: 1000000 });
+      assert.equal(forecast.interestRate, WEEKLY_INTEREST_RATE);
+      assert.equal(forecast.interestCost, 9091);
+      assert.equal(getWeekForecast(state, { debt: 0 }).interestCost, 0);
+    }
+  });
+
+  it('uses gross positive assets and includes overdraft as a liability at the exact -50% boundary', () => {
+    const gross = 10000000;
+    const at = calculateClubSolvency(-15000000, 7000000, 3000000, 0);
+    assert.deepEqual(at, { clubValue: gross, equity: -gross / 2, bankruptcyThreshold: -gross / 2, equityRatio: -0.5, isBankrupt: true });
+    assert.equal(calculateClubSolvency(-14999999, 7000000, 3000000, 0).isBankrupt, false);
+    assert.equal(calculateClubSolvency(-15000001, 7000000, 3000000, 0).isBankrupt, true);
+    assert.equal(calculateClubSolvency(1000000, 6000000, 3000000, 15000000).isBankrupt, true);
+    assert.equal(calculateClubSolvency(-151, 101, 0, 0).isBankrupt, false);
+    assert.equal(calculateClubSolvency(-152, 101, 0, 0).isBankrupt, true);
+    assert.equal(calculateClubSolvency(0, 0, 0, 0).isBankrupt, false);
+    assert.equal(calculateClubSolvency(-1, 0, 0, 0).isBankrupt, true);
+  });
+
+  it('closes the save at the threshold on reload, but does not close one krone above even after multiple crisis weeks', () => {
+    const base = createState();
+    const assets = calculateSquadValue(base.squad.players) + base.economy.stadiumBookValue;
+    const above = loadGameState({ ...base, budget: Math.floor(-1.5 * assets) + 1, economy: { ...base.economy, consecutiveCrisisWeeks: 10 } })!;
+    assert.equal(above.economy.isBankrupt, false);
+    const at = loadGameState({ ...above, budget: Math.floor(-1.5 * assets) })!;
+    assert.equal(at.economy.isBankrupt, true);
+    assert.equal(at.pendingMatch, null);
+    assert.equal(loadGameState({ ...at, budget: 100000000 })!.economy.isBankrupt, true);
+    const actions = capture(at);
+    assert.match(actions.takeLoan(1)!, /konkurs/);
+    assert.equal(actions.handleNextWeek(), null);
+    assert.equal(startRoundMatch(at, getSeasonFixtures(club)[0].id), at);
+    const html = renderToStaticMarkup(createElement(GameProvider, { initialState: at, children: createElement(App) }));
+    assert.match(html, /dreje nøglen om/);
+    assert.match(html, /−50%/);
+    assert.doesNotMatch(html, /tre sammenhængende/);
+  });
+
+  it('warns before settlement, closes on crossing the threshold, and cannot settle again', () => {
+    const base = createState(1000000);
+    const assets = calculateSquadValue(base.squad.players) + base.economy.stadiumBookValue;
+    const state = loadGameState({ ...base, fanCount: 0, budget: Math.floor(-1.5 * assets) + base.economy.debt + 1 })!;
+    assert.equal(state.economy.isBankrupt, false);
+    const actions = capture(state);
+    actions.recordMatchResult(getSeasonFixtures(club)[0], 0, 2);
+    const before = loadGameState()!;
+    const projected = getWeekForecast(before);
+    assert.equal(projected.projectedSolvency.isBankrupt, true);
+    assert.match(renderEconomy(before), /klubben går konkurs ved næste afregning/);
+    assert.notEqual(actions.handleNextWeek('1-1'), null);
+    const after = loadGameState()!;
+    assert.equal(after.economy.isBankrupt, true);
+    assert.equal(after.budget, projected.cashAfterSettlement);
+    assert.deepEqual(getWeekForecast(after).solvency, projected.projectedSolvency);
+    assert.equal(actions.handleNextWeek('1-1'), null);
+  });
+
+  it('continues a financially distressed club after more than three crisis weeks when above the equity boundary', () => {
+    const base = createState(1000000);
+    const state = loadGameState({ ...base, fanCount: 0, budget: 0, economy: { ...base.economy, consecutiveCrisisWeeks: 3 } })!;
+    const actions = capture(state);
+    actions.recordMatchResult(getSeasonFixtures(club)[0], 0, 2);
+    assert.notEqual(actions.handleNextWeek('1-1'), null);
+    const after = loadGameState()!;
+    assert.equal(after.economy.consecutiveCrisisWeeks, 4);
+    assert.equal(after.economy.isBankrupt, false);
+    assert.equal(after.week, 2);
   });
 });

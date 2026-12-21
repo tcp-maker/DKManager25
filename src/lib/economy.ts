@@ -8,7 +8,6 @@ interface LeagueEconomyProfile {
   sponsorBase: number;
   operationsBase: number;
   stadiumBaseValue: number;
-  baseInterestRate: number;
 }
 
 interface BoardStatusInput {
@@ -36,7 +35,6 @@ const DEFAULT_PROFILE: LeagueEconomyProfile = {
   sponsorBase: 20000,
   operationsBase: 24000,
   stadiumBaseValue: 1600000,
-  baseInterestRate: 0.0105,
 };
 
 const LEAGUE_ECONOMY_PROFILES: Record<string, LeagueEconomyProfile> = {
@@ -44,25 +42,21 @@ const LEAGUE_ECONOMY_PROFILES: Record<string, LeagueEconomyProfile> = {
     sponsorBase: 55000,
     operationsBase: 42000,
     stadiumBaseValue: 3800000,
-    baseInterestRate: 0.0085,
   },
   '1. division': {
     sponsorBase: 40000,
     operationsBase: 34000,
     stadiumBaseValue: 2800000,
-    baseInterestRate: 0.009,
   },
   '2. division': {
     sponsorBase: 28000,
     operationsBase: 28000,
     stadiumBaseValue: 2100000,
-    baseInterestRate: 0.0098,
   },
   '3. division': {
     sponsorBase: 18000,
     operationsBase: 22000,
     stadiumBaseValue: 1500000,
-    baseInterestRate: 0.0108,
   },
 };
 
@@ -115,7 +109,7 @@ export const createDefaultEconomyState = (
   transactions: [],
   transactionSequence: 0,
   stadiumBookValue: calculateStadiumBookValue(selectedClub, stadiumCapacity),
-  weeklyInterestRate: calculateDebtInterestRate(selectedClub, 0, 0),
+  weeklyInterestRate: WEEKLY_INTEREST_RATE,
   boardStatus: createEmptyBoardStatus(),
   consecutiveCrisisWeeks: 0,
   isBankrupt: false,
@@ -169,7 +163,11 @@ export const calculateSquadWageBill = (players: Record<string, Player> | Player[
 export const TICKET_PRICE = 150;
 export const STADIUM_UPGRADE_COST = 500000;
 export const STADIUM_UPGRADE_SEATS = 2500;
-export const BANKRUPTCY_CRISIS_WEEKS = 3;
+/** Nominal simple season interest, charged on the opening weekly debt balance. */
+export const SEASON_INTEREST_RATE = 0.20;
+export const WEEKS_PER_SEASON = 22;
+export const WEEKLY_INTEREST_RATE = SEASON_INTEREST_RATE / WEEKS_PER_SEASON;
+export const BANKRUPTCY_EQUITY_RATIO = -0.5;
 
 export const calculateTicketRevenue = (fanCount: number, stadiumCapacity: number) =>
   Math.max(0, Math.min(fanCount, stadiumCapacity) * TICKET_PRICE);
@@ -235,21 +233,24 @@ export const calculateStadiumBookValue = (selectedClub: Club | null, stadiumCapa
   return profile.stadiumBaseValue + upgrades * STADIUM_UPGRADE_COST;
 };
 
-export const calculateDebtInterestRate = (selectedClub: Club | null, debt: number, equity: number) => {
-  const profile = getLeagueEconomyProfile(selectedClub);
-  const riskBase = debt <= 0
-    ? 0
-    : clamp(debt / Math.max(500000, Math.abs(equity) + 500000), 0, 2.4) * 0.0025;
-
-  return profile.baseInterestRate + riskBase;
-};
-
 export const calculateEquity = (
   cash: number,
   squadValue: number,
   stadiumBookValue: number,
   debt: number,
 ) => cash + squadValue + stadiumBookValue - debt;
+
+/** Club value is gross assets; an overdraft is a liability, never a negative asset. */
+export const calculateClubSolvency = (cash: number, squadValue: number, stadiumBookValue: number, debt: number) => {
+  const clubValue = Math.max(0, cash) + squadValue + stadiumBookValue;
+  const equity = calculateEquity(cash, squadValue, stadiumBookValue, debt);
+  // Game balances are whole kroner; round down so odd club values never trigger early.
+  const bankruptcyThreshold = Math.floor(BANKRUPTCY_EQUITY_RATIO * clubValue);
+  const equityRatio = clubValue > 0 ? equity / clubValue : equity < 0 ? -Infinity : 0;
+  // Actual clubs always have a stadium value. A zero-asset, zero-liability value is not a bankruptcy.
+  const isBankrupt = equity < 0 && equity <= bankruptcyThreshold;
+  return { clubValue, equity, bankruptcyThreshold, equityRatio, isBankrupt };
+};
 
 interface OperatingForecastInput {
   selectedClub: Club | null;
@@ -273,13 +274,15 @@ export const calculateOperatingForecast = ({
   const wageBill = calculateSquadWageBill(players);
   const operationsCost = calculateWeeklyOperationsCost(selectedClub, fanCount, stadiumCapacity);
   const squadValue = calculateSquadValue(players);
-  const equity = calculateEquity(cash, squadValue, stadiumBookValue, debt);
-  const interestRate = calculateDebtInterestRate(selectedClub, debt, equity);
+  const solvency = calculateClubSolvency(cash, squadValue, stadiumBookValue, debt);
+  const interestRate = WEEKLY_INTEREST_RATE;
   const interestCost = Math.round(debt * interestRate);
   const income = ticketRevenue + sponsorIncome;
   const expenses = wageBill + operationsCost + interestCost + principalRepayment;
-  return { principalRepayment, ticketRevenue, sponsorIncome, wageBill, operationsCost, squadValue, equity, interestRate, interestCost,
-    income, expenses, net: income - expenses, cashAfterSettlement: cash + income - expenses, matchResult };
+  const cashAfterSettlement = cash + income - expenses;
+  const projectedSolvency = calculateClubSolvency(cashAfterSettlement, squadValue, stadiumBookValue, Math.max(0, debt - principalRepayment));
+  return { principalRepayment, ticketRevenue, sponsorIncome, wageBill, operationsCost, squadValue, equity: solvency.equity,
+    solvency, projectedSolvency, interestRate, interestCost, income, expenses, net: income - expenses, cashAfterSettlement, matchResult };
 };
 
 export const calculatePeriodSummary = (

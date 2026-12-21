@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useGame } from '../context/GameContext';
 import { getWeekForecast } from '../lib/economyPreview';
-import { BANKRUPTCY_CRISIS_WEEKS, calculateAttendanceEstimate, calculateSquadValue, formatCurrency, TICKET_PRICE } from '../lib/economy';
+import { calculateClubSolvency, calculateAttendanceEstimate, calculateSquadValue, formatCurrency, TICKET_PRICE } from '../lib/economy';
 import {
   getFacilityUpgradeCost,
   getMedicalMatchBonus,
@@ -26,6 +26,7 @@ const ClubView: React.FC = () => {
   const [facilityStatusMessage, setFacilityStatusMessage] = useState<string | null>(null);
   const selectedClub = gameState.selectedClub;
   const squadValue = calculateSquadValue(gameState.squad.players);
+  const solvency = calculateClubSolvency(gameState.budget, squadValue, gameState.economy.stadiumBookValue, gameState.economy.debt);
   const attendance = calculateAttendanceEstimate(
     gameState.economy.transactions, gameState.season, gameState.fanCount, gameState.stadiumCapacity,
   );
@@ -75,8 +76,9 @@ const ClubView: React.FC = () => {
         </div>
         <p className="mt-3 text-sm">{gameState.economy.boardStatus.summary}</p>
         {(gameState.economy.consecutiveCrisisWeeks > 0 || gameState.economy.boardStatus.level === 'Krise') &&
-          <p className="mt-2 text-sm font-semibold">{gameState.economy.consecutiveCrisisWeeks}/{BANKRUPTCY_CRISIS_WEEKS} afsluttede uger i træk i Krise. Ved {BANKRUPTCY_CRISIS_WEEKS} følger konkurs.</p>}
+          <p className="mt-2 text-sm font-semibold">{gameState.economy.consecutiveCrisisWeeks} afsluttede uger i træk i Krise.</p>}
 
+        <p className="mt-2 text-sm">Egenkapital: {formatCurrency(solvency.equity)} · Klubværdi: {formatCurrency(solvency.clubValue)} · Konkursgrænse: {formatCurrency(solvency.bankruptcyThreshold)} (−50%).</p>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           <div>
             <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide">Advarsler</h3>

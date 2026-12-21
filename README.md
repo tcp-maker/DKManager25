@@ -67,10 +67,11 @@ Ved hver uge bogføres:
 - billetsalg ud fra `min(fans, stadionkapacitet) * 150`
 - deterministisk sponsorindtægt baseret på klubniveau, fans, fan mood og kampresultat
 - ugentlige lønninger ud fra truppens spillerlønninger
-- klub-/stadiondrift og eventuelle renter på gæld (beregnes på restgælden før afdrag)
+- klub-/stadiondrift og renter på gæld (fast nominel sæsonrente 20% fordelt over 22 uger, dvs. 20% / 22 pr. uge på restgælden før afdrag)
 - afdrag på hvert aktivt lån: mindst 5% af lånets oprindelige hovedstol (oprundet til hele kroner og højst restgælden). Det svarer til højst 20 ugeafregninger pr. lån. Vælg et højere samlet ugentligt afdrag eller fuld indfrielse under Økonomi; indstillingen gemmes og anvendes ved næste ugeafregning. Ekstra afdrag efter alle minimumsbetalinger går til ældste lån først. Afdrag og renter føres som separate transaktioner.
 - Samlet gældsramme: højst 50% af egenkapitalen i alle divisioner (afrundet ned til hele kroner, mindst 0). Der kan optages ét nyt lån pr. uge med valgfrit beløb fra 1 kr. til hele den ledige ramme. Lån ændrer kasse og gæld lige meget og kan derfor ikke i sig selv øge gældsrammen. Faldende egenkapital kan blokere nye lån, men tvinger ikke ekstra afdrag ud over den valgte plan.
-- Ældre saves med gæld uden låneplan får den nuværende restgæld som amortiseringsgrundlag; ingen tidligere uger genafregnes. Minimum er obligatorisk selv ved negativ kasse. Eksisterende krise-/konkursregler og rentesatser er uændrede, men påvirkes af de nye pengestrømme.
+- Ældre saves med gæld uden låneplan får den nuværende restgæld som amortiseringsgrundlag; ingen tidligere uger genafregnes. Minimumsbetaling = minimumsafdrag + ugens rente og er obligatorisk selv ved negativ kasse.
+- Klubværdi er positiv kasse + trupværdi + stadionværdi. Egenkapital er kasse (inkl. evt. negativ kasse) + trupværdi + stadionværdi − gæld. Konkurs indtræder straks, når egenkapitalen er højst −50% af klubværdien, også ved indlæsning. Kriseuger er herefter kun en advarsel. Tidligere konkursramte saves forbliver afsluttet.
 - Økonomi viser adskilt aktuel uges bogføringer, sidste afsluttede uge og estimat for næste ugeafregning. Prognosen genbruger afregningens beregninger og bruger kun kendt kampresultat, ikke gemte live-resultater. Stadion- og facilitetsvisninger viser økonomiske konsekvenser ved investering under uændrede forudsætninger.
 
 ### Spilleridentitet og migrering af saves
