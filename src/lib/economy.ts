@@ -2,14 +2,12 @@ import type { EconomyPeriodSummary, EconomyState, EconomyTransaction, EconomyTra
 import type { Player, PlayerRole } from '../types/player';
 import type { Club } from '../types/clubs';
 
-type MatchEconomyResult = 'win' | 'draw' | 'loss' | 'none';
+export type MatchEconomyResult = 'win' | 'draw' | 'loss' | 'none';
 
 interface LeagueEconomyProfile {
   sponsorBase: number;
   operationsBase: number;
   stadiumBaseValue: number;
-  loanStep: number;
-  loanCapRatio: number;
   baseInterestRate: number;
 }
 
@@ -23,13 +21,10 @@ interface BoardStatusInput {
 }
 
 interface LoanOfferInput {
-  selectedClub: Club | null;
   cash: number;
   debt: number;
   stadiumBookValue: number;
   squadValue: number;
-  fanCount: number;
-  stadiumCapacity: number;
 }
 
 export interface EconomyTimelinePoint extends EconomyPeriodSummary {
@@ -41,8 +36,6 @@ const DEFAULT_PROFILE: LeagueEconomyProfile = {
   sponsorBase: 20000,
   operationsBase: 24000,
   stadiumBaseValue: 1600000,
-  loanStep: 250000,
-  loanCapRatio: 0.42,
   baseInterestRate: 0.0105,
 };
 
@@ -51,32 +44,24 @@ const LEAGUE_ECONOMY_PROFILES: Record<string, LeagueEconomyProfile> = {
     sponsorBase: 55000,
     operationsBase: 42000,
     stadiumBaseValue: 3800000,
-    loanStep: 500000,
-    loanCapRatio: 0.5,
     baseInterestRate: 0.0085,
   },
   '1. division': {
     sponsorBase: 40000,
     operationsBase: 34000,
     stadiumBaseValue: 2800000,
-    loanStep: 400000,
-    loanCapRatio: 0.47,
     baseInterestRate: 0.009,
   },
   '2. division': {
     sponsorBase: 28000,
     operationsBase: 28000,
     stadiumBaseValue: 2100000,
-    loanStep: 300000,
-    loanCapRatio: 0.44,
     baseInterestRate: 0.0098,
   },
   '3. division': {
     sponsorBase: 18000,
     operationsBase: 22000,
     stadiumBaseValue: 1500000,
-    loanStep: 250000,
-    loanCapRatio: 0.42,
     baseInterestRate: 0.0108,
   },
 };
@@ -125,6 +110,8 @@ export const createDefaultEconomyState = (
   stadiumCapacity: number,
 ): EconomyState => ({
   debt: 0,
+  loanBalances: [],
+  preferredWeeklyRepayment: null,
   transactions: [],
   transactionSequence: 0,
   stadiumBookValue: calculateStadiumBookValue(selectedClub, stadiumCapacity),
@@ -180,6 +167,9 @@ export const calculateSquadWageBill = (players: Record<string, Player> | Player[
 };
 
 export const TICKET_PRICE = 150;
+export const STADIUM_UPGRADE_COST = 500000;
+export const STADIUM_UPGRADE_SEATS = 2500;
+export const BANKRUPTCY_CRISIS_WEEKS = 3;
 
 export const calculateTicketRevenue = (fanCount: number, stadiumCapacity: number) =>
   Math.max(0, Math.min(fanCount, stadiumCapacity) * TICKET_PRICE);
@@ -241,8 +231,8 @@ export const calculateWeeklyOperationsCost = (
 
 export const calculateStadiumBookValue = (selectedClub: Club | null, stadiumCapacity: number) => {
   const profile = getLeagueEconomyProfile(selectedClub);
-  const upgrades = Math.max(0, Math.round((stadiumCapacity - 3000) / 2500));
-  return profile.stadiumBaseValue + upgrades * 500000;
+  const upgrades = Math.max(0, Math.round((stadiumCapacity - 3000) / STADIUM_UPGRADE_SEATS));
+  return profile.stadiumBaseValue + upgrades * STADIUM_UPGRADE_COST;
 };
 
 export const calculateDebtInterestRate = (selectedClub: Club | null, debt: number, equity: number) => {
@@ -260,6 +250,37 @@ export const calculateEquity = (
   stadiumBookValue: number,
   debt: number,
 ) => cash + squadValue + stadiumBookValue - debt;
+
+interface OperatingForecastInput {
+  selectedClub: Club | null;
+  fanCount: number;
+  fanMood: number;
+  stadiumCapacity: number;
+  players: Record<string, Player>;
+  cash: number;
+  debt: number;
+  stadiumBookValue: number;
+  matchResult: MatchEconomyResult;
+  principalRepayment?: number;
+}
+
+/** The same operating figures for the next settlement, the board and UI previews. */
+export const calculateOperatingForecast = ({
+  selectedClub, fanCount, fanMood, stadiumCapacity, players, cash, debt, stadiumBookValue, matchResult, principalRepayment = 0,
+}: OperatingForecastInput) => {
+  const ticketRevenue = calculateTicketRevenue(fanCount, stadiumCapacity);
+  const sponsorIncome = calculateWeeklySponsorIncome(selectedClub, fanCount, fanMood, stadiumCapacity, matchResult);
+  const wageBill = calculateSquadWageBill(players);
+  const operationsCost = calculateWeeklyOperationsCost(selectedClub, fanCount, stadiumCapacity);
+  const squadValue = calculateSquadValue(players);
+  const equity = calculateEquity(cash, squadValue, stadiumBookValue, debt);
+  const interestRate = calculateDebtInterestRate(selectedClub, debt, equity);
+  const interestCost = Math.round(debt * interestRate);
+  const income = ticketRevenue + sponsorIncome;
+  const expenses = wageBill + operationsCost + interestCost + principalRepayment;
+  return { principalRepayment, ticketRevenue, sponsorIncome, wageBill, operationsCost, squadValue, equity, interestRate, interestCost,
+    income, expenses, net: income - expenses, cashAfterSettlement: cash + income - expenses, matchResult };
+};
 
 export const calculatePeriodSummary = (
   transactions: EconomyTransaction[],
@@ -419,26 +440,14 @@ export const calculateBoardStatus = ({
   return { level, summary, warnings, recommendations, restrictions };
 };
 
-export const calculateLoanOffer = ({
-  selectedClub,
-  cash,
-  debt,
-  stadiumBookValue,
-  squadValue,
-  fanCount,
-  stadiumCapacity,
-}: LoanOfferInput) => {
-  const profile = getLeagueEconomyProfile(selectedClub);
-  const projectedIncome = calculateTicketRevenue(fanCount, stadiumCapacity) + calculateWeeklySponsorIncome(selectedClub, fanCount, 50, stadiumCapacity, 'none');
-  const assetBase = Math.max(500000, cash + squadValue + stadiumBookValue + projectedIncome);
-  const maxDebt = roundToNearest(assetBase * profile.loanCapRatio, 50000);
-  const amount = Math.min(profile.loanStep, Math.max(0, maxDebt - debt));
+export const LOAN_EQUITY_LIMIT = 0.5;
 
-  return {
-    amount,
-    maxDebt,
-    available: amount > 0,
-  };
+/** Total debt is capped at half of net club value; borrowing alone cannot increase its own cap. */
+export const calculateLoanOffer = ({ cash, debt, stadiumBookValue, squadValue }: LoanOfferInput) => {
+  const equity = calculateEquity(cash, squadValue, stadiumBookValue, debt);
+  const maxDebt = Math.max(0, Math.floor(equity * LOAN_EQUITY_LIMIT));
+  const amount = Math.max(0, maxDebt - debt);
+  return { amount, maxDebt, available: amount > 0 };
 };
 
 export const trimTransactions = (transactions: EconomyTransaction[], limit = 180) =>

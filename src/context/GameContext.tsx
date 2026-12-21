@@ -34,17 +34,17 @@ import {
   calculateDebtInterestRate,
   calculateEquity,
   calculateLoanOffer,
+  calculateOperatingForecast,
   calculatePeriodSummary,
   calculateSquadValue,
-  calculateSquadWageBill,
   calculateStadiumBookValue,
-  calculateTicketRevenue,
-  calculateWeeklyOperationsCost,
-  calculateWeeklySponsorIncome,
   createDefaultEconomyState,
   createEconomyTransaction,
   getTransactionSequence,
   trimTransactions,
+  BANKRUPTCY_CRISIS_WEEKS,
+  STADIUM_UPGRADE_COST,
+  STADIUM_UPGRADE_SEATS,
 } from '../lib/economy';
 import type { EconomyPeriodSummary, EconomyState, EconomyTransaction } from '../types/economy';
 import type { Player } from '../types/player';
@@ -52,6 +52,7 @@ import type { Club } from '../types/clubs';
 import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE, type SquadState } from '../types/squads';
 import { isFiniteNumber } from '../lib/numbers';
 import { clampFacilityLevel, getFacilityUpgradeCost, getMedicalMatchBonus, getTrainingMatchBonus, MEDICAL_FACILITY_COSTS, TRAINING_FACILITY_COSTS } from '../lib/facilities';
+import { applyLoanRepayment, getRepaymentPlan, normalizeLoanBalances } from '../lib/loans';
 import { loadStoredGameState, saveStoredGameState, deleteStoredGameState } from '../platform/storage';
 
 export interface PendingMatch {
@@ -98,7 +99,8 @@ interface GameContextType {
   upgradeStadium: () => void;
   upgradeTrainingFacility: () => string | null;
   upgradeMedicalFacility: () => string | null;
-  takeLoan: () => string | null;
+  takeLoan: (amount?: number) => string | null;
+  setWeeklyRepayment: (amount: number) => void;
   handleNextWeek: (expectedWeekKey?: string) => number | null;
   startMatch: (fixtureId: string) => boolean;
   recordMatchResult: (fixture: ScheduledMatch, userGoals: number, opponentGoals: number, details?: MatchDetails) => void;
@@ -108,7 +110,6 @@ interface GameContextType {
 const GameContext = createContext<GameContextType | undefined>(undefined);
 
 const ECONOMY_TRANSACTION_LIMIT = 180;
-const BANKRUPTCY_CRISIS_WEEKS = 3;
 const VALID_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>([
   'ticket_sales',
   'sponsor',
@@ -120,6 +121,7 @@ const VALID_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>([
   'operations',
   'loan',
   'interest',
+  'loan_repayment',
 ]);
 
 const buildWeekKey = (season: number, week: number) => `${season}-${week}`;
@@ -211,7 +213,7 @@ const canStartCurrentFixture = (state: GameState, fixtureId: string) =>
     && !state.leagueMatches.some(match => match.season === state.season && match.fixtureId === fixtureId)
     && state.economy.lastProcessedWeekKey !== buildWeekKey(state.season, state.week));
 
-const getWeeklyMatchResult = (state: GameState): 'win' | 'draw' | 'loss' | 'none' => {
+export const getWeeklyMatchResult = (state: GameState): 'win' | 'draw' | 'loss' | 'none' => {
   const selectedTeamId = state.selectedClub?.id;
   const currentWeekMatch = getCurrentWeekMatch(state);
 
@@ -239,6 +241,7 @@ const OPERATING_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>
   'wages',
   'operations',
   'interest',
+  'loan_repayment',
 ]);
 
 const getCurrentWeekOperatingTransactions = (transactions: EconomyTransaction[], season: number, week: number) =>
@@ -327,23 +330,13 @@ const reconcileGameState = (state: GameState): GameState => {
     state.economy.stadiumBookValue,
     calculateStadiumBookValue(state.selectedClub, state.stadiumCapacity),
   );
-  const squadValue = calculateSquadValue(state.squad.players);
-  const equity = calculateEquity(state.budget, squadValue, stadiumBookValue, state.economy.debt);
-  const weeklyInterestRate = calculateDebtInterestRate(state.selectedClub, state.economy.debt, equity);
-  const projectedIncome =
-    calculateTicketRevenue(state.fanCount, state.stadiumCapacity)
-    + calculateWeeklySponsorIncome(
-      state.selectedClub,
-      state.fanCount,
-      state.fanMood,
-      state.stadiumCapacity,
-      getWeeklyMatchResult(state),
-    );
-  const wageBill = calculateSquadWageBill(state.squad.players);
-  const projectedExpenses =
-    wageBill
-    + calculateWeeklyOperationsCost(state.selectedClub, state.fanCount, state.stadiumCapacity)
-    + Math.round(state.economy.debt * weeklyInterestRate);
+  const repayment = getRepaymentPlan(state.economy);
+  const { equity, interestRate: weeklyInterestRate, income: projectedIncome, wageBill, expenses: projectedExpenses } =
+    calculateOperatingForecast({
+      selectedClub: state.selectedClub, fanCount: state.fanCount, fanMood: state.fanMood,
+      stadiumCapacity: state.stadiumCapacity, players: state.squad.players, cash: state.budget,
+      debt: state.economy.debt, stadiumBookValue, matchResult: getWeeklyMatchResult(state), principalRepayment: repayment.amount,
+    });
   const currentWeekOperatingTransactions = getCurrentWeekOperatingTransactions(trimmedTransactions, state.season, state.week);
   const weeklyCashflow = currentWeekOperatingTransactions.length > 0
     ? calculatePeriodSummary(currentWeekOperatingTransactions, state.season, state.week).net
@@ -356,6 +349,8 @@ const reconcileGameState = (state: GameState): GameState => {
       ...state.economy,
       transactions: trimmedTransactions,
       stadiumBookValue,
+      loanBalances: repayment.loans,
+      preferredWeeklyRepayment: repayment.max > 0 ? state.economy.preferredWeeklyRepayment : null,
       weeklyInterestRate,
       boardStatus: calculateBoardStatus({
         cash: state.budget,
@@ -391,6 +386,9 @@ const normalizeEconomyState = (
     transactions,
     transactionSequence: getTransactionSequence(transactions, parsedEconomy?.transactionSequence),
     debt,
+    loanBalances: normalizeLoanBalances(debt, parsedEconomy?.loanBalances),
+    preferredWeeklyRepayment: debt > 0 && isSafeInteger(parsedEconomy?.preferredWeeklyRepayment) && parsedEconomy.preferredWeeklyRepayment > 0
+      ? parsedEconomy.preferredWeeklyRepayment : null,
     stadiumBookValue,
     weeklyInterestRate: calculateDebtInterestRate(state.selectedClub, debt, equity),
     consecutiveCrisisWeeks: isSafeInteger(parsedEconomy?.consecutiveCrisisWeeks) && parsedEconomy.consecutiveCrisisWeeks > 0
@@ -717,7 +715,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
   };
 
   const upgradeStadium = () => {
-    const cost = 500000;
+    const cost = STADIUM_UPGRADE_COST;
     if (gameState.economy.isBankrupt || gameState.budget < cost) {
       return;
     }
@@ -727,7 +725,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         return prev;
       }
 
-      const nextCapacity = prev.stadiumCapacity + 2500;
+      const nextCapacity = prev.stadiumCapacity + STADIUM_UPGRADE_SEATS;
       const transaction = createEconomyTransaction(
         prev.economy.transactionSequence + 1,
         prev.season,
@@ -824,7 +822,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     return null;
   };
 
-  const takeLoan = (): string | null => {
+  const takeLoan = (requestedAmount?: number): string | null => {
     const prev = stateRef.current;
     if (!prev.selectedClub) {
       return 'Vælg en klub først.';
@@ -835,13 +833,10 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     }
 
     const offer = calculateLoanOffer({
-      selectedClub: prev.selectedClub,
       cash: prev.budget,
       debt: prev.economy.debt,
       stadiumBookValue: prev.economy.stadiumBookValue,
       squadValue: calculateSquadValue(prev.squad.players),
-      fanCount: prev.fanCount,
-      stadiumCapacity: prev.stadiumCapacity,
     });
     const weekKey = buildWeekKey(prev.season, prev.week);
 
@@ -853,22 +848,29 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       return 'Bestyrelsen afviser flere lån på det nuværende økonomiske grundlag.';
     }
 
+    const amount = requestedAmount ?? offer.amount;
+    if (!isSafeInteger(amount) || amount <= 0 || amount > offer.amount) {
+      return 'Vælg et lånebeløb mellem 1 kr. og den ledige gældsramme.';
+    }
+
     const transaction = createEconomyTransaction(
       prev.economy.transactionSequence + 1,
       prev.season,
       prev.week,
       'income',
       'loan',
-      offer.amount,
+      amount,
       'Optaget driftslån',
     );
 
     setGameState(reconcileGameState({
       ...prev,
-      budget: prev.budget + offer.amount,
+      budget: prev.budget + amount,
       economy: {
        ...prev.economy,
-       debt: prev.economy.debt + offer.amount,
+       debt: prev.economy.debt + amount,
+       loanBalances: [...normalizeLoanBalances(prev.economy.debt, prev.economy.loanBalances),
+         { id: transaction.id, principal: amount, remaining: amount }],
        lastLoanWeekKey: weekKey,
        transactions: [...prev.economy.transactions, transaction],
        transactionSequence: prev.economy.transactionSequence + 1,
@@ -876,6 +878,19 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     }));
 
     return null;
+  };
+
+  const setWeeklyRepayment = (amount: number) => {
+    if (!isSafeInteger(amount) || amount < 0) return;
+    setGameState(prev => {
+      if (!prev.selectedClub || prev.economy.isBankrupt || prev.economy.debt === 0) return prev;
+      const { minimum, max } = getRepaymentPlan(prev.economy);
+      const clamped = Math.min(max, Math.max(minimum, amount));
+      return reconcileGameState({
+        ...prev,
+        economy: { ...prev.economy, preferredWeeklyRepayment: clamped === minimum ? null : clamped },
+      });
+    });
   };
 
   const handleNextWeek = (expectedWeekKey?: string): number | null => {
@@ -900,20 +915,13 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         return prev;
       }
 
-      const ticketRevenue = calculateTicketRevenue(prev.fanCount, prev.stadiumCapacity);
-      const sponsorIncome = calculateWeeklySponsorIncome(
-        prev.selectedClub,
-        prev.fanCount,
-        prev.fanMood,
-        prev.stadiumCapacity,
-        matchResult,
-      );
-      const wageBill = calculateSquadWageBill(prev.squad.players);
-      const operationsCost = calculateWeeklyOperationsCost(prev.selectedClub, prev.fanCount, prev.stadiumCapacity);
-      const squadValue = calculateSquadValue(prev.squad.players);
-      const currentEquity = calculateEquity(prev.budget, squadValue, prev.economy.stadiumBookValue, prev.economy.debt);
-      const interestRate = calculateDebtInterestRate(prev.selectedClub, prev.economy.debt, currentEquity);
-      const interestCost = Math.round(prev.economy.debt * interestRate);
+      const repayment = applyLoanRepayment(prev.economy);
+      const { ticketRevenue, sponsorIncome, wageBill, operationsCost, squadValue, interestCost } =
+        calculateOperatingForecast({
+          selectedClub: prev.selectedClub, fanCount: prev.fanCount, fanMood: prev.fanMood,
+          stadiumCapacity: prev.stadiumCapacity, players: prev.squad.players, cash: prev.budget,
+          debt: prev.economy.debt, stadiumBookValue: prev.economy.stadiumBookValue, matchResult, principalRepayment: repayment.amount,
+        });
 
       const newTransactions = [
         createEconomyTransaction(
@@ -971,6 +979,13 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
             ),
           ]
           : []),
+        ...(repayment.amount > 0 ? [
+          createEconomyTransaction(
+            prev.economy.transactionSequence + (interestCost > 0 ? 6 : 5),
+            prev.season, prev.week, 'expense', 'loan_repayment', repayment.amount,
+            'Ugentligt afdrag på gæld',
+          ),
+        ] : []),
       ];
 
       const totalIncome = newTransactions
@@ -989,11 +1004,11 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         updatedBudget,
         squadValue,
         prev.economy.stadiumBookValue,
-        prev.economy.debt,
+        repayment.debt,
       );
       const completedWeekBoardStatus = calculateBoardStatus({
         cash: updatedBudget,
-        debt: prev.economy.debt,
+        debt: repayment.debt,
         equity: completedWeekEquity,
         wageBill,
         projectedIncome: ticketRevenue + sponsorIncome,
@@ -1015,6 +1030,9 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
           : prev.seasonHistory,
         economy: {
           ...prev.economy,
+          debt: repayment.debt,
+          loanBalances: repayment.loanBalances,
+          preferredWeeklyRepayment: repayment.preferredWeeklyRepayment,
           consecutiveCrisisWeeks,
           isBankrupt,
           lastProcessedWeekKey: currentWeekKey,
@@ -1064,6 +1082,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         upgradeTrainingFacility,
         upgradeMedicalFacility,
         takeLoan,
+        setWeeklyRepayment,
         handleNextWeek,
         startMatch,
         recordMatchResult,

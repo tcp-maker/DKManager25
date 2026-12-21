@@ -1,17 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { useGame } from '../context/GameContext';
 import {
-  calculateEconomyTimeline,
-  calculateEquity,
+  BANKRUPTCY_CRISIS_WEEKS,
+  LOAN_EQUITY_LIMIT,
   calculateLoanOffer,
-  resolveDisplayedWeekSummary,
+  calculatePeriodSummary,
   calculateSeasonSummary,
-  calculateSquadValue,
-  calculateSquadWageBill,
-  calculateTicketRevenue,
-  calculateWeeklySponsorIncome,
   formatCurrency,
 } from '../lib/economy';
+import { getLoanPreview, getWeekForecast } from '../lib/economyPreview';
+import { getRepaymentPlan, getMinimumLoanPayment, LOAN_MINIMUM_PRINCIPAL_RATE } from '../lib/loans';
+import ConfirmAction from './ConfirmAction';
 import { ECONOMY_CATEGORY_LABELS, type EconomyTransaction, type EconomyTransactionCategory } from '../types/economy';
 import TeamBadge from './TeamBadge';
 
@@ -47,40 +46,39 @@ const renderCategoryList = (entries: Array<[EconomyTransactionCategory, number]>
   );
 };
 
+const Metric = ({ label, value, signed = false, neutral = false }: { label: string; value: number; signed?: boolean; neutral?: boolean }) => (
+  <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+    <p className="text-sm text-slate-600">{label}</p>
+    <p className={`mt-1 break-words text-xl font-bold tabular-nums ${neutral ? 'text-slate-900' : resultToneClasses(value)}`}>{formatCurrency(value, signed)}</p>
+  </div>
+);
+
+const SummaryAmounts = ({ summary }: { summary: { income: number; expenses: number; net: number } }) => (
+  <dl className="mt-3 space-y-2 text-sm">
+    <div className="flex justify-between gap-2"><dt>Indtægter</dt><dd className="font-semibold">{formatCurrency(summary.income)}</dd></div>
+    <div className="flex justify-between gap-2"><dt>Udgifter</dt><dd className="font-semibold">{formatCurrency(summary.expenses)}</dd></div>
+    <div className="flex justify-between gap-2 border-t pt-2 font-bold"><dt>Netto</dt><dd className={resultToneClasses(summary.net)}>{formatCurrency(summary.net, true)}</dd></div>
+  </dl>
+);
+
 const EconomyView: React.FC = () => {
-  const { gameState, takeLoan } = useGame();
+  const { gameState, takeLoan, setWeeklyRepayment } = useGame();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [loanInput, setLoanInput] = useState('');
   const selectedClub = gameState.selectedClub;
-  const players = useMemo(() => Object.values(gameState.squad.players), [gameState.squad.players]);
-  const squadValue = useMemo(() => calculateSquadValue(players), [players]);
-  const wageBill = useMemo(() => calculateSquadWageBill(players), [players]);
-  const displayedWeekSummary = useMemo(
-    () => resolveDisplayedWeekSummary(
-      gameState.economy.transactions,
-      gameState.season,
-      gameState.week,
-      gameState.economy.lastWeekSummary,
-    ),
-    [gameState.economy.transactions, gameState.season, gameState.week, gameState.economy.lastWeekSummary],
-  );
+  const forecast = getWeekForecast(gameState);
+  const wageRatio = forecast.wageBill / Math.max(forecast.income, 1);
+  const currentTransactions = gameState.economy.transactions.filter(transaction =>
+    transaction.season === gameState.season && transaction.week === gameState.week);
+  const currentSummary = calculatePeriodSummary(currentTransactions, gameState.season, gameState.week);
+  const lastWeekSummary = gameState.economy.lastWeekSummary;
   const seasonSummary = useMemo(
     () => calculateSeasonSummary(gameState.economy.transactions, gameState.season),
     [gameState.economy.transactions, gameState.season],
   );
-  const projectedIncome = useMemo(
-    () => calculateTicketRevenue(gameState.fanCount, gameState.stadiumCapacity)
-      + calculateWeeklySponsorIncome(selectedClub, gameState.fanCount, gameState.fanMood, gameState.stadiumCapacity, 'none'),
-    [selectedClub, gameState.fanCount, gameState.fanMood, gameState.stadiumCapacity],
-  );
-  const wageRatio = wageBill / Math.max(displayedWeekSummary.income || projectedIncome, 1);
-  const equity = calculateEquity(gameState.budget, squadValue, gameState.economy.stadiumBookValue, gameState.economy.debt);
   const seasonTransactions = useMemo(
     () => gameState.economy.transactions.filter(transaction => transaction.season === gameState.season),
     [gameState.economy.transactions, gameState.season],
-  );
-  const timeline = useMemo(
-    () => calculateEconomyTimeline(seasonTransactions),
-    [seasonTransactions],
   );
   const incomeByCategory = Object.entries(sumByCategory(seasonTransactions, 'income'))
     .sort(([, leftAmount], [, rightAmount]) => (rightAmount ?? 0) - (leftAmount ?? 0)) as Array<[EconomyTransactionCategory, number]>;
@@ -88,19 +86,31 @@ const EconomyView: React.FC = () => {
     .sort(([, leftAmount], [, rightAmount]) => (rightAmount ?? 0) - (leftAmount ?? 0)) as Array<[EconomyTransactionCategory, number]>;
   const recentTransactions = [...seasonTransactions].reverse().slice(0, 10);
   const loanOffer = calculateLoanOffer({
-    selectedClub,
     cash: gameState.budget,
     debt: gameState.economy.debt,
     stadiumBookValue: gameState.economy.stadiumBookValue,
-    squadValue,
-    fanCount: gameState.fanCount,
-    stadiumCapacity: gameState.stadiumCapacity,
+    squadValue: forecast.squadValue,
   });
   const currentWeekKey = `${gameState.season}-${gameState.week}`;
   const loanBlockedThisWeek = gameState.economy.lastLoanWeekKey === currentWeekKey;
+  const isWeekProcessed = gameState.economy.lastProcessedWeekKey === currentWeekKey;
+  const repayment = getRepaymentPlan(gameState.economy);
+  const requestedLoan = Number(loanInput);
+  const validLoan = Number.isSafeInteger(requestedLoan) && requestedLoan > 0 && requestedLoan <= loanOffer.amount;
+  const loanPreview = getLoanPreview(gameState, validLoan ? requestedLoan : 0);
+  const boardStatus = gameState.economy.boardStatus;
+  const crisisWeeks = gameState.economy.consecutiveCrisisWeeks;
+  const canBorrow = Boolean(selectedClub && !gameState.economy.isBankrupt && loanOffer.available && !loanBlockedThisWeek);
+  const rows = [
+    ['Billetsalg', forecast.ticketRevenue], ['Sponsorindtægter', forecast.sponsorIncome],
+    ['Lønninger', -forecast.wageBill], ['Klub- og stadiondrift', -forecast.operationsCost],
+    ['Renter', -forecast.interestCost],
+    ['Afdrag på gæld', -forecast.principalRepayment],
+  ] as const;
+
 
   return (
-    <div className="p-4 max-w-6xl mx-auto">
+    <div className="max-w-6xl mx-auto sm:p-4">
       <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div className="flex items-center gap-3">
           {selectedClub && <TeamBadge team={selectedClub} size="lg" />}
@@ -112,8 +122,8 @@ const EconomyView: React.FC = () => {
           </div>
         </div>
         <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-          <p className="font-semibold">Lønmasse: {formatCurrency(wageBill)}</p>
-          <p>Lønandel: {(wageRatio * 100).toFixed(0)}%</p>
+          <p className="font-semibold">Lønmasse pr. uge: {formatCurrency(forecast.wageBill)}</p>
+          <p>Lønandel af prognosen: {(wageRatio * 100).toFixed(0)}%</p>
         </div>
       </div>
 
@@ -123,88 +133,163 @@ const EconomyView: React.FC = () => {
         </div>
       )}
 
-      <div className="mb-6 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <h2 className="text-2xl font-bold">Finansiering</h2>
-        <p className="mt-2 text-sm text-gray-600">
-          Bestyrelsen kan godkende ét nyt driftslån pr. uge, så længe gælden holder sig under klubbens bæreevne.
-        </p>
-        <div className="mt-4 space-y-2 text-sm text-gray-700">
-          <p>Muligt nyt lån: <span className="font-semibold">{formatCurrency(loanOffer.amount)}</span></p>
-          <p>Maksimal samlet gæld: <span className="font-semibold">{formatCurrency(loanOffer.maxDebt)}</span></p>
-          <p>Forventet basisindtægt næste uge: <span className="font-semibold">{formatCurrency(projectedIncome)}</span></p>
-          <p>Uger med historik i sæsonen: <span className="font-semibold">{timeline.length}</span></p>
-        </div>
-        <button
-          type="button"
-          onClick={event => {
-            event.currentTarget.disabled = true;
-            const result = takeLoan();
-            if (result !== null) event.currentTarget.disabled = false;
-            setStatusMessage(result ?? `Lånet blev optaget, og kassen er styrket med ${formatCurrency(loanOffer.amount)}.`);
-          }}
-          disabled={!selectedClub || gameState.economy.isBankrupt || !loanOffer.available || loanBlockedThisWeek}
-          className="mt-5 w-full rounded bg-blue-600 px-4 py-2 font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
-        >
-          {loanBlockedThisWeek ? 'Lån allerede optaget denne uge' : `Optag lån på ${formatCurrency(loanOffer.amount)}`}
-        </button>
-        {(!loanOffer.available || loanBlockedThisWeek) && (
-          <p className="mt-3 text-xs text-gray-500">
-            {loanBlockedThisWeek
-              ? 'Vent til næste uge for at søge om endnu et lån.'
-              : 'Klubben har nået den gældsramme, som bestyrelsen vil acceptere lige nu.'}
-          </p>
-        )}
+      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Metric label="Kassebeholdning" value={gameState.budget} />
+        <Metric label="Gæld" value={gameState.economy.debt} neutral />
+        <Metric label="Egenkapital" value={forecast.equity} />
+        <Metric label="Sæsonbalance (bogført)" value={seasonSummary.net} signed />
       </div>
 
-      <h2 className="mb-4 text-2xl font-bold">Økonomi / sæsonbalance</h2>
+      {(boardStatus.level !== 'Stabil' || crisisWeeks > 0 || (!isWeekProcessed && forecast.cashAfterSettlement < 0)) && (
+        <section aria-label="Økonomisk risiko" className={`mb-6 rounded-lg border p-4 ${boardStatus.level === 'Krise' ? 'border-red-300 bg-red-50 text-red-900' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>
+          <p className="font-bold">Økonomisk risiko: {boardStatus.level}</p>
+          <p className="mt-1 text-sm">{boardStatus.summary}</p>
+          {boardStatus.warnings.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+            {boardStatus.warnings.map(warning => <li key={warning}>{warning}</li>)}
+          </ul>}
+          {!isWeekProcessed && forecast.cashAfterSettlement < 0 && <p className="mt-2 text-sm font-semibold">Prognosen viser negativ kassebeholdning ved næste afregning.</p>}
+          <p className="mt-2 text-sm font-semibold">{crisisWeeks}/{BANKRUPTCY_CRISIS_WEEKS} afsluttede uger i træk i Krise. Ved {BANKRUPTCY_CRISIS_WEEKS} følger konkurs.</p>
+          <p className="text-xs">Tælleren ændres først, når ugen afsluttes.</p>
+        </section>
+      )}
+
+      <section className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <h2 className="text-xl font-bold">Ugeprognose</h2>
+        <p className="mt-1 text-sm text-slate-600">Sæson {gameState.season}, uge {gameState.week} · næste afregning</p>
+        {isWeekProcessed ? <p className="mt-3 text-sm text-slate-600">Denne uge er allerede afregnet. Der vises ikke en ny prognose for samme uge.</p> : (
+          <>
+            <p className="mt-2 text-sm text-slate-600">{forecast.matchResult === 'none'
+              ? 'Estimat med nuværende fans, humør og trup, uden kampbonus. Kampens resultat kan ændre tallene.'
+              : 'Beregnet ud fra det registrerede kampresultat og nuværende økonomi. Ændringer inden afregning påvirker tallene.'}</p>
+            <dl className="mt-4 divide-y divide-slate-100">
+              {rows.map(([label, amount]) => <div key={label} className="flex items-center justify-between gap-3 py-2 text-sm"><dt>{label}</dt><dd className={`font-semibold tabular-nums ${resultToneClasses(amount)}`}>{formatCurrency(amount, true)}</dd></div>)}
+              <div className="flex justify-between gap-3 py-2 font-semibold"><dt>Forventede indtægter</dt><dd>{formatCurrency(forecast.income)}</dd></div>
+              <div className="flex justify-between gap-3 py-2 font-semibold"><dt>Forventede udgifter</dt><dd>{formatCurrency(forecast.expenses)}</dd></div>
+              <div className="flex justify-between gap-3 py-3 font-bold"><dt>Forventet netto</dt><dd className={resultToneClasses(forecast.net)}>{formatCurrency(forecast.net, true)}</dd></div>
+            </dl>
+            <div className="mt-2 rounded-lg bg-slate-50 p-3">
+              <p className="text-sm text-slate-600">Forventet kasse efter afregning</p>
+              <p className={`mt-1 text-2xl font-bold tabular-nums ${resultToneClasses(forecast.cashAfterSettlement)}`}>{formatCurrency(forecast.cashAfterSettlement)}</p>
+              <p className="mt-1 text-xs text-slate-500">Allerede bogførte køb, salg og lån er indregnet i den aktuelle kasse og trækkes ikke fra igen.</p>
+            </div>
+          </>
+        )}
+      </section>
+      <section className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <h2 className="text-xl font-bold">Ugeregnskab</h2>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="rounded-lg border border-slate-200 p-3">
+            <h3 className="font-bold">Aktuel uge · bogført</h3>
+            <p className="text-sm text-slate-600">Sæson {gameState.season}, uge {gameState.week}</p>
+            {currentTransactions.length ? <SummaryAmounts summary={currentSummary} /> : <p className="mt-3 text-sm text-slate-500">Ingen bogføringer i denne uge endnu.</p>}
+          </div>
+          <div className="rounded-lg border border-slate-200 p-3">
+            <h3 className="font-bold">Senest afsluttede uge</h3>
+            {lastWeekSummary ? <>
+              <p className="text-sm text-slate-600">Sæson {lastWeekSummary.season}, uge {lastWeekSummary.week}</p>
+              <SummaryAmounts summary={lastWeekSummary} />
+            </> : <p className="mt-3 text-sm text-slate-500">Ingen afsluttet uge registreret endnu.</p>}
+          </div>
+        </div>
+      </section>
+
+      <section className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <h2 className="text-xl font-bold">Finansiering</h2>
+        <p className="mt-1 text-sm text-gray-600">Den samlede gæld må højst være {LOAN_EQUITY_LIMIT * 100}% af klubbens egenkapital. Vælg et beløb op til den ledige ramme. Ét nyt lån pr. uge.</p>
+        <dl className="mt-4 divide-y divide-slate-100 text-sm">
+          {[
+            ['Aktuel restgæld', formatCurrency(gameState.economy.debt)],
+            ['Rente pr. uge', `${(forecast.interestRate * 100).toFixed(2)}%`],
+            ['Forventet renteudgift pr. uge', formatCurrency(forecast.interestCost)],
+            ['Gældsramme (50% af egenkapital)', formatCurrency(loanOffer.maxDebt)],
+            ['Ledig låneramme', formatCurrency(loanOffer.amount)],
+          ].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-2 py-2"><dt>{label}</dt><dd className="font-semibold tabular-nums">{value}</dd></div>)}
+        </dl>
+        {gameState.economy.debt > loanOffer.maxDebt && <p className="mt-2 text-sm font-semibold text-amber-800">Gælden ligger over den aktuelle ramme. Nye lån er blokeret; den eksisterende afdragsplan fortsætter.</p>}
+        {repayment.max > 0 ? (
+          <section aria-labelledby="repayment-heading" className="my-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
+            <h3 id="repayment-heading" className="text-lg font-bold text-slate-900">Ugentligt afdrag</h3>
+            <p className="mt-1 text-sm text-blue-900">Minimum {LOAN_MINIMUM_PRINCIPAL_RATE * 100}% af hvert låns oprindelige hovedstol pr. uge, højst restgælden. Renter betales separat.</p>
+            <label htmlFor="weekly-repayment" className="mt-4 block text-sm font-semibold">Valgt afdrag: <span className="text-lg text-blue-800">{formatCurrency(repayment.amount)}</span></label>
+            <input id="weekly-repayment" type="range" min={repayment.minimum} max={repayment.max} step={1}
+              value={repayment.amount} aria-valuetext={formatCurrency(repayment.amount)}
+              disabled={repayment.minimum === repayment.max || gameState.economy.isBankrupt}
+              onChange={event => setWeeklyRepayment(Number(event.target.value))}
+              className="mt-3 h-3 w-full cursor-pointer accent-blue-700 disabled:cursor-not-allowed" />
+            <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs font-semibold text-slate-600">
+              <span>Min. {formatCurrency(repayment.minimum)}</span><span>Max. {formatCurrency(repayment.max)}</span>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className="rounded border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-800" disabled={repayment.amount === repayment.minimum} onClick={() => setWeeklyRepayment(repayment.minimum)}>Minimumsafdrag</button>
+              <button type="button" className="rounded border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-800" disabled={repayment.amount === repayment.max} onClick={() => setWeeklyRepayment(repayment.max)}>Indfri hele gælden</button>
+            </div>
+            <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
+              <div><dt className="text-slate-600">Afdrag + renter ved næste afregning</dt><dd className="font-bold">{formatCurrency(repayment.amount + forecast.interestCost)}</dd></div>
+              <div><dt className="text-slate-600">Restgæld efter næste afregning</dt><dd className="font-bold">{formatCurrency(repayment.max - repayment.amount)}</dd></div>
+              <div><dt className="text-slate-600">Aktive lån</dt><dd className="font-bold">{repayment.loans.length}</dd></div>
+              <div><dt className="text-slate-600">Resterende uger ved minimum</dt><dd className="font-bold">{repayment.remainingAtMinimum}</dd></div>
+            </dl>
+            <details className="mt-3 text-sm text-slate-700">
+              <summary className="cursor-pointer font-semibold">Se aktive lån og minimumsafdrag</summary>
+              <ol className="mt-2 divide-y divide-blue-200">
+                {repayment.loans.map((loan, index) => <li key={loan.id} className="py-2">
+                  <p className="font-semibold">{loan.id === 'legacy-debt' ? 'Tidligere gæld' : `Lån ${index + 1}`}</p>
+                  <p>Hovedstol: {formatCurrency(loan.principal)} · restgæld: {formatCurrency(loan.remaining)} · minimum: {formatCurrency(getMinimumLoanPayment(loan))}</p>
+                </li>)}
+              </ol>
+            </details>
+            <p className="mt-3 text-xs text-slate-600">Dit valg gemmes og anvendes ved ugeafregning, ikke med det samme. Nye lån ændrer minimum. Ekstra afdrag går først til ældste lån. Uden nye lån afdrages hvert lån på højst 20 uger med minimumsbetaling.</p>
+            {forecast.cashAfterSettlement < 0 && <p className="mt-2 text-sm font-semibold text-red-800">Det valgte afdrag risikerer at gøre kassen negativ efter afregning.</p>}
+          </section>
+        ) : <p className="my-3 text-sm text-slate-600">Klubben har ingen gæld at afdrage.</p>}
+        {canBorrow && (
+          <div className="mb-4">
+            <label htmlFor="loan-amount" className="block text-sm font-semibold">Ønsket lånebeløb (kr.)</label>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <input id="loan-amount" type="number" inputMode="numeric" min={1} max={loanOffer.amount} step={1} value={loanInput}
+                placeholder="Indtast beløb" onChange={event => setLoanInput(event.target.value)}
+                className="min-w-0 flex-1 rounded border border-slate-300 px-3 py-2" />
+              <button type="button" className="rounded border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800"
+                onClick={() => setLoanInput(String(loanOffer.amount))}>Hele ledige ramme</button>
+            </div>
+            {loanInput !== '' && !validLoan && <p className="mt-2 text-sm text-red-700">Vælg mellem 1 kr. og {formatCurrency(loanOffer.amount)}.</p>}
+          </div>
+        )}
+        {canBorrow && validLoan && (
+          <div className="mb-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-900">
+            <p className="font-semibold">Hvis du optager lånet</p>
+            <p>Ny kasse: {formatCurrency(loanPreview.cash)} · ny gæld: {formatCurrency(loanPreview.debt)}</p>
+            <p>Ny ugentlig renteudgift: {formatCurrency(loanPreview.forecast.interestCost)} ({formatCurrency(loanPreview.forecast.interestCost - forecast.interestCost, true)})</p>
+            <p>Nyt minimumsafdrag: {formatCurrency(loanPreview.repayment.minimum)} · samlet valgt afdrag: {formatCurrency(loanPreview.repayment.amount)}</p>
+            <p>Forventet kasse efter afregning: {formatCurrency(loanPreview.forecast.cashAfterSettlement)}</p>
+            {loanPreview.forecast.cashAfterSettlement < 0 && <p className="font-semibold text-red-800">Prognose: risiko for negativ kasse.</p>}
+          </div>
+        )}
+        <ConfirmAction
+          label={loanBlockedThisWeek ? 'Lån allerede optaget denne uge' : validLoan ? `Optag lån på ${formatCurrency(requestedLoan)}` : 'Vælg lånebeløb'}
+          confirmLabel="Bekræft lån"
+          confirmMessage={`Optag ${formatCurrency(requestedLoan)}? Restgæld: ${formatCurrency(loanPreview.debt)}. Minimumsafdrag pr. uge: ${formatCurrency(loanPreview.repayment.minimum)}. Estimeret rente pr. uge: ${formatCurrency(loanPreview.forecast.interestCost)}.`}
+          disabled={!canBorrow || !validLoan}
+          disabledMessage={loanBlockedThisWeek ? 'Vent til næste uge.' : !loanOffer.available ? 'Gældsrammen er nået.' : undefined}
+          onConfirm={() => {
+            const error = takeLoan(requestedLoan);
+            if (error) return error;
+            setStatusMessage(`Lånet blev optaget, og kassen er styrket med ${formatCurrency(requestedLoan)}.`);
+            setLoanInput('');
+            return null;
+          }}
+        />
+      </section>
+
+      <h2 className="mb-2 text-2xl font-bold">Økonomi / sæsonbalance</h2>
       <p className="mb-4 text-sm text-gray-600">
-        Sæson {gameState.season}: indtægter minus udgifter i bevarede bogføringer, inklusive lån, transfers og stadionkøb.
+        Sæson {gameState.season}: indtægter minus udgifter i bevarede bogføringer, inklusive lån, afdrag, transfers og stadionkøb.
         Dette er pengestrøm, ikke et revideret overskud. Kun de seneste 180 transaktioner bevares; sæsonbalancen og kategorierne kan derfor være ufuldstændige.
       </p>
-      <div className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-          <p className="text-sm text-gray-500">Kassebeholdning</p>
-          <p className="mt-2 text-2xl font-bold text-blue-700">{formatCurrency(gameState.budget)}</p>
-        </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-          <p className="text-sm text-gray-500">Ugens indtægter</p>
-          <p className="mt-2 text-2xl font-bold text-emerald-600">{formatCurrency(displayedWeekSummary.income)}</p>
-          <p className="mt-1 text-xs text-gray-500">Bogført uge {displayedWeekSummary.week}</p>
-        </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-          <p className="text-sm text-gray-500">Ugens udgifter</p>
-          <p className="mt-2 text-2xl font-bold text-red-600">{formatCurrency(displayedWeekSummary.expenses)}</p>
-          <p className="mt-1 text-xs text-gray-500">Bogført uge {displayedWeekSummary.week}</p>
-        </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-          <p className="text-sm text-gray-500">Ugens resultat</p>
-          <p className={`mt-2 text-2xl font-bold ${resultToneClasses(displayedWeekSummary.net)}`}>
-            {formatCurrency(displayedWeekSummary.net, true)}
-          </p>
-          <p className="mt-1 text-xs text-gray-500">Bogført uge {displayedWeekSummary.week}</p>
-        </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-          <p className="text-sm text-gray-500">Sæsonbalance</p>
-          <p className={`mt-2 text-2xl font-bold ${resultToneClasses(seasonSummary.net)}`}>
-            {formatCurrency(seasonSummary.net, true)}
-          </p>
-          <p className="mt-1 text-xs text-gray-500">Indtægter {formatCurrency(seasonSummary.income)} − udgifter {formatCurrency(seasonSummary.expenses)}</p>
-        </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-          <p className="text-sm text-gray-500">Gæld</p>
-          <p className="mt-2 text-2xl font-bold text-orange-600">{formatCurrency(gameState.economy.debt)}</p>
-        </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-          <p className="text-sm text-gray-500">Rente pr. uge</p>
-          <p className="mt-2 text-2xl font-bold text-gray-900">{(gameState.economy.weeklyInterestRate * 100).toFixed(2)}%</p>
-        </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-          <p className="text-sm text-gray-500">Egenkapital</p>
-          <p className={`mt-2 text-2xl font-bold ${resultToneClasses(equity)}`}>{formatCurrency(equity, true)}</p>
-          <p className="mt-1 text-xs text-gray-500">
-            Budget + trupværdi + stadionværdi - gæld
-          </p>
-        </div>
+      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+        <Metric label="Sæsonindtægter" value={seasonSummary.income} />
+        <Metric label="Sæsonudgifter" value={seasonSummary.expenses} />
+        <Metric label="Sæsonbalance" value={seasonSummary.net} signed />
       </div>
 
       <div className="mb-6 grid gap-6 lg:grid-cols-2">

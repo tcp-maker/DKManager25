@@ -1,33 +1,36 @@
 import React, { useState } from 'react';
 import ConfirmAction from './ConfirmAction';
 import { useGame } from '../context/GameContext';
+import { calculateTicketRevenue, formatCurrency, STADIUM_UPGRADE_COST, STADIUM_UPGRADE_SEATS, TICKET_PRICE } from '../lib/economy';
+import { getStadiumUpgradePreview } from '../lib/economyPreview';
 
 const StadiumView: React.FC = () => {
   const { gameState, upgradeStadium } = useGame();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const weeklyRevenue = Math.min(gameState.fanCount, gameState.stadiumCapacity) * 150;
+  const weeklyRevenue = calculateTicketRevenue(gameState.fanCount, gameState.stadiumCapacity);
+  const preview = getStadiumUpgradePreview(gameState);
   const capacityUsage = gameState.stadiumCapacity > 0
     ? Math.max(0, Math.min(100, gameState.fanCount / gameState.stadiumCapacity * 100))
     : 0;
-  const upgrades = Math.max(0, (gameState.stadiumCapacity - 3000) / 2500);
+  const upgrades = Math.max(0, (gameState.stadiumCapacity - 3000) / STADIUM_UPGRADE_SEATS);
 
   // Stadium name based on team
   const stadiumName = gameState.selectedClub ? `${gameState.selectedClub.name} Stadion` : 'Dit Stadion';
 
   const handleUpgrade = (): string | null => {
-    if (gameState.budget < 500000) {
-      return `Du mangler ${(500000 - gameState.budget).toLocaleString('da-DK')} kr for at udvide stadion.`;
+    if (gameState.budget < STADIUM_UPGRADE_COST) {
+      return `Du mangler ${(STADIUM_UPGRADE_COST - gameState.budget).toLocaleString('da-DK')} kr for at udvide stadion.`;
     }
 
     upgradeStadium();
-    setStatusMessage('Stadionet blev udvidet med 2.500 pladser.');
+    setStatusMessage(`Stadionet blev udvidet med ${STADIUM_UPGRADE_SEATS.toLocaleString('da-DK')} pladser.`);
     return null;
   };
 
   return (
     <div className="p-4 max-w-3xl mx-auto">
-      <h1 className="text-3xl font-bold mb-6">Stadion Management</h1>
+      <h1 className="text-3xl font-bold mb-6">Stadion</h1>
 
       {/* Stadium Overview */}
       <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-l-4 border-orange-500 rounded-lg p-6 mb-6">
@@ -46,12 +49,12 @@ const StadiumView: React.FC = () => {
             <p className="text-xs text-gray-500 mt-1">{capacityUsage.toFixed(1)}% kapacitet</p>
           </div>
           <div>
-            <p className="text-sm text-gray-600">Ugentlig Billetindtægt</p>
+            <p className="text-sm text-gray-600">Estimeret billetindtægt pr. uge</p>
             <p className="text-2xl font-bold text-green-600">{weeklyRevenue.toLocaleString('da-DK')} kr</p>
             <p className="text-xs text-gray-500 mt-1">fra billetsalg</p>
           </div>
           <div>
-            <p className="text-sm text-gray-600">Fan Mood</p>
+            <p className="text-sm text-gray-600">Fanhumør</p>
             <p className="text-2xl font-bold text-purple-600">{gameState.fanMood}/100</p>
             <p className="text-xs text-gray-500 mt-1">tilfredshed</p>
           </div>
@@ -59,15 +62,15 @@ const StadiumView: React.FC = () => {
 
         {/* Capacity Usage Bar */}
         <div className="mt-4">
-          <p className="text-sm font-semibold text-gray-700 mb-2">Kapacitet Utnyttelse</p>
+          <p className="text-sm font-semibold text-gray-700 mb-2">Estimeret belægning</p>
           <progress aria-label="Stadionets belægning" max={100} value={capacityUsage} className="h-3 w-full accent-blue-600">
             {capacityUsage}%
           </progress>
         </div>
 
-        {/* Fan Mood Bar */}
+        {/* Fanhumør Bar */}
         <div className="mt-4">
-          <p className="text-sm font-semibold text-gray-700 mb-2">Fan Mood</p>
+          <p className="text-sm font-semibold text-gray-700 mb-2">Fanhumør</p>
           <progress aria-label="Fanhumør" max={100} value={gameState.fanMood} className="h-3 w-full accent-purple-600">
             {gameState.fanMood}%
           </progress>
@@ -84,39 +87,41 @@ const StadiumView: React.FC = () => {
       <div className="bg-white border border-gray-200 rounded-lg p-6 mb-6">
         <h2 className="text-2xl font-bold mb-4">Stadion Udvidelse</h2>
         
-        <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4 rounded">
-          <p className="text-sm text-gray-700 mb-2">
-            Udvid stadion for at øge indtægterne fra billetsalg. Hver udvidelse koster <span className="font-bold">500.000 kr</span> og tilføjer <span className="font-bold">2.500 pladser</span>.
+        <p className="mb-4 text-sm text-gray-700">Hver udvidelse koster {formatCurrency(STADIUM_UPGRADE_COST)} og giver {STADIUM_UPGRADE_SEATS.toLocaleString('da-DK')} ekstra pladser. Du har gennemført {upgrades} udvidelser.</p>
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+          <h3 className="font-bold">Økonomi ved udvidelse</h3>
+          <p className="mt-1 text-sm text-slate-600">Beregnet ved nuværende fans, humør, kampresultat, gæld og trup. Ikke en garanti for fremtidig indtjening.</p>
+          <dl className="mt-3 divide-y divide-slate-200 text-sm">
+            {[
+              ['Ny kapacitet', preview.capacity.toLocaleString('da-DK') + ' pladser'],
+              ['Kasse efter køb', formatCurrency(preview.cash)],
+              ['Ekstra billetsalg pr. uge', formatCurrency(preview.ticketChange, true)],
+              ['Ændring i sponsorindtægt pr. uge', formatCurrency(preview.sponsorChange, true)],
+              ['Ekstra drift pr. uge', formatCurrency(preview.operationsChange, true)],
+              ['Ændring i renter pr. uge', formatCurrency(preview.interestChange, true)],
+              ['Ændring i ugentlig pengestrøm', formatCurrency(preview.netChange, true)],
+              ['Forventet kasse efter afregning', formatCurrency(preview.after.cashAfterSettlement)],
+            ].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-2 py-2"><dt>{label}</dt><dd className="font-semibold">{value}</dd></div>)}
+          </dl>
+          <p className={`mt-2 text-sm font-semibold ${preview.paybackWeeks === null ? 'text-amber-800' : 'text-green-700'}`}>
+            {preview.paybackWeeks === null ? 'Ingen tilbagebetalingstid ved den nuværende efterspørgsel og økonomi.'
+              : `Simpel tilbagebetalingstid: ca. ${preview.paybackWeeks} uger, hvis pengestrømmen forbliver uændret.`}
           </p>
-          <p className="text-xs text-gray-600">Du har gennemført {upgrades} udvidelser hidtil.</p>
+          <p className="mt-2 text-xs text-slate-600">Maksimalt ekstra billetsalg: {formatCurrency(STADIUM_UPGRADE_SEATS * TICKET_PRICE)} pr. uge ved fuld udnyttelse af de nye pladser.</p>
+          {preview.after.cashAfterSettlement < 0 && <p className="mt-2 text-sm font-semibold text-red-800">Prognose: Kassen risikerer at blive negativ efter afregning.</p>}
         </div>
-
-        <div className="grid grid-cols-3 gap-4 mb-4">
-          <div className="text-center">
-            <p className="text-sm text-gray-600">Omkostning</p>
-            <p className="text-xl font-bold text-red-600">500.000 kr</p>
-          </div>
-          <div className="text-center">
-            <p className="text-sm text-gray-600">Nye Pladser</p>
-            <p className="text-xl font-bold text-green-600">+2.500</p>
-          </div>
-          <div className="text-center">
-            <p className="text-sm text-gray-600">Ekstra Indtægt</p>
-            <p className="text-xl font-bold text-blue-600">Op til +375.000 kr/uge</p>
-            <p className="text-xs text-gray-500">ved fuldt fremmøde og ledig kapacitet</p>
-          </div>
-        </div>
-
+        <div className="mt-4">
         <ConfirmAction
-          label={gameState.budget >= 500000 ? '🏗️ Udvid Stadion (500.000 kr)' : '❌ Ikke råd'}
+          label={gameState.budget >= STADIUM_UPGRADE_COST ? `Udvid stadion (${formatCurrency(STADIUM_UPGRADE_COST)})` : 'Ikke råd'}
           confirmLabel="Bekræft udvidelse"
-          confirmMessage={`Bekræft stadionudvidelse for 500.000 kr. Du går fra ${gameState.stadiumCapacity.toLocaleString('da-DK')} til ${(gameState.stadiumCapacity + 2500).toLocaleString('da-DK')} pladser.`}
+          confirmMessage={`Udvid stadion for ${formatCurrency(STADIUM_UPGRADE_COST)} til ${preview.capacity.toLocaleString('da-DK')} pladser? Kasse efter køb: ${formatCurrency(preview.cash)}. Estimeret ændring i ugentlig pengestrøm: ${formatCurrency(preview.netChange, true)}.`}
           onConfirm={handleUpgrade}
-          disabled={gameState.budget < 500000}
-          disabledMessage={gameState.budget < 500000 ? `Du mangler ${(500000 - gameState.budget).toLocaleString('da-DK')} kr.` : undefined}
+          disabled={gameState.budget < STADIUM_UPGRADE_COST}
+          disabledMessage={gameState.budget < STADIUM_UPGRADE_COST ? `Du mangler ${(STADIUM_UPGRADE_COST - gameState.budget).toLocaleString('da-DK')} kr.` : undefined}
           buttonClassName="bg-blue-600 hover:bg-blue-700 text-white"
           confirmButtonClassName="bg-blue-700 hover:bg-blue-800 text-white"
         />
+        </div>
       </div>
 
       {/* Fan Engagement */}
@@ -134,7 +139,7 @@ const StadiumView: React.FC = () => {
           </div>
 
           <div className="bg-white rounded-lg p-4">
-            <h3 className="font-bold mb-2">Fan Mood Påvirker Performance</h3>
+            <h3 className="font-bold mb-2">Fanhumør Påvirker Performance</h3>
             <ul className="text-sm text-gray-700 space-y-1">
               <li>📈 <span className="font-semibold">Højt humør (75+):</span> Styrker sponsorindtægten</li>
               <li>📊 <span className="font-semibold">Neutralt humør (50-75):</span> Stabil sponsorindtægt</li>
@@ -146,9 +151,9 @@ const StadiumView: React.FC = () => {
             <h3 className="font-bold mb-2">Tips til Fan Retention</h3>
             <ul className="text-sm text-gray-700 space-y-1">
               <li>🏆 Vind kampe regelmæssigt</li>
-              <li>💰 Hold billetter billige</li>
+              <li>💰 Behold penge til drift og afdrag</li>
               <li>🤝 Køb dygtige spillere</li>
-              <li>🎉 Opgrader stadion</li>
+              <li>🎉 Udvid, når tilskuere og økonomi taler for det</li>
             </ul>
           </div>
         </div>

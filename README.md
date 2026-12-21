@@ -41,7 +41,7 @@ Topnavigationen er **Trup, Transfer, Kampe, Stadion, Klub, Økonomi og Tabel**. 
 
 **Klub** viser klubidentitet, fans og stadionaktivitet. **Økonomi** viser lønmasse, bestyrelsens økonomiske vurdering, finansiering, økonomi/sæsonbalance, indtægts-/udgiftskategorier og seneste transaktioner. Begge sider bruger den samme gemte game state; navigation nulstiller ikke spillet. **Stadion** bruges fortsat til udvidelser. URL-hash og sti understøtter `club`/`klub` til Klub (`#club`) og `economy`/`okonomi`/`økonomi` til Økonomi (`#economy`). Android bruger samme webnavigation.
 
-**Sæsonbalance** er indtægter minus udgifter for den aktuelle sæsons bevarede bogføringer. Lån, transfers og stadioninvesteringer indgår: tallet er pengestrøm, ikke et revideret overskud. Kun de seneste 180 transaktioner bevares, så sæsonbalancen og kategorisummerne kan være ufuldstændige.
+**Sæsonbalance** er indtægter minus udgifter for den aktuelle sæsons bevarede bogføringer. Lån, afdrag, transfers og stadioninvesteringer indgår: tallet er pengestrøm, ikke et revideret overskud. Kun de seneste 180 transaktioner bevares, så sæsonbalancen og kategorisummerne kan være ufuldstændige.
 
 **Estimeret gennemsnitligt tilskuertal** beregnes som bevaret billetsalg divideret med den fælles billetpris (150 kr) og antal forskellige bogførte billetuger i sæsonen. Visningen angiver sæson, ugeinterval og antal bevarede perioder. Det er ikke faktiske hjemmekampe eller en fuldstændig sæsonhistorik. Uden billetsalgsperioder vises **Endnu ingen tilskuerhistorik** og et særskilt aktuelt estimat `min(fans, kapacitet)`. Belægning sammenholdes med den nuværende kapacitet og vises som en tilgængelig indikator fra 0–100%; historiske kapaciteter og tilskuertal pr. kamp registreres ikke.
 
@@ -52,7 +52,7 @@ Spilflowet er:
    - Inden første kamp viser Trup og Transfer, hvor mange spillere der mangler, budgettet og næste handling. Med færre end otte spillere åbner Transfer direkte på købslisten, sorteret efter laveste købspris; sorteringen kan ændres.
 3. Spil den planlagte ligakamp i den aktuelle uge, når mindst 8 spillere er i truppen
    - Før, under og efter kampen samt i historikken vises hjemmeholdet til venstre og udeholdet til højre. Efter kampen vises alle rundens resultater og klubbens placering, point og målforskel; de øvrige resultater afsløres først efter afsluttet kamp.
-4. Få kampens fanpåvirkning registreret og bogfør derefter billetindtægter, sponsorindtægter, løn, drift og renter ved ugefremskridt
+4. Få kampens fanpåvirkning registreret og bogfør derefter billetindtægter, sponsorindtægter, løn, drift, renter og afdrag ved ugefremskridt
 5. Brug Økonomi-fanen til at følge pengestrøm, transaktioner, gæld, egenkapital og bestyrelsens vurdering
 6. Udvid stadion, når budgettet tillader det
 
@@ -67,7 +67,11 @@ Ved hver uge bogføres:
 - billetsalg ud fra `min(fans, stadionkapacitet) * 150`
 - deterministisk sponsorindtægt baseret på klubniveau, fans, fan mood og kampresultat
 - ugentlige lønninger ud fra truppens spillerlønninger
-- klub-/stadiondrift og eventuelle renter på gæld
+- klub-/stadiondrift og eventuelle renter på gæld (beregnes på restgælden før afdrag)
+- afdrag på hvert aktivt lån: mindst 5% af lånets oprindelige hovedstol (oprundet til hele kroner og højst restgælden). Det svarer til højst 20 ugeafregninger pr. lån. Vælg et højere samlet ugentligt afdrag eller fuld indfrielse under Økonomi; indstillingen gemmes og anvendes ved næste ugeafregning. Ekstra afdrag efter alle minimumsbetalinger går til ældste lån først. Afdrag og renter føres som separate transaktioner.
+- Samlet gældsramme: højst 50% af egenkapitalen i alle divisioner (afrundet ned til hele kroner, mindst 0). Der kan optages ét nyt lån pr. uge med valgfrit beløb fra 1 kr. til hele den ledige ramme. Lån ændrer kasse og gæld lige meget og kan derfor ikke i sig selv øge gældsrammen. Faldende egenkapital kan blokere nye lån, men tvinger ikke ekstra afdrag ud over den valgte plan.
+- Ældre saves med gæld uden låneplan får den nuværende restgæld som amortiseringsgrundlag; ingen tidligere uger genafregnes. Minimum er obligatorisk selv ved negativ kasse. Eksisterende krise-/konkursregler og rentesatser er uændrede, men påvirkes af de nye pengestrømme.
+- Økonomi viser adskilt aktuel uges bogføringer, sidste afsluttede uge og estimat for næste ugeafregning. Prognosen genbruger afregningens beregninger og bruger kun kendt kampresultat, ikke gemte live-resultater. Stadion- og facilitetsvisninger viser økonomiske konsekvenser ved investering under uændrede forudsætninger.
 
 ### Spilleridentitet og migrering af saves
 

@@ -180,6 +180,8 @@ describe('club/squad presentation with an existing saved squad', () => {
       .map(([, heading]) => heading);
     assert.deepEqual(headings, [
       'Økonomi',
+      'Ugeprognose',
+      'Ugeregnskab',
       'Finansiering',
       'Økonomi / sæsonbalance',
       'Indtægter efter kategori',
@@ -188,9 +190,10 @@ describe('club/squad presentation with an existing saved squad', () => {
     ]);
   });
 
-  it('keeps financing and cash signs on the economy page without board status', () => {
+  it('shows early financial-risk warnings and cash signs without duplicating the full club board page', () => {
     const markup = renderSaved(EconomyView);
     assert.doesNotMatch(markup, /Bestyrelse:|Stadionværdi:|Trupværdi:/);
+    assert.match(markup, /Økonomisk risiko/);
     assert.match(markup, /Sæsonbalance/);
     assert.match(markup, /Finansiering/);
     assert.match(markup, /-200 kr/);
