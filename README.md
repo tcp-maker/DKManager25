@@ -43,16 +43,16 @@ Topnavigationen er **Trup, Transfer, Kampe, Stadion, Klub, Økonomi og Tabel**. 
 
 **Sæsonbalance** er indtægter minus udgifter for den aktuelle sæsons bevarede bogføringer. Lån, afdrag, transfers og stadioninvesteringer indgår: tallet er pengestrøm, ikke et revideret overskud. Kun de seneste 180 transaktioner bevares, så sæsonbalancen og kategorisummerne kan være ufuldstændige.
 
-**Estimeret gennemsnitligt tilskuertal** beregnes som bevaret billetsalg divideret med den fælles billetpris (150 kr) og antal forskellige bogførte billetuger i sæsonen. Visningen angiver sæson, ugeinterval og antal bevarede perioder. Det er ikke faktiske hjemmekampe eller en fuldstændig sæsonhistorik. Uden billetsalgsperioder vises **Endnu ingen tilskuerhistorik** og et særskilt aktuelt estimat `min(fans, kapacitet)`. Belægning sammenholdes med den nuværende kapacitet og vises som en tilgængelig indikator fra 0–100%; historiske kapaciteter og tilskuertal pr. kamp registreres ikke.
+**Estimeret gennemsnitligt tilskuertal** beregnes som bevaret billetsalg divideret med den fælles billetpris (150 kr) og antal forskellige bogførte billetuger i sæsonen. Visningen angiver sæson, ugeinterval og antal bevarede perioder. Kun uger med planlagt ligahjemmekamp medregnes; historiske udebilletindtægter ændrer ikke den eksisterende kasse. Det er ikke en fuldstændig sæsonhistorik. Uden billetsalgsperioder vises **Endnu ingen tilskuerhistorik** og et særskilt aktuelt estimat `min(fans, kapacitet)`. Belægning sammenholdes med den nuværende kapacitet og vises som en tilgængelig indikator fra 0–100%; historiske kapaciteter og tilskuertal pr. kamp registreres ikke.
 
 Spilflowet er:
 
 1. Vælg en klub i Superliga, 1. division, 2. division eller 3. division
-2. Modtag divisionens startbudget (Superliga: 15 mio., 1. division: 12 mio., 2. division: 9 mio., 3. division: 6 mio. kr.), og køb 8–20 spillere på transfermarkedet
+2. Modtag divisionens startbudget (Superliga: 15 mio., 1. division: 12 mio., 2. division: 10,5 mio., 3. division: 9,5 mio. kr.), og køb 8–20 spillere på transfermarkedet
    - Inden første kamp viser Trup og Transfer, hvor mange spillere der mangler, budgettet og næste handling. Med færre end otte spillere åbner Transfer direkte på købslisten, sorteret efter laveste købspris; sorteringen kan ændres.
 3. Spil den planlagte ligakamp i den aktuelle uge, når mindst 8 spillere er i truppen
    - Før, under og efter kampen samt i historikken vises hjemmeholdet til venstre og udeholdet til højre. Efter kampen vises alle rundens resultater og klubbens placering, point og målforskel; de øvrige resultater afsløres først efter afsluttet kamp.
-4. Få kampens fanpåvirkning registreret og bogfør derefter billetindtægter, sponsorindtægter, løn, drift, renter og afdrag ved ugefremskridt
+4. Få kampens fanpåvirkning registreret og bogfør derefter billetindtægter fra ligahjemmekampe, sponsor- og medieindtægter, løn, drift, renter og afdrag ved ugefremskridt
 5. Brug Økonomi-fanen til at følge pengestrøm, transaktioner, gæld, egenkapital og bestyrelsens vurdering
 6. Udvid stadion, når budgettet tillader det
 
@@ -64,7 +64,8 @@ budget + samlet trupværdi + stadionets bogførte værdi - gæld
 
 Ved hver uge bogføres:
 
-- billetsalg ud fra `min(fans, stadionkapacitet) * 150`
+- billetsalg kun ved ligahjemmekampe ud fra `min(fans, stadionkapacitet) * 150`
+- ugentlige medie- og TV-indtægter (Superliga 90.000, 1. division 75.000, 2. division 60.000, 3. division 45.000 kr.)
 - deterministisk sponsorindtægt baseret på klubniveau, fans, fan mood og kampresultat
 - ugentlige lønninger ud fra truppens spillerlønninger; cheftrænerens løn vises og bogføres separat
 - klub-/stadiondrift og renter på gæld (fast nominel sæsonrente 20% fordelt over 22 uger, dvs. 20% / 22 pr. uge på restgælden før afdrag)
@@ -267,7 +268,7 @@ npm run preview
 - Hver division har 12 klubber og et komplet hjemme/ude-program, så hvert hold spiller 22 ligakampe pr. sæson
 - Når alle 22 kampe er spillet, arkiveres sæsonen: kampene bevares, og sluttabellen gemmes i `seasonHistory`, så tidligere sæsoner kan ses under **Kampe** (Kamp Historie) og **Tabel**
 - Ældre saves uden `seasonHistory` får automatisk genopbygget arkivet for de afsluttede sæsoner, der stadig findes kampe for
-- Nye spil starter med en tom trup og divisionens startbudget (15/12/9/6 mio. kr.); klubbens spillerpulje og øvrige transfermarkedsspillere kan købes, med højst 20 spillere i truppen
+- Nye spil starter med en tom trup og divisionens startbudget (15/12/10,5/9,5 mio. kr.); klubbens spillerpulje og øvrige transfermarkedsspillere kan købes, med højst 20 spillere i truppen
 - Kampe kan først spilles, når mindst 8 spillere er købt ind
 - Eksisterende saves med `selectedTeam` og `players` migreres automatisk til `selectedClub` og `squad` uden at nulstille økonomi eller sæson. Manglende spillerdata udfyldes med klubbens starttrup; en gemt tom trup bevares. Nye saves bruger kun de nye felter, og `leagueMatches` normaliseres fortsat.
 
@@ -317,7 +318,7 @@ Talenter er tilgængelige i 22 spilleuger efter optagelsen, hvorefter usignerede
 
 Efter sæsonens sidste løn og øvrige afregning, samt den eksisterende spillerudvikling/aldring, pensioneres alle gemte senior- og markedsspillere, som er fyldt 40 år. Hvert pensioneret individ erstattes med én ny 16–20-årig fiktiv spiller med samme hovedrolle og ASI 43–62 på det åbne marked, ikke i seniortruppen. Identiteter er stabile og unikke, og manageren adviseres om pensionering. Gamle saves, der allerede har spillere over 40 år, fortsætter frem til næste ordinære sæsonafslutning uden retroaktiv pensionering. AI-klubbernes uændrede statiske ratings består, og spillerpuljen fornyes ikke efter ansættelsens sidste sæson eller konkurs.
 
-Startbudgetterne 15/12/9/6 mio. kr. og hidtidige løn-, sponsor-, låne- og billetmodeller bevares til punkt 6. Forslag til punkt 6: 6A økonomisk balance, 6B sportslig balance, 6C langsigtet 20-sæsoners balance og 6D teknisk kvalitet/brugeroplevelse.
+Startbudgetterne og indtægtsmodellen justeres i punkt 6A.1–6A.2. Løn-, sponsor- og lånemodellerne bevares indtil en særskilt godkendelse. Forslag til punkt 6: 6A økonomisk balance, 6B sportslig balance, 6C langsigtet 20-sæsoners balance og 6D teknisk kvalitet/brugeroplevelse.
 
 ### Pokalturnering og straffespil (udvidelse 5)
 
@@ -326,3 +327,7 @@ Startbudgetterne 15/12/9/6 mio. kr. og hidtidige løn-, sponsor-, låne- og bill
 - Ved uafgjort afsluttes den ordinære kamp og et separat interaktivt straffespil åbnes. Vælg et af syv felter i målet, skiftevis som skytte og målmand. Fem spark pr. hold, tidlig afgørelse eller sudden death efter lige mange spark. Sandsynligheden for scoring er 25 % ved samme felt og 87 % ellers (ca. 78 % ved tilfældigt feltvalg). Begge hold bruger samme model. Spillet gemmer hvert valg og kan fortsættes efter genindlæsning.
 - Pokalresultater, mesteren og titlerne gemmes særskilt fra ligaen. AI-klubbernes kampe simuleres også efter managerens eliminering. Der er ingen ekstra pokalindtægter, træningsafregning eller ændring i fans i denne version; balancen behandles i punkt 6.
 - Ved opgradering midt i en gammel sæson uden pokalhistorik starter pokalen fra næste sæson. Nye karrierer deltager fra første sæson.
+
+### Punkt 6A.1–6A.2: Startbudget og ligaindtægter
+
+Nye karrierer får 15 / 12 / 10,5 / 9,5 mio. kr. i startbudget. Gamle saves beholder deres faktiske kasse og transaktioner. Førstkommende uafregnede uge anvender den nye model: billetindtægt kun ved ligahjemmekamp, sponsor uændret, fast ugentlig medieindtægt på 90.000 / 75.000 / 60.000 / 45.000 kr. efter den aktuelle division. Pokalen giver fortsat ikke ekstra billetindtægt eller præmie, og løn, drift, renter, afdrag og spillerudvikling bogføres fortsat kun én gang pr. uge. Bestyrelsens driftsvurdering og stadionets tilbagebetalingstid beregnes på en gennemsnitlig uge med 50 % ligahjemmekampe; næste uges faktiske kasseprognose bruger den konkrete kamp.

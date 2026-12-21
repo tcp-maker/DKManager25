@@ -22,7 +22,7 @@ const buyCheapestPlayers = (state: GameState, count: number) =>
 describe('first-match onboarding', () => {
   it('displays the actual division budgets and not the former fixed 10 mio. kr.', () => {
     const markup = renderToStaticMarkup(createElement(SelectTeamView, { onSelectClub: noop }));
-    const expected = [15000000, 12000000, 9000000, 6000000];
+    const expected = [15000000, 12000000, 10500000, 9500000];
     for (const [index, league] of LEAGUES.entries()) {
       const budget = expected[index];
       assert.equal(getStartingBudget(league.name), budget);
@@ -34,7 +34,7 @@ describe('first-match onboarding', () => {
     assert.doesNotMatch(markup, /10[.]000[.]000|10 mio[.]/);
   });
 
-  it('provides a feasible route to eight purchased players for all 48 clubs at unchanged budgets', () => {
+  it('provides a feasible route to eight purchased players for all 48 clubs at the approved budgets', () => {
     for (const { teams } of LEAGUES) {
       for (const club of teams) {
         const initial = createNewClubGameState(club);

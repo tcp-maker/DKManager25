@@ -171,7 +171,7 @@ describe('weekly ASI development and season aging', () => {
         const fixtures = getSeasonFixtures(current.selectedClub,current.leagueMembership);
         for (const fixture of fixtures) {
           actions.recordMatchResult(fixture,4,0);
-        playRequiredCupMatch(actions);
+          playRequiredCupMatch(actions);
           assert.notEqual(actions.handleNextWeek(`${season}-${fixture.week}`),null);
           assert.equal(actions.handleNextWeek(`${season}-${fixture.week}`),null);
         }
@@ -201,7 +201,7 @@ describe('weekly ASI development and season aging', () => {
       assert.ok(replacement.age>=18&&replacement.age<=22);
       assert.equal(current.seasonHistory.length,3);
       assert.equal(current.leagueMatches.length,396);
-      assert.equal(current.economy.transactionSequence,66*5);
+      assert.equal(current.economy.transactionSequence,66*5+33);
     } finally {
       if(original) Object.defineProperty(globalThis,'localStorage',original);
       else Reflect.deleteProperty(globalThis,'localStorage');

@@ -244,7 +244,7 @@ describe('loan cap and weekly amortization', () => {
     assert.ok(preview.netChange < 0);
     assert.equal(preview.paybackWeeks, null);
     const highDemand = getStadiumUpgradePreview({...state, fanCount: 5500});
-    assert.equal(highDemand.ticketChange, 375000);
+    assert.equal(highDemand.ticketChange, 187500);
     assert.ok(highDemand.paybackWeeks !== null);
     const html = renderToStaticMarkup(createElement(GameProvider, { initialState: state, children: createElement(StadiumView) }));
     assert.match(html, /Ingen tilbagebetalingstid/);

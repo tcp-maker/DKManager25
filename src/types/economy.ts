@@ -3,6 +3,7 @@ export type EconomyTransactionType = 'income' | 'expense';
 export type EconomyTransactionCategory =
   | 'ticket_sales'
   | 'sponsor'
+  | 'media_income'
   | 'player_sale'
   | 'player_purchase'
   | 'wages'
@@ -68,6 +69,7 @@ export interface EconomyState {
 export const ECONOMY_CATEGORY_LABELS: Record<EconomyTransactionCategory, string> = {
   ticket_sales: 'Billetsalg',
   sponsor: 'Sponsor',
+  media_income: 'Medie- og TV-indtægter',
   player_sale: 'Spillersalg',
   player_purchase: 'Spillerkøb',
   wages: 'Spillerlønninger',

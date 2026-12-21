@@ -1,4 +1,4 @@
-import { getWeeklyMatchResult, type GameState } from '../context/GameContext';
+import { getCurrentFixture, getWeeklyMatchResult, type GameState } from '../context/GameContext';
 import { getRepaymentPlan } from './loans';
 import { calculateOperatingForecast, calculateStadiumBookValue, STADIUM_UPGRADE_COST, STADIUM_UPGRADE_SEATS } from './economy';
 
@@ -16,6 +16,7 @@ export const getWeekForecast = (state: GameState, overrides: Partial<Parameters<
     debt: state.economy.debt,
     stadiumBookValue: state.economy.stadiumBookValue,
     matchResult: getWeeklyMatchResult(state),
+    isHome: getCurrentFixture(state)?.isHome ?? false,
     principalRepayment: getRepaymentPlan(state.economy).amount,
     ...overrides,
   });
@@ -29,9 +30,9 @@ export const getStadiumUpgradePreview = (state: GameState) => {
     calculateStadiumBookValue(state.selectedClub, capacity),
   );
   const after = getWeekForecast(state, { cash, stadiumCapacity: capacity, stadiumBookValue });
-  const netChange = after.net - before.net;
+  const netChange = after.averageWeekNet - before.averageWeekNet;
   return { before, after, capacity, cash, netChange,
-    ticketChange: after.ticketRevenue - before.ticketRevenue,
+    ticketChange: after.averageTicketRevenue - before.averageTicketRevenue,
     sponsorChange: after.sponsorIncome - before.sponsorIncome,
     operationsChange: after.operationsCost - before.operationsCost,
     interestChange: after.interestCost - before.interestCost,

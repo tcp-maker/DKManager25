@@ -67,7 +67,7 @@ const EconomyView: React.FC = () => {
   const [loanInput, setLoanInput] = useState('');
   const selectedClub = gameState.selectedClub;
   const forecast = getWeekForecast(gameState);
-  const wageRatio = forecast.totalWageBill / Math.max(forecast.income, 1);
+  const wageRatio = forecast.totalWageBill / Math.max(forecast.averageWeekIncome, 1);
   const currentTransactions = gameState.economy.transactions.filter(transaction =>
     transaction.season === gameState.season && transaction.week === gameState.week);
   const currentSummary = calculatePeriodSummary(currentTransactions, gameState.season, gameState.week);
@@ -102,7 +102,7 @@ const EconomyView: React.FC = () => {
   const crisisWeeks = gameState.economy.consecutiveCrisisWeeks;
   const canBorrow = Boolean(selectedClub && !gameState.economy.isBankrupt && loanOffer.available && !loanBlockedThisWeek);
   const rows = [
-    ['Billetsalg', forecast.ticketRevenue], ['Sponsorindtægter', forecast.sponsorIncome],
+    [forecast.isHome?'Billetsalg · ligahjemmekamp':'Billetsalg · udekamp (0 kr)', forecast.ticketRevenue], ['Sponsorindtægter', forecast.sponsorIncome], ['Medie- og TV-indtægter', forecast.mediaIncome],
     ['Spillerlønninger', -forecast.wageBill], ['Trænerløn', -forecast.coachSalary], ['Klub- og stadiondrift', -forecast.operationsCost], ['Ungdomsakademi', -forecast.academyCost],
     ['Renter', -forecast.interestCost],
     ['Afdrag på gæld', -forecast.principalRepayment],
@@ -124,7 +124,7 @@ const EconomyView: React.FC = () => {
         <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
           <p className="font-semibold">Lønmasse pr. uge: {formatCurrency(forecast.totalWageBill)}</p>
           <p>Heraf trænerløn: {formatCurrency(forecast.coachSalary)}</p>
-          <p>Lønandel af prognosen: {(wageRatio * 100).toFixed(0)}%</p>
+          <p>Lønandel af gennemsnitlig uge: {(wageRatio * 100).toFixed(0)}%</p>
         </div>
       </div>
 
@@ -164,7 +164,7 @@ const EconomyView: React.FC = () => {
 
       <section className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
         <h2 className="text-xl font-bold">Ugeprognose</h2>
-        <p className="mt-1 text-sm text-slate-600">Sæson {gameState.season}, uge {gameState.week} · næste afregning</p>
+        <p className="mt-1 text-sm text-slate-600">Sæson {gameState.season}, uge {gameState.week} · {forecast.isHome?'Ligahjemmekamp':'Ligaudekamp'} · næste afregning</p>
         {isWeekProcessed ? <p className="mt-3 text-sm text-slate-600">Denne uge er allerede afregnet. Der vises ikke en ny prognose for samme uge.</p> : (
           <>
             <p className="mt-2 text-sm text-slate-600">{forecast.matchResult === 'none'
@@ -179,6 +179,7 @@ const EconomyView: React.FC = () => {
             <div className="mt-2 rounded-lg bg-slate-50 p-3">
               <p className="text-sm text-slate-600">Forventet kasse efter afregning</p>
               <p className={`mt-1 text-2xl font-bold tabular-nums ${resultToneClasses(forecast.cashAfterSettlement)}`}>{formatCurrency(forecast.cashAfterSettlement)}</p>
+              <p className="mt-1 text-xs text-slate-500">Bestyrelsen vurderer den gennemsnitlige pengestrøm over 11 hjemme- og 11 udekampe. Kasseprognosen viser den konkrete uge.</p>
               <p className="mt-1 text-xs text-slate-500">Allerede bogførte køb, salg og lån er indregnet i den aktuelle kasse og trækkes ikke fra igen.</p>
             </div>
           </>

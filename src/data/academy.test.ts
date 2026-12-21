@@ -134,8 +134,8 @@ describe('retirement and market generation',()=>{
   });
 });
 describe('academy budget, signing and long-term integration',()=>{
-  it('does not change starting budgets, and forecasts exact academy expense separately from wages',()=>{
-    const budgets=[15000000,12000000,9000000,6000000];
+  it('uses the approved division budgets, and forecasts exact academy expense separately from wages',()=>{
+    const budgets=[15000000,12000000,10500000,9500000];
     for(const [index,league] of LEAGUES.entries()){
       assert.equal(getStartingBudget(league.name),budgets[index]);
       const state=loadGameState(createNewClubGameState(league.teams[0]))!;
