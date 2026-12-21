@@ -201,7 +201,8 @@ describe('weekly ASI development and season aging', () => {
       assert.ok(replacement.age>=18&&replacement.age<=22);
       assert.equal(current.seasonHistory.length,3);
       assert.equal(current.leagueMatches.length,396);
-      assert.equal(current.economy.transactionSequence,66*5+33);
+      assert.equal(current.economy.transactionSequence,66*6+33); // one additional maintenance entry per week
+      assert.ok(current.economy.transactions.filter(t=>t.category==='facility_maintenance').every(t=>t.amount===12000));
     } finally {
       if(original) Object.defineProperty(globalThis,'localStorage',original);
       else Reflect.deleteProperty(globalThis,'localStorage');

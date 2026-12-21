@@ -22,3 +22,10 @@ export const getTrainingMatchBonus = (level: number): number =>
 
 export const getMedicalMatchBonus = (level: number): number =>
   (clampFacilityLevel(level) - 1) * 1;
+
+/** Level 1 is covered by ordinary club/stadium operating costs. */
+export const getTrainingWeeklyMaintenance = (level: unknown): number =>
+  (clampFacilityLevel(level) - 1) * 3000;
+
+export const getMedicalWeeklyMaintenance = (level: unknown): number =>
+  (clampFacilityLevel(level) - 1) * 2000;

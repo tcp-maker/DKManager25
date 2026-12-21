@@ -536,6 +536,7 @@ const MatchView: React.FC = () => {
                       <div><dt className="text-slate-600">Ugens netto</dt><dd className="font-bold">{formatCurrency(weekForecast.net, true)}</dd></div>
                       <div><dt className="text-slate-600">Kasse efter afregning</dt><dd className="font-bold">{formatCurrency(weekForecast.cashAfterSettlement)}</dd></div>
                       {weekForecast.principalRepayment > 0 && <div><dt className="text-slate-600">Afdrag</dt><dd className="font-semibold">{formatCurrency(weekForecast.principalRepayment)}</dd></div>}
+                      {weekForecast.facilityMaintenance > 0 && <div><dt className="text-slate-600">Vedligeholdelse af sportsfaciliteter</dt><dd className="font-semibold">{formatCurrency(weekForecast.facilityMaintenance)}</dd></div>}
                       {weekForecast.academyCost > 0 && <div><dt className="text-slate-600">Ungdomsakademi</dt><dd className="font-semibold">{formatCurrency(weekForecast.academyCost)}</dd></div>}
                       {weekForecast.coachSalary > 0 && <div><dt className="text-slate-600">Trænerløn</dt><dd className="font-semibold">{formatCurrency(weekForecast.coachSalary)}</dd></div>}
                       {weekForecast.interestCost > 0 && <div><dt className="text-slate-600">Renter</dt><dd className="font-semibold">{formatCurrency(weekForecast.interestCost)}</dd></div>}
