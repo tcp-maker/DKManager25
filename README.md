@@ -52,7 +52,7 @@ Spilflowet er:
    - Inden første kamp viser Trup og Transfer, hvor mange spillere der mangler, budgettet og næste handling. Med færre end otte spillere åbner Transfer direkte på købslisten, sorteret efter laveste købspris; sorteringen kan ændres.
 3. Spil den planlagte ligakamp i den aktuelle uge, når mindst 8 spillere er i truppen
    - Før, under og efter kampen samt i historikken vises hjemmeholdet til venstre og udeholdet til højre. Efter kampen vises alle rundens resultater og klubbens placering, point og målforskel; de øvrige resultater afsløres først efter afsluttet kamp.
-4. Få kampens fanpåvirkning registreret og bogfør derefter billetindtægter fra ligahjemmekampe, sponsor- og medieindtægter, løn, drift, renter og afdrag ved ugefremskridt
+4. Få kampens fanpåvirkning registreret og bogfør derefter billetindtægter fra liga- og pokalhjemmekampe, pokalpræmier, sponsor- og medieindtægter, løn, drift, renter og afdrag ved ugefremskridt
 5. Brug Økonomi-fanen til at følge pengestrøm, transaktioner, gæld, egenkapital og bestyrelsens vurdering
 6. Udvid stadion, når budgettet tillader det
 
@@ -64,7 +64,7 @@ budget + samlet trupværdi + stadionets bogførte værdi - gæld
 
 Ved hver uge bogføres:
 
-- billetsalg kun ved ligahjemmekampe ud fra `min(fans, stadionkapacitet) * 150`
+- ligabilletsalg kun ved ligahjemmekampe ud fra `min(fans, stadionkapacitet) * 150`
 - ugentlige medie- og TV-indtægter (Superliga 90.000, 1. division 75.000, 2. division 60.000, 3. division 45.000 kr.)
 - deterministisk sponsorindtægt baseret på klubniveau, fans, fan mood og kampresultat
 - ugentlige lønninger ud fra truppens spillerlønninger; cheftrænerens løn vises og bogføres separat
@@ -329,9 +329,13 @@ Startbudgetterne og indtægtsmodellen justeres i punkt 6A.1–6A.2. Løn-, spons
 - 48 klubber, 47 knockoutkampe, 6 runder i uge 3, 6, 9, 12, 16 og 20. De 16 højest rangerede klubber træder ind i anden runde: første sæson efter division og klubrating, efterfølgende sæsoner efter de afsluttede ligaplaceringer.
 - Managerens ligakamp spilles først. Pokalkampen spilles derefter med samme kampmotor, aktive spillere, cheftrænerboost, faciliteter, taktik og hastighed. Taktikken kan ændres mellem kampene; økonomi og spillerudvikling afregnes fortsat kun én gang pr. uge.
 - Ved uafgjort afsluttes den ordinære kamp og et separat interaktivt straffespil åbnes. Vælg et af syv felter i målet, skiftevis som skytte og målmand. Fem spark pr. hold, tidlig afgørelse eller sudden death efter lige mange spark. Sandsynligheden for scoring er 25 % ved samme felt og 87 % ellers (ca. 78 % ved tilfældigt feltvalg). Begge hold bruger samme model. Spillet gemmer hvert valg og kan fortsættes efter genindlæsning.
-- Pokalresultater, mesteren og titlerne gemmes særskilt fra ligaen. AI-klubbernes kampe simuleres også efter managerens eliminering. Der er ingen ekstra pokalindtægter, træningsafregning eller ændring i fans i denne version; balancen behandles i punkt 6.
+- Pokalresultater, mesteren og titlerne gemmes særskilt fra ligaen. AI-klubbernes kampe simuleres også efter managerens eliminering. Pokalindtægter afregnes som beskrevet i punkt 6A.5; der er ingen ekstra træningsafregning eller ændring i fans.
 - Ved opgradering midt i en gammel sæson uden pokalhistorik starter pokalen fra næste sæson. Nye karrierer deltager fra første sæson.
 
 ### Punkt 6A.1–6A.2: Startbudget og ligaindtægter
 
-Nye karrierer får 15 / 12 / 10,5 / 9,5 mio. kr. i startbudget. Gamle saves beholder deres faktiske kasse og transaktioner. Førstkommende uafregnede uge anvender den nye model: billetindtægt kun ved ligahjemmekamp, sponsor uændret, fast ugentlig medieindtægt på 90.000 / 75.000 / 60.000 / 45.000 kr. efter den aktuelle division. Pokalen giver fortsat ikke ekstra billetindtægt eller præmie, og løn, drift, renter, afdrag og spillerudvikling bogføres fortsat kun én gang pr. uge. Bestyrelsens driftsvurdering og stadionets tilbagebetalingstid beregnes på en gennemsnitlig uge med 50 % ligahjemmekampe; næste uges faktiske kasseprognose bruger den konkrete kamp.
+Nye karrierer får 15 / 12 / 10,5 / 9,5 mio. kr. i startbudget. Gamle saves beholder deres faktiske kasse og transaktioner. Førstkommende uafregnede uge anvender den nye model: billetindtægt kun ved ligahjemmekamp, sponsor uændret, fast ugentlig medieindtægt på 90.000 / 75.000 / 60.000 / 45.000 kr. efter den aktuelle division. Løn, drift, renter, afdrag og spillerudvikling bogføres kun én gang pr. uge, også i pokaluger. Bestyrelsens driftsvurdering og stadionets tilbagebetalingstid beregnes på en gennemsnitlig uge med 50 % ligahjemmekampe; næste uges faktiske kasseprognose bruger den konkrete kamp.
+
+### 6A.5 – Pokaløkonomi
+
+Ved den ordinære ugeafregning tilføjes billetindtægt for en afsluttet pokalhjemmekamp (150 kr. × min(fans, stadionkapacitet)) og en præmie for en faktisk vundet kamp: 50.000 / 100.000 / 150.000 / 250.000 / 400.000 / 750.000 kr. i runde 1–6. Finaletaberen får 250.000 kr. Ingen præmie for en oversprunget runde eller tidligere afregnet uge. En uafgjort kamp kvalificerer først efter afgjort straffesparkskonkurrence. Samlet teoretisk præmiepulje: 6,4 mio. kr. for 48 klubber; kun den styrede klubs indtægter bogføres. Pokalposterne er adskilt fra ligabilletsalg, indgår i kasseprognosen efter kampens afslutning, men ikke i gennemsnitlig ugentlig drift, ligatilskuertal eller stadionets tilbagebetalingstid. Der afregnes ikke ekstra løn, træning, renter eller afdrag.

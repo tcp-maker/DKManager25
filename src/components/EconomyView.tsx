@@ -103,6 +103,7 @@ const EconomyView: React.FC = () => {
   const canBorrow = Boolean(selectedClub && !gameState.economy.isBankrupt && loanOffer.available && !loanBlockedThisWeek);
   const rows = [
     [forecast.isHome?'Billetsalg · ligahjemmekamp':'Billetsalg · udekamp (0 kr)', forecast.ticketRevenue], ['Sponsorindtægter', forecast.sponsorIncome], ['Medie- og TV-indtægter', forecast.mediaIncome],
+    ['Billetsalg · pokal (afsluttet kamp)', forecast.cupTicketRevenue], ['Pokalpræmie (afsluttet kamp)', forecast.cupPrizeIncome],
     ['Spillerlønninger', -forecast.wageBill], ['Trænerløn', -forecast.coachSalary], ['Klub- og stadiondrift', -forecast.operationsCost], ['Vedligeholdelse · træningsanlæg', -forecast.trainingMaintenance], ['Vedligeholdelse · medicinsk anlæg', -forecast.medicalMaintenance], ['Ungdomsakademi', -forecast.academyCost],
     ['Renter', -forecast.interestCost],
     ['Afdrag på gæld', -forecast.principalRepayment],
@@ -179,7 +180,7 @@ const EconomyView: React.FC = () => {
             <div className="mt-2 rounded-lg bg-slate-50 p-3">
               <p className="text-sm text-slate-600">Forventet kasse efter afregning</p>
               <p className={`mt-1 text-2xl font-bold tabular-nums ${resultToneClasses(forecast.cashAfterSettlement)}`}>{formatCurrency(forecast.cashAfterSettlement)}</p>
-              <p className="mt-1 text-xs text-slate-500">Bestyrelsen vurderer den gennemsnitlige pengestrøm over 11 hjemme- og 11 udekampe. Kasseprognosen viser den konkrete uge.</p>
+              <p className="mt-1 text-xs text-slate-500">Bestyrelsen vurderer den gennemsnitlige pengestrøm over 11 hjemme- og 11 udekampe. Kasseprognosen viser den konkrete uge, inklusive indtægter fra afsluttede pokalkampe. Pokalindtægter indgår ikke i den gennemsnitlige drift.</p>
               <p className="mt-1 text-xs text-slate-500">Allerede bogførte køb, salg og lån er indregnet i den aktuelle kasse og trækkes ikke fra igen.</p>
             </div>
           </>

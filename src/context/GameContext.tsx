@@ -56,10 +56,11 @@ import type { Club } from '../types/clubs';
 import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE, type SquadState } from '../types/squads';
 import { isFiniteNumber } from '../lib/numbers';
 import { clampFacilityLevel, getFacilityUpgradeCost, getMedicalMatchBonus, getTrainingMatchBonus, MEDICAL_FACILITY_COSTS, TRAINING_FACILITY_COSTS } from '../lib/facilities';
+import { isCompletedCupHomeMatch } from '../lib/cupEconomy';
 import { applyLoanRepayment, getRepaymentPlan, normalizeLoanBalances } from '../lib/loans';
 import { getCoachMatchBonus, isCoachLevel, normalizeCoachLevel, type CoachLevel } from '../lib/coaches';
 import { completeLeagueSeason } from '../data/promotion';
-import { buildCupRoundRecords, createCupSeason, getCupFixture, normalizeCupRound, normalizeCupSeasons, roundForWeek, type CupRecord, type CupSeason } from '../data/cup';
+import { CUP_ROUND_NAMES, buildCupRoundRecords, createCupSeason, getCupFixture, normalizeCupRound, normalizeCupSeasons, roundForWeek, type CupRecord, type CupSeason } from '../data/cup';
 import { getShootoutScore, isPenaltyZone, penaltyKey, replayShootout, type PenaltyZone } from '../lib/penalties';
 import { isCareerComplete, isGameOver, MAX_CAREER_SEASONS } from '../lib/career';
 import { DEFAULT_TACTICS, getStyleRatingBonus, isTactics, normalizeTactics, type Tactics, type MatchTactics } from '../lib/tactics';
@@ -145,6 +146,8 @@ const GameContext = createContext<GameContextType | undefined>(undefined);
 const ECONOMY_TRANSACTION_LIMIT = 180;
 const VALID_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>([
   'ticket_sales',
+  'cup_ticket_sales',
+  'cup_prize',
   'sponsor',
   'media_income',
   'player_sale',
@@ -261,6 +264,10 @@ export const getUpcomingCupFixture = (state:GameState) =>
   getCupFixture(getCurrentCup(state),state.week,state.selectedClub?.id);
 export const getCurrentCupRecord = (state:GameState) =>
   getCurrentCup(state)?.matches.find(match=>match.week===state.week&&match.isUserMatch);
+// Old settled weeks never earn a retroactive prize on loading an updated save.
+export const getUnsettledCupRecord = (state: GameState) =>
+  state.economy.lastProcessedWeekKey === buildWeekKey(state.season, state.week)
+    ? undefined : getCurrentCupRecord(state);
 const canStartCurrentCupFixture = (state:GameState,fixtureId:string) =>
   Boolean(state.selectedClub&&!isGameOver(state)&&!state.pendingMatch&&getCurrentWeekMatch(state)
     &&getUpcomingCupFixture(state)?.id===fixtureId&&state.economy.lastProcessedWeekKey!==buildWeekKey(state.season,state.week));
@@ -307,6 +314,7 @@ export const getWeeklyMatchResult = (state: GameState): 'win' | 'draw' | 'loss' 
   return 'draw';
 };
 
+// The recurring board calculation excludes the two one-off cup categories.
 const OPERATING_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>([
   'ticket_sales',
   'sponsor',
@@ -1179,12 +1187,13 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       if (isSeasonFinished && !transition) return prev;
 
       const repayment = applyLoanRepayment(prev.economy);
-      const { ticketRevenue, sponsorIncome, mediaIncome, wageBill, coachSalary, totalWageBill, operationsCost, trainingMaintenance, medicalMaintenance, facilityMaintenance, academyCost, squadValue, interestCost, averageWeekIncome, averageWeekNet } =
+      const cupRecord = getUnsettledCupRecord(prev);
+      const { ticketRevenue, cupTicketRevenue, cupPrizeIncome, sponsorIncome, mediaIncome, wageBill, coachSalary, totalWageBill, operationsCost, trainingMaintenance, medicalMaintenance, facilityMaintenance, academyCost, squadValue, interestCost, averageWeekIncome, averageWeekNet } =
         calculateOperatingForecast({
           selectedClub: prev.selectedClub, fanCount: prev.fanCount, fanMood: prev.fanMood,
           stadiumCapacity: prev.stadiumCapacity, players: prev.squad.players, cash: prev.budget, coachLevel: prev.coachLevel, academyLevel:prev.academy.level,
           trainingFacilityLevel:prev.trainingFacilityLevel, medicalFacilityLevel:prev.medicalFacilityLevel,
-          debt: prev.economy.debt, stadiumBookValue: prev.economy.stadiumBookValue, matchResult, isHome:currentFixture.isHome, principalRepayment: repayment.amount,
+          debt: prev.economy.debt, stadiumBookValue: prev.economy.stadiumBookValue, matchResult, isHome:currentFixture.isHome, cupRecord, principalRepayment: repayment.amount,
         });
 
       const newTransactions:EconomyTransaction[] = [];
@@ -1192,9 +1201,12 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         newTransactions.push(createEconomyTransaction(
           prev.economy.transactionSequence+newTransactions.length+1,prev.season,prev.week,type,category,amount,description));
       };
-      // Only the scheduled home league match earns gate receipts. The cup is
-      // excluded until the independently approved cup-economy stage.
+      // League and cup receipts share the one weekly settlement, but have distinct ledger categories.
       if(currentFixture.isHome) addOperatingTransaction('income','ticket_sales',ticketRevenue,`Billetindtægter fra ligahjemmekamp i uge ${prev.week}`);
+      if (cupRecord && isCompletedCupHomeMatch(cupRecord, prev.selectedClub.id))
+        addOperatingTransaction('income','cup_ticket_sales',cupTicketRevenue,`Billetindtægter fra pokalhjemmekamp · ${CUP_ROUND_NAMES[cupRecord.round]}`);
+      if (cupRecord && cupPrizeIncome > 0) addOperatingTransaction('income','cup_prize',cupPrizeIncome,
+        `Pokalpræmie · ${CUP_ROUND_NAMES[cupRecord.round]}${cupRecord.winnerId === prev.selectedClub.id ? ' · sejr' : ' · finalist'}`);
       addOperatingTransaction('income','sponsor',sponsorIncome,
         matchResult==='win'?'Sponsorindtægt efter sejr':matchResult==='draw'?'Sponsorindtægt efter uafgjort':matchResult==='loss'?'Sponsorindtægt efter nederlag':'Ugentlig sponsorindtægt');
       addOperatingTransaction('income','media_income',mediaIncome,`Medie- og TV-indtægter · ${prev.selectedClub.league}`);

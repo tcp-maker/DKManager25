@@ -1,4 +1,4 @@
-import { getCurrentFixture, getWeeklyMatchResult, type GameState } from '../context/GameContext';
+import { getCurrentFixture, getWeeklyMatchResult, getUnsettledCupRecord, type GameState } from '../context/GameContext';
 import { getRepaymentPlan } from './loans';
 import { calculateOperatingForecast, STADIUM_UPGRADE_COST, STADIUM_UPGRADE_SEATS } from './economy';
 
@@ -19,6 +19,7 @@ export const getWeekForecast = (state: GameState, overrides: Partial<Parameters<
     stadiumBookValue: state.economy.stadiumBookValue,
     matchResult: getWeeklyMatchResult(state),
     isHome: getCurrentFixture(state)?.isHome ?? false,
+    cupRecord: getUnsettledCupRecord(state),
     principalRepayment: getRepaymentPlan(state.economy).amount,
     ...overrides,
   });

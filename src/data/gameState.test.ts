@@ -633,6 +633,7 @@ describe('resumable matchday progression', () => {
     assert.equal(state.seasonHistory[0].season, 1);
     assert.ok(buildLeagueStandings(club, 1, state.leagueMatches).every(team => team.played === 22));
     assert.ok(buildLeagueStandings(club, 2, state.leagueMatches).every(team => team.played === 0));
-    assert.equal(state.economy.transactionSequence, 99);
+    const completedCupMatches=state.cupSeasons[0].matches.filter(m=>m.isUserMatch);
+    assert.equal(state.economy.transactionSequence, 99+completedCupMatches.length+completedCupMatches.filter(m=>m.homeTeamId===club.id).length);
   });
 });

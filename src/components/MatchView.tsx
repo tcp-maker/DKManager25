@@ -5,6 +5,7 @@ import { TACTICAL_POSITION_LABELS } from '../lib/tactics';
 import { MAX_CAREER_SEASONS } from '../lib/career';
 import React, { useEffect, useMemo, useState } from 'react';
 import { getActiveMatchPlayers, getCurrentWeekMatch, getCurrentCupRecord, getUpcomingCupFixture, getPendingPenaltyKicks, useGame } from '../context/GameContext';
+import { CUP_WIN_PRIZES, CUP_FINALIST_PRIZE } from '../lib/cupEconomy';
 import { CUP_ROUND_NAMES, roundForWeek } from '../data/cup';
 import CupOverview, { CupResult } from './CupOverview';
 import { PenaltyShootout } from './PenaltyShootout';
@@ -469,7 +470,8 @@ const MatchView: React.FC = () => {
                 ?{homeTeamId:selectedClub.id,homeTeamName:selectedClub.name,awayTeamId:cupFixture.opponentId,awayTeamName:cupFixture.opponent}
                 :{homeTeamId:cupFixture.opponentId,homeTeamName:cupFixture.opponent,awayTeamId:selectedClub.id,awayTeamName:selectedClub.name}}
                 selectedTeamId={selectedClub.id} status="Kommende"/>
-              <p className="my-3 text-sm text-slate-700">Uafgjort afgøres på straffespark. Pokalkampen giver ikke en ekstra ugeafregning.</p>
+              <p className="my-3 text-sm text-slate-700">Uafgjort afgøres på straffespark. Pokalindtægter bogføres med den almindelige ugeafregning.</p>
+              <p className="mb-3 text-sm text-slate-700">Præmie ved sejr: <strong>{formatCurrency(CUP_WIN_PRIZES[roundForWeek(gameState.week)])}</strong>{roundForWeek(gameState.week) === 5 && ` · Ved nederlag: ${formatCurrency(CUP_FINALIST_PRIZE)}`}. {cupFixture.isHome ? 'Billetindtægt fra hjemmekampen (150 kr. pr. tilskuer).' : 'Ingen billetindtægt på udebane.'}</p>
               <MatchSpeedControl/>
               <button type="button" onClick={()=>startMatch(cupFixture.id)} disabled={matchSquadSize<MIN_MATCH_SQUAD_SIZE}
                 className="w-full rounded bg-purple-600 px-4 py-3 font-bold text-white disabled:bg-gray-300">Start pokalkamp</button>
@@ -531,8 +533,10 @@ const MatchView: React.FC = () => {
                   <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
                     <p className="font-bold">Ved ugeafregning</p>
                     <dl className="mt-2 grid grid-cols-2 gap-2">
-                      <div><dt className="text-slate-600">{weekForecast.isHome?'Billetsalg (hjemme)':'Billetsalg (ude)'}</dt><dd className="font-semibold">{formatCurrency(weekForecast.ticketRevenue)}</dd></div>
+                      <div><dt className="text-slate-600">{weekForecast.isHome?'Ligabilletter (hjemme)':'Ligabilletter (ude)'}</dt><dd className="font-semibold">{formatCurrency(weekForecast.ticketRevenue)}</dd></div>
                       <div><dt className="text-slate-600">Medie- og TV-indtægter</dt><dd className="font-semibold">{formatCurrency(weekForecast.mediaIncome)}</dd></div>
+                      {cupRecord && <><div><dt className="text-slate-600">Pokalbilletter</dt><dd className="font-semibold">{formatCurrency(weekForecast.cupTicketRevenue)}</dd></div>
+                      <div><dt className="text-slate-600">Pokalpræmie</dt><dd className="font-semibold">{formatCurrency(weekForecast.cupPrizeIncome)}</dd></div></>}
                       <div><dt className="text-slate-600">Ugens netto</dt><dd className="font-bold">{formatCurrency(weekForecast.net, true)}</dd></div>
                       <div><dt className="text-slate-600">Kasse efter afregning</dt><dd className="font-bold">{formatCurrency(weekForecast.cashAfterSettlement)}</dd></div>
                       {weekForecast.principalRepayment > 0 && <div><dt className="text-slate-600">Afdrag</dt><dd className="font-semibold">{formatCurrency(weekForecast.principalRepayment)}</dd></div>}
