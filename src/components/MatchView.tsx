@@ -22,7 +22,7 @@ import {
 import MatchScoreboard from './MatchScoreboard';
 import RoundOverview, { RoundResultsList } from './RoundOverview';
 import { formatCurrency } from '../lib/economy';
-import { getCoachMatchBonus } from '../lib/coaches';
+import { getCoachBoostPercent, getCoachMatchBonus } from '../lib/coaches';
 import { getWeekForecast } from '../lib/economyPreview';
 import type { Player } from '../types/player';
 
@@ -351,7 +351,7 @@ const MatchView: React.FC = () => {
           {!isMatchPlaying && !matchResult && (
             <p className="mt-2 text-sm font-semibold text-purple-800">
               {gameState.coachLevel > 0
-                ? `Cheftræner: ${'★'.repeat(gameState.coachLevel)} · +${gameState.coachLevel}% kampboost (+${coachBonus.toLocaleString('da-DK', { maximumFractionDigits: 2 })} ratingpoint for nuværende opstilling)`
+                ? `Cheftræner: ${'★'.repeat(gameState.coachLevel)} · +${getCoachBoostPercent(gameState.coachLevel)}% kampboost (+${coachBonus.toLocaleString('da-DK', { maximumFractionDigits: 2 })} ratingpoint for nuværende opstilling)`
                 : 'Ingen cheftræner · ansæt en under Klub.'}
             </p>
           )}

@@ -7,7 +7,9 @@ export const isCoachLevel = (value: unknown): value is CoachLevel =>
 export const normalizeCoachLevel = (value: unknown): CoachLevel => isCoachLevel(value) ? value : 0;
 
 export const getCoachSalary = (level: CoachLevel): number => normalizeCoachLevel(level) * 10000;
-export const getCoachBoostRate = (level: CoachLevel): number => normalizeCoachLevel(level) / 100;
+export const COACH_BOOST_PERCENT_PER_STAR = 2;
+export const getCoachBoostPercent = (level: CoachLevel): number => normalizeCoachLevel(level) * COACH_BOOST_PERCENT_PER_STAR;
+export const getCoachBoostRate = (level: CoachLevel): number => getCoachBoostPercent(level) / 100;
 
 /** Input is the neutral performance rating of the active lineup, excluding home and facility bonuses. */
 export const getCoachMatchBonus = (neutralLineupRating: number, level: CoachLevel): number =>

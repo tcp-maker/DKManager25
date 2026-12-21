@@ -6,7 +6,7 @@ import ClubView from '../components/ClubView';
 import EconomyView from '../components/EconomyView';
 import MatchView from '../components/MatchView';
 import { canChangeCoach, createNewClubGameState, finishRoundMatch, GameProvider, getActiveMatchPlayers, loadGameState, MATCH_DURATION_MS, startRoundMatch, useGame, type GameState } from '../context/GameContext';
-import { getCoachBoostRate, getCoachMatchBonus, getCoachSalary, COACH_LEVELS } from '../lib/coaches';
+import { getCoachBoostPercent, getCoachBoostRate, getCoachMatchBonus, getCoachSalary, COACH_LEVELS } from '../lib/coaches';
 import { getWeekForecast } from '../lib/economyPreview';
 import { getSeasonFixtures, LEAGUES } from './leagues';
 import { calculateSquadStrength, getCalibratedMatchPerformanceRating, getBalancedOpponentStrength, getMatchPerformanceRating, getTeamSquadRecord, getTeamSquad, selectMatchSquad, SKILL_KEYS } from './players';
@@ -56,9 +56,10 @@ const startSeeded = (state: GameState, first: number) => {
 describe('cheftræner – match bonus, persistence and weekly salary', () => {
   it('offers no coach or five increasingly powerful, increasingly expensive levels', () => {
     for (const level of COACH_LEVELS) {
-      assert.equal(getCoachBoostRate(level), level / 100);
+      assert.equal(getCoachBoostPercent(level), level * 2);
+      assert.equal(getCoachBoostRate(level), level * 2 / 100);
       assert.equal(getCoachSalary(level), 10000 * level);
-      assert.equal(getCoachMatchBonus(80, level), 80 * level / 100);
+      assert.equal(getCoachMatchBonus(80, level), 80 * level * 2 / 100);
     }
     assert.equal(getCoachMatchBonus(0, 5), 0);
   });
@@ -195,11 +196,12 @@ describe('cheftræner – match bonus, persistence and weekly salary', () => {
     assert.match(clubHtml,/Nuværende cheftræner/);
     assert.match(clubHtml,/4 af 5 stjerner/);
     assert.match(clubHtml,/50[.]000 kr\/uge/);
+    assert.match(clubHtml,/\+10%/);
     assert.match(clubHtml,/40[.]000 kr/);
     assert.match(renderView(EconomyView,state),/Heraf trænerløn: 40[.]000 kr/);
-    assert.match(renderView(MatchView,state),/\+4% kampboost/);
+    assert.match(renderView(MatchView,state),/\+8% kampboost/);
     const finished = startSeeded(state,0.5);
     assert.match(renderView(ClubView,finished),/Træneren kan ændres igen inden næste kamp/);
-    assert.doesNotMatch(renderView(MatchView,finished),/\+4% kampboost/);
+    assert.doesNotMatch(renderView(MatchView,finished),/\+8% kampboost/);
   });
 });

@@ -75,7 +75,7 @@ Ved hver uge bogføres:
 - Økonomi viser adskilt aktuel uges bogføringer, sidste afsluttede uge og estimat for næste ugeafregning. Prognosen genbruger afregningens beregninger og bruger kun kendt kampresultat, ikke gemte live-resultater. Stadion- og facilitetsvisninger viser økonomiske konsekvenser ved investering under uændrede forudsætninger.
 
 ### Cheftræner
-- Ansæt, udskift eller afskedig én cheftræner under Klub → Træner. Niveau 1–5 stjerner giver henholdsvis 1–5% af den neutrale kampstyrke for den aktive startopstilling (højst 11 spillere) i ekstra ratingpoint til kampmotoren. Ingen træner = ingen bonus. Bonus ændrer ikke færdigheder, ASI, værdi eller reserver; hjemmebanefordel og faciliteter beregnes uafhængigt som før.
+- Ansæt, udskift eller afskedig én cheftræner under Klub → Træner. Niveau 1–5 stjerner giver henholdsvis 2, 4, 6, 8 og 10% af den neutrale kampstyrke for den aktive startopstilling (højst 11 spillere) i ekstra ratingpoint til kampmotoren. Ingen træner = ingen bonus. Bonus ændrer ikke færdigheder, ASI, værdi eller reserver; hjemmebanefordel og faciliteter beregnes uafhængigt som før.
 - Ugelønnen er 10.000 kr pr. stjerne. Ingen engangsgebyrer eller kontraktbinding; træneren forbliver ansat på tværs af uger og sæsoner. Træneren kan ændres før kampstart og er låst indtil ugeafregning for at undgå gratis kampboost. Økonomiprognose og bestyrelsens lønandel omfatter trænerløn; den bogføres én gang pr. afsluttet uge, også ved negativ kasse. Eksisterende gemte spil starter uden træner, og restart nulstiller ansættelsen.
 
 ### Spilleridentitet og migrering af saves
