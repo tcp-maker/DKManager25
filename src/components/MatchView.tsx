@@ -1,3 +1,4 @@
+import { MAX_CAREER_SEASONS } from '../lib/career';
 import React, { useEffect, useMemo, useState } from 'react';
 import { getActiveMatchPlayers, getCurrentWeekMatch, MATCH_TICK_DURATION_MS, useGame } from '../context/GameContext';
 import { MIN_MATCH_SQUAD_SIZE } from '../types/squads';
@@ -494,7 +495,7 @@ const MatchView: React.FC = () => {
                   onClick={() => handleNextWeek(`${gameState.season}-${gameState.week}`)}
                   className="mt-6 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition"
                 >
-                  {isSeasonComplete && currentMatch?.week === fixtures[fixtures.length - 1]?.week ? 'Start næste sæson' : 'Gå til næste uge'}
+                  {isSeasonComplete && currentMatch?.week === fixtures[fixtures.length - 1]?.week ? (gameState.season === MAX_CAREER_SEASONS ? 'Afslut managerkarriere' : 'Start næste sæson') : 'Gå til næste uge'}
                 </button>
 
               </div>

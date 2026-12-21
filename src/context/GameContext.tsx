@@ -57,6 +57,7 @@ import { clampFacilityLevel, getFacilityUpgradeCost, getMedicalMatchBonus, getTr
 import { applyLoanRepayment, getRepaymentPlan, normalizeLoanBalances } from '../lib/loans';
 import { getCoachMatchBonus, isCoachLevel, normalizeCoachLevel, type CoachLevel } from '../lib/coaches';
 import { completeLeagueSeason } from '../data/promotion';
+import { isCareerComplete, isGameOver, MAX_CAREER_SEASONS } from '../lib/career';
 import { developPlayerPool } from '../lib/playerDevelopment';
 import type { MatchDevelopmentContext } from '../lib/developmentRules';
 import { loadStoredGameState, saveStoredGameState, deleteStoredGameState } from '../platform/storage';
@@ -221,7 +222,7 @@ export const getCurrentWeekMatch = (state: GameState): LeagueMatchRecord | undef
 
 /** Lock the trainer once the match starts and until settlement, so the boost and salary cannot be separated. */
 export const canChangeCoach = (state: GameState): boolean =>
-  Boolean(state.selectedClub && !state.economy.isBankrupt && !state.pendingMatch && !getCurrentWeekMatch(state)
+  Boolean(state.selectedClub && !isGameOver(state) && !state.pendingMatch && !getCurrentWeekMatch(state)
     && state.economy.lastProcessedWeekKey !== buildWeekKey(state.season, state.week));
 
 export const getActiveMatchPlayers = (state: GameState): Player[] =>
@@ -236,7 +237,7 @@ export const getMatchDevelopmentContext = (state: GameState): MatchDevelopmentCo
 };
 
 const canStartCurrentFixture = (state: GameState, fixtureId: string) =>
-  Boolean(state.selectedClub && !state.economy.isBankrupt && !state.pendingMatch
+  Boolean(state.selectedClub && !isGameOver(state) && !state.pendingMatch
     && getCurrentFixture(state)?.id === fixtureId
     && !state.leagueMatches.some(match => match.season === state.season && match.fixtureId === fixtureId)
     && state.economy.lastProcessedWeekKey !== buildWeekKey(state.season, state.week));
@@ -375,7 +376,7 @@ const reconcileGameState = (state: GameState): GameState => {
   const isBankrupt = Boolean(state.selectedClub && (state.economy.isBankrupt || solvency.isBankrupt));
   return {
     ...state,
-    pendingMatch: isBankrupt ? null : state.pendingMatch,
+    pendingMatch: isBankrupt || isCareerComplete(state) ? null : state.pendingMatch,
     startingLineup: normalizeStartingLineup(state.startingLineup, state.squad.players),
     economy: {
       ...state.economy,
@@ -513,7 +514,7 @@ const commitRoundRecords = (state: GameState, records: LeagueMatchRecord[]): Gam
 
 /** A stale timer or repeated completion must never commit a different round. */
 export const finishRoundMatch = (state: GameState, pending: PendingMatch, now = Date.now()): GameState => {
-  if (state.pendingMatch !== pending || state.economy.isBankrupt
+  if (state.pendingMatch !== pending || isGameOver(state)
     || pending.season !== state.season || pending.week !== state.week
     || now - pending.startedAt < MATCH_DURATION_MS) return state;
   const validated = normalizePendingMatch({ ...state, pendingMatch: null }, pending);
@@ -561,11 +562,13 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
       week: normalizeSavedInteger(parsed.week, initialState.week, 1),
       leagueMembership,
       leagueMatches,
-      seasonHistory: normalizeSeasonHistory(parsed.seasonHistory, selectedClub, season, leagueMatches),
+      seasonHistory: [],
       economy: initialState.economy,
     };
 
     loadedState.economy = normalizeEconomyState(loadedState, parsed.economy);
+    const archiveBoundary = loadedState.season + (loadedState.season === MAX_CAREER_SEASONS && isCareerComplete(loadedState) ? 1 : 0);
+    loadedState.seasonHistory = normalizeSeasonHistory(parsed.seasonHistory, selectedClub, archiveBoundary, leagueMatches);
     loadedState.pendingMatch = normalizePendingMatch(loadedState, parsed.pendingMatch);
     return reconcileGameState(loadedState);
   } catch (error) {
@@ -578,7 +581,7 @@ export const purchasePlayer = (state: GameState, playerId: string): GameState =>
   const id = canonicalizePlayerId(playerId);
   if (
     !state.selectedClub
-    || state.economy.isBankrupt
+    || isGameOver(state)
     || Object.keys(state.squad.players).length >= MAX_SQUAD_SIZE
     || Object.prototype.hasOwnProperty.call(state.squad.players, id)
     || !Object.prototype.hasOwnProperty.call(state.transferMarket, id)
@@ -610,7 +613,7 @@ export const purchasePlayer = (state: GameState, playerId: string): GameState =>
 
 export const sellOwnedPlayer = (state: GameState, playerId: string): GameState => {
   const id = canonicalizePlayerId(playerId);
-  if (state.economy.isBankrupt || !Object.prototype.hasOwnProperty.call(state.squad.players, id)) {
+  if (isGameOver(state) || !Object.prototype.hasOwnProperty.call(state.squad.players, id)) {
     return state;
   }
   const player = state.squad.players[id];
@@ -634,7 +637,7 @@ export const sellOwnedPlayer = (state: GameState, playerId: string): GameState =
 
 export const updateOwnedPlayer = (state: GameState, playerId: string, updates: Partial<Player>): GameState => {
   const id = canonicalizePlayerId(playerId);
-  if (state.economy.isBankrupt || !Object.prototype.hasOwnProperty.call(state.squad.players, id)) {
+  if (isGameOver(state) || !Object.prototype.hasOwnProperty.call(state.squad.players, id)) {
     return state;
   }
   const existing = state.squad.players[id];
@@ -727,7 +730,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
   };
 
   const sellPlayer = (playerId: string) => {
-    if (gameState.economy.isBankrupt) {
+    if (isGameOver(stateRef.current)) {
       return;
     }
 
@@ -735,7 +738,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
   };
 
   const updatePlayer = (playerId: string, updates: Partial<Player>) => {
-    if (gameState.economy.isBankrupt) {
+    if (isGameOver(stateRef.current)) {
       return;
     }
 
@@ -743,7 +746,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
   };
 
   const setStartingLineup = (playerIds: string[]) => {
-    setGameState(prev => ({
+    setGameState(prev => isGameOver(prev) ? prev : ({
       ...prev,
       startingLineup: normalizeStartingLineup(playerIds, prev.squad.players),
     }));
@@ -751,12 +754,12 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
 
   const upgradeStadium = () => {
     const cost = STADIUM_UPGRADE_COST;
-    if (gameState.economy.isBankrupt || gameState.budget < cost) {
+    if (isGameOver(stateRef.current) || gameState.budget < cost) {
       return;
     }
 
     setGameState(prev => {
-      if (prev.economy.isBankrupt || prev.budget < cost) {
+      if (isGameOver(prev) || prev.budget < cost) {
         return prev;
       }
 
@@ -786,6 +789,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
   };
 
   const upgradeTrainingFacility = (): string | null => {
+    if (isGameOver(stateRef.current)) return 'Managerkarrieren er afsluttet.';
     const currentLevel = clampFacilityLevel(gameState.trainingFacilityLevel);
     const cost = getFacilityUpgradeCost(currentLevel, TRAINING_FACILITY_COSTS);
     if (!cost) return 'Træningsanlægget er allerede på maksimum niveau 5.';
@@ -796,7 +800,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     setGameState(prev => {
       const level = clampFacilityLevel(prev.trainingFacilityLevel);
       const nextCost = getFacilityUpgradeCost(level, TRAINING_FACILITY_COSTS);
-      if (!nextCost || prev.economy.isBankrupt || prev.budget < nextCost) return prev;
+      if (!nextCost || isGameOver(prev) || prev.budget < nextCost) return prev;
       const nextLevel = level + 1;
       const transaction = createEconomyTransaction(
         prev.economy.transactionSequence + 1,
@@ -822,6 +826,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
   };
 
   const upgradeMedicalFacility = (): string | null => {
+    if (isGameOver(stateRef.current)) return 'Managerkarrieren er afsluttet.';
     const currentLevel = clampFacilityLevel(gameState.medicalFacilityLevel);
     const cost = getFacilityUpgradeCost(currentLevel, MEDICAL_FACILITY_COSTS);
     if (!cost) return 'Medicinsk facility er allerede på maksimum niveau 5.';
@@ -832,7 +837,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     setGameState(prev => {
       const level = clampFacilityLevel(prev.medicalFacilityLevel);
       const nextCost = getFacilityUpgradeCost(level, MEDICAL_FACILITY_COSTS);
-      if (!nextCost || prev.economy.isBankrupt || prev.budget < nextCost) return prev;
+      if (!nextCost || isGameOver(prev) || prev.budget < nextCost) return prev;
       const nextLevel = level + 1;
       const transaction = createEconomyTransaction(
         prev.economy.transactionSequence + 1,
@@ -859,6 +864,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
 
   const setCoachLevel = (level: number): string | null => {
     const prev = stateRef.current;
+    if (isGameOver(prev)) return 'Managerkarrieren er afsluttet.';
     if (!isCoachLevel(level)) return 'Vælg en træner med 1–5 stjerner, eller 0 for ingen træner.';
     if (!canChangeCoach(prev)) return 'Træneren kan kun ændres før kampstart. Afslut ugens afregning for at skifte træner.';
     if (level !== prev.coachLevel) setGameState(reconcileGameState({ ...prev, coachLevel: level }));
@@ -874,6 +880,8 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     if (prev.economy.isBankrupt) {
       return 'Klubben er konkurs. Start et nyt spil for at fortsætte.';
     }
+
+    if (isCareerComplete(prev)) return 'Din manageransættelse er afsluttet.';
 
     const offer = calculateLoanOffer({
       cash: prev.budget,
@@ -926,7 +934,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
   const setWeeklyRepayment = (amount: number) => {
     if (!isSafeInteger(amount) || amount < 0) return;
     setGameState(prev => {
-      if (!prev.selectedClub || prev.economy.isBankrupt || prev.economy.debt === 0) return prev;
+      if (!prev.selectedClub || isGameOver(prev) || prev.economy.debt === 0) return prev;
       const { minimum, max } = getRepaymentPlan(prev.economy);
       const clamped = Math.min(max, Math.max(minimum, amount));
       return reconcileGameState({
@@ -940,7 +948,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     let revenue: number | null = null;
 
     setGameState(prev => {
-      if (!prev.selectedClub || prev.economy.isBankrupt) {
+      if (!prev.selectedClub || isGameOver(prev)) {
         return prev;
       }
 
@@ -949,6 +957,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       const currentFixture = seasonFixtures.find(fixture => fixture.week === prev.week);
       if (!currentFixture) return prev;
       const isSeasonFinished = currentFixture.week === seasonFixtures[seasonFixtures.length - 1]?.week;
+      const isFinalSeason = isSeasonFinished && prev.season === MAX_CAREER_SEASONS;
       if (isSeasonFinished && !seasonFixtures.every(fixture => prev.leagueMatches.some(match =>
         match.season === prev.season && match.isUserMatch && match.fixtureId === fixture.id))) return prev;
 
@@ -1080,13 +1089,13 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       revenue = ticketRevenue;
       return reconcileGameState({
         ...prev,
-        week: isSeasonFinished ? 1 : prev.week + 1,
-        season: isSeasonFinished ? prev.season + 1 : prev.season,
+        week: isFinalSeason ? prev.week : isSeasonFinished ? 1 : prev.week + 1,
+        season: isSeasonFinished && !isFinalSeason ? prev.season + 1 : prev.season,
         budget: updatedBudget,
         squad: { ...prev.squad, players: progressed.players },
         transferMarket: progressed.market,
-        selectedClub: transition?.selectedClub ?? prev.selectedClub,
-        leagueMembership: transition?.membership ?? prev.leagueMembership,
+        selectedClub: isFinalSeason ? prev.selectedClub : transition?.selectedClub ?? prev.selectedClub,
+        leagueMembership: isFinalSeason ? prev.leagueMembership : transition?.membership ?? prev.leagueMembership,
         leagueMatches: transition?.matches ?? prev.leagueMatches,
         seasonHistory: transition
           ? [...prev.seasonHistory.filter(entry => entry.season !== prev.season), transition.archive]

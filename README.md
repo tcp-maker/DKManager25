@@ -292,3 +292,7 @@ npm run preview
 - `src/components/` – UI for holdvalg, trup, transfermarked, kampe og stadion
 - `public/manifest.webmanifest` og `public/sw.js` – minimal PWA-understøttelse
 - `android/` og `capacitor.config.ts` – Android-wrapper for mobil-app
+
+### Manageransættelse (maks. 20 sæsoner)
+
+Ved klubvalg indledes en ansættelse på op til 20 sæsoner (440 ligakampe ved 22 runder pr. sæson). Konkurs afslutter ansættelsen tidligere. Den 20. sæson afsluttes først efter sidste kamp, ugens løn, renter og afdrag samt sæsonens udvikling og arkivering. Der åbnes ikke en 21. sæson. Slutopgørelsen viser registrerede kampe, mesterskaber, optjente oprykninger og klubbens økonomi. Ældre gemte spil efter sæson 20 afsluttes ved indlæsning uden at slette deres registrerede historik. Manageren kan starte en ny ansættelse efter bekræftelse; den erstatter den afsluttede karriere. Reglen indfører ikke fyring eller andre nye kontraktbrud.
