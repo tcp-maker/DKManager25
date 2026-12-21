@@ -15,6 +15,7 @@ import type { BoardStatusLevel } from '../types/economy';
 import ConfirmAction from './ConfirmAction';
 import TeamBadge from './TeamBadge';
 import CoachPanel from './CoachPanel';
+import AcademyPanel from './AcademyPanel';
 
 const boardToneClasses: Record<BoardStatusLevel, string> = {
   Stabil: 'border-emerald-200 bg-emerald-50 text-emerald-900',
@@ -118,6 +119,7 @@ const ClubView: React.FC = () => {
       </section>
 
       <CoachPanel />
+      <AcademyPanel />
 
       <section aria-labelledby="club-facilities-title" className="mb-6 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <h2 id="club-facilities-title" className="mb-4 text-2xl font-bold">Klubfaciliteter</h2>

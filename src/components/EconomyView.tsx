@@ -103,7 +103,7 @@ const EconomyView: React.FC = () => {
   const canBorrow = Boolean(selectedClub && !gameState.economy.isBankrupt && loanOffer.available && !loanBlockedThisWeek);
   const rows = [
     ['Billetsalg', forecast.ticketRevenue], ['Sponsorindtægter', forecast.sponsorIncome],
-    ['Spillerlønninger', -forecast.wageBill], ['Trænerløn', -forecast.coachSalary], ['Klub- og stadiondrift', -forecast.operationsCost],
+    ['Spillerlønninger', -forecast.wageBill], ['Trænerløn', -forecast.coachSalary], ['Klub- og stadiondrift', -forecast.operationsCost], ['Ungdomsakademi', -forecast.academyCost],
     ['Renter', -forecast.interestCost],
     ['Afdrag på gæld', -forecast.principalRepayment],
   ] as const;

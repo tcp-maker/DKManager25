@@ -215,7 +215,7 @@ describe('club/squad presentation with an existing saved squad', () => {
     const markup = renderSaved(ClubView);
     const headings = [...markup.matchAll(/<h[12]\b[^>]*>(.*?)<\/h[12]>/g)]
       .map(([, heading]) => heading);
-    assert.deepEqual(headings, ['Klub', 'Bestyrelse: Presset', 'Træner', 'Klubfaciliteter', 'Stadionaktivitet']);
+    assert.deepEqual(headings, ['Klub', 'Bestyrelse: Presset', 'Træner', 'Ungdomsakademi', 'Klubfaciliteter', 'Stadionaktivitet']);
     assert.match(markup, new RegExp(LEAGUES[0].teams[0].name));
     assert.match(markup, /Sæson 2 • Uge 3/);
     assert.match(markup, /Stadionværdi: 3\.800\.000 kr/);

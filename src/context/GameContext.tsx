@@ -64,6 +64,8 @@ import { DEFAULT_TACTICS, getStyleRatingBonus, isTactics, normalizeTactics, type
 import { changePlaybackSpeed, DEFAULT_MATCH_SPEED, getElapsedMatchMs, isMatchSpeed,
   MATCH_CLOCK_POLL_MS, MATCH_TICK_DURATION_MS, normalizeMatchPlayback, normalizeMatchSpeed,
   type MatchPlayback, type MatchSpeed } from '../lib/matchClock';
+import { ACADEMY_CYCLE_WEEKS, getCareerWeekIndex, isAcademyLevel, type AcademyLevel } from '../lib/academyRules';
+import { createAcademyState, normalizeAcademyState, getAcademySaleWeeksRemaining, settleAcademyWeek, retireAndRenewPlayers, type AcademyState } from '../lib/academy';
 import { developPlayerPool } from '../lib/playerDevelopment';
 import type { MatchDevelopmentContext } from '../lib/developmentRules';
 import { loadStoredGameState, saveStoredGameState, deleteStoredGameState } from '../platform/storage';
@@ -95,6 +97,7 @@ export interface GameState {
   coachLevel: CoachLevel;
   tactics: Tactics;
   matchSpeed: MatchSpeed;
+  academy: AcademyState;
   fanMood: number;
   season: number;
   week: number;
@@ -111,7 +114,7 @@ interface GameContextType {
   selectClub: (club: Club) => void;
   restartCurrentClub: () => void;
   addPlayer: (player: Player) => boolean;
-  sellPlayer: (playerId: string) => void;
+  sellPlayer: (playerId: string) => boolean;
   updatePlayer: (playerId: string, updates: Partial<Player>) => void;
   setStartingLineup: (playerIds: string[]) => void;
   upgradeStadium: () => void;
@@ -120,6 +123,9 @@ interface GameContextType {
   setCoachLevel: (level: number) => string | null;
   setTactics: (tactics: Tactics) => string | null;
   setMatchSpeed: (speed: MatchSpeed) => string | null;
+  setAcademyLevel: (level: AcademyLevel) => string | null;
+  signAcademyPlayer: (id:string) => string | null;
+  releaseAcademyPlayer: (id:string) => string | null;
   takeLoan: (amount?: number) => string | null;
   setWeeklyRepayment: (amount: number) => void;
   handleNextWeek: (expectedWeekKey?: string) => number | null;
@@ -138,6 +144,7 @@ const VALID_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>([
   'player_purchase',
   'wages',
   'coach_wages',
+  'academy',
   'stadium_upgrade',
   'facility_upgrade',
   'operations',
@@ -184,6 +191,7 @@ const createInitialGameState = (): GameState => ({
   coachLevel: 0,
   tactics: {...DEFAULT_TACTICS},
   matchSpeed: DEFAULT_MATCH_SPEED,
+  academy: createAcademyState(),
   fanMood: 50,
   season: 1,
   week: 1,
@@ -239,6 +247,7 @@ export const canChangeCoach = (state: GameState): boolean =>
     && state.economy.lastProcessedWeekKey !== buildWeekKey(state.season, state.week));
 
 export const canChangeTactics = canChangeCoach;
+export const canChangeAcademy = canChangeCoach;
 
 export const getActiveMatchPlayers = (state: GameState): Player[] =>
   normalizeStartingLineup(state.startingLineup, state.squad.players)
@@ -284,6 +293,7 @@ const OPERATING_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>
   'sponsor',
   'wages',
   'coach_wages',
+  'academy',
   'operations',
   'interest',
   'loan_repayment',
@@ -379,7 +389,7 @@ const reconcileGameState = (state: GameState): GameState => {
   const { equity, solvency, interestRate: weeklyInterestRate, income: projectedIncome, totalWageBill, expenses: projectedExpenses } =
     calculateOperatingForecast({
       selectedClub: state.selectedClub, fanCount: state.fanCount, fanMood: state.fanMood,
-      stadiumCapacity: state.stadiumCapacity, players: state.squad.players, cash: state.budget, coachLevel: state.coachLevel,
+      stadiumCapacity: state.stadiumCapacity, players: state.squad.players, cash: state.budget, coachLevel: state.coachLevel, academyLevel:state.academy.level,
       debt: state.economy.debt, stadiumBookValue, matchResult: getWeeklyMatchResult(state), principalRepayment: repayment.amount,
     });
   const currentWeekOperatingTransactions = getCurrentWeekOperatingTransactions(trimmedTransactions, state.season, state.week);
@@ -617,6 +627,7 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
       coachLevel: selectedClub ? normalizeCoachLevel(parsed.coachLevel) : 0,
       tactics: selectedClub ? normalizeTactics(parsed.tactics) : {...DEFAULT_TACTICS},
       matchSpeed: normalizeMatchSpeed(parsed.matchSpeed),
+      academy: createAcademyState(),
       fanMood: isFiniteNumber(parsed.fanMood) ? Math.max(0, Math.min(100, Math.round(parsed.fanMood))) : initialState.fanMood,
       season: normalizeSavedInteger(season, initialState.season, 1),
       week: normalizeSavedInteger(parsed.week, initialState.week, 1),
@@ -626,6 +637,7 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
       economy: initialState.economy,
     };
 
+    loadedState.academy = selectedClub ? normalizeAcademyState(parsed.academy,loadedState.squad.players,loadedState.transferMarket,getCareerWeekIndex(loadedState.season,loadedState.week)) : createAcademyState();
     loadedState.economy = normalizeEconomyState(loadedState, parsed.economy);
     const archiveBoundary = loadedState.season + (loadedState.season === MAX_CAREER_SEASONS && isCareerComplete(loadedState) ? 1 : 0);
     loadedState.seasonHistory = normalizeSeasonHistory(parsed.seasonHistory, selectedClub, archiveBoundary, leagueMatches);
@@ -674,7 +686,7 @@ export const purchasePlayer = (state: GameState, playerId: string): GameState =>
 
 export const sellOwnedPlayer = (state: GameState, playerId: string): GameState => {
   const id = canonicalizePlayerId(playerId);
-  if (isGameOver(state) || !Object.prototype.hasOwnProperty.call(state.squad.players, id)) {
+  if (getAcademySaleWeeksRemaining(state.academy,id,state.season,state.week)>0 || isGameOver(state) || !Object.prototype.hasOwnProperty.call(state.squad.players, id)) {
     return state;
   }
   const player = state.squad.players[id];
@@ -698,7 +710,7 @@ export const sellOwnedPlayer = (state: GameState, playerId: string): GameState =
 
 export const updateOwnedPlayer = (state: GameState, playerId: string, updates: Partial<Player>): GameState => {
   const id = canonicalizePlayerId(playerId);
-  if (isGameOver(state) || !Object.prototype.hasOwnProperty.call(state.squad.players, id)) {
+  if ((updates.isForSale===true && getAcademySaleWeeksRemaining(state.academy,id,state.season,state.week)>0) || isGameOver(state) || !Object.prototype.hasOwnProperty.call(state.squad.players, id)) {
     return state;
   }
   const existing = state.squad.players[id];
@@ -790,12 +802,12 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     return true;
   };
 
-  const sellPlayer = (playerId: string) => {
-    if (isGameOver(stateRef.current)) {
-      return;
-    }
-
-    setGameState(prev => sellOwnedPlayer(prev, playerId));
+  const sellPlayer = (playerId: string):boolean => {
+    const prev=stateRef.current;
+    const next=sellOwnedPlayer(prev,playerId);
+    if(next===prev)return false;
+    setGameState(next);
+    return true;
   };
 
   const updatePlayer = (playerId: string, updates: Partial<Player>) => {
@@ -950,6 +962,36 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     return null;
   };
 
+  const setAcademyLevel = (level:AcademyLevel):string|null => {
+    const prev=stateRef.current;
+    if(!isAcademyLevel(level))return 'Vælg akademiniveau 0–5.';
+    if(!canChangeAcademy(prev))return 'Akademiets niveau kan kun ændres før kampstart.';
+    if(prev.academy.level!==level)setGameState(reconcileGameState({...prev,academy:{...prev.academy,level}}));
+    return null;
+  };
+
+  const signAcademyPlayer = (id:string):string|null => {
+    const prev=stateRef.current;
+    if(!canChangeAcademy(prev))return 'Talenter kan kun optages før kampstart.';
+    const candidate=prev.academy.candidates.find(c=>c.player.id===id);
+    if(!candidate)return 'Talentet er ikke længere tilgængeligt.';
+    if(Object.keys(prev.squad.players).length>=MAX_SQUAD_SIZE)return 'Truppen er fuld (maks. 20 spillere).';
+    if(Object.prototype.hasOwnProperty.call(prev.squad.players,id)||Object.prototype.hasOwnProperty.call(prev.transferMarket,id))return 'Spilleren er allerede registreret.';
+    const player={...candidate.player,isForSale:false,askingPrice:undefined};
+    const academy={...prev.academy,candidates:prev.academy.candidates.filter(c=>c.player.id!==id),
+      saleLocks:{...prev.academy.saleLocks,[id]:getCareerWeekIndex(prev.season,prev.week)+ACADEMY_CYCLE_WEEKS}};
+    setGameState(reconcileGameState({...prev,academy,squad:{...prev.squad,players:{...prev.squad.players,[id]:player}}}));
+    return null;
+  };
+
+  const releaseAcademyPlayer = (id:string):string|null => {
+    const prev=stateRef.current;
+    if(!canChangeAcademy(prev))return 'Talenter kan kun frigives før kampstart.';
+    if(!prev.academy.candidates.some(c=>c.player.id===id))return 'Talentet er ikke længere tilgængeligt.';
+    setGameState({...prev,academy:{...prev.academy,candidates:prev.academy.candidates.filter(c=>c.player.id!==id)}});
+    return null;
+  };
+
   const takeLoan = (requestedAmount?: number): string | null => {
     const prev = stateRef.current;
     if (!prev.selectedClub) {
@@ -1051,10 +1093,10 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       if (isSeasonFinished && !transition) return prev;
 
       const repayment = applyLoanRepayment(prev.economy);
-      const { ticketRevenue, sponsorIncome, wageBill, coachSalary, totalWageBill, operationsCost, squadValue, interestCost } =
+      const { ticketRevenue, sponsorIncome, wageBill, coachSalary, totalWageBill, operationsCost, academyCost, squadValue, interestCost } =
         calculateOperatingForecast({
           selectedClub: prev.selectedClub, fanCount: prev.fanCount, fanMood: prev.fanMood,
-          stadiumCapacity: prev.stadiumCapacity, players: prev.squad.players, cash: prev.budget, coachLevel: prev.coachLevel,
+          stadiumCapacity: prev.stadiumCapacity, players: prev.squad.players, cash: prev.budget, coachLevel: prev.coachLevel, academyLevel:prev.academy.level,
           debt: prev.economy.debt, stadiumBookValue: prev.economy.stadiumBookValue, matchResult, principalRepayment: repayment.amount,
         });
 
@@ -1129,6 +1171,12 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         `Ugentlig løn til cheftræner (${prev.coachLevel} stjerner)`,
       ));
 
+      if (academyCost > 0) newTransactions.push(createEconomyTransaction(
+        prev.economy.transactionSequence + newTransactions.length + 1,
+        prev.season,prev.week,'expense','academy',academyCost,
+        `Ugentlig drift af ungdomsakademi (niveau ${prev.academy.level})`,
+      ));
+
       const totalIncome = newTransactions
         .filter(transaction => transaction.type === 'income')
         .reduce((sum, transaction) => sum + transaction.amount, 0);
@@ -1165,14 +1213,22 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       const progressed = settledSolvency.isBankrupt
         ? { players: prev.squad.players, market: prev.transferMarket }
         : developPlayerPool(prev.squad.players, prev.transferMarket, getCurrentWeekMatch(prev)?.development, isSeasonFinished);
+      const retirement = !settledSolvency.isBankrupt && isSeasonFinished
+        ? retireAndRenewPlayers(progressed.players,progressed.market,prev.selectedClub.id,prev.season,isFinalSeason) : null;
+      const nextPlayers=retirement?.players??progressed.players;
+      const nextMarket=retirement?.market??progressed.market;
+      const completedWeeks=getCareerWeekIndex(prev.season,prev.week)+1;
+      const academy=settledSolvency.isBankrupt ? prev.academy
+        : settleAcademyWeek(prev.academy,prev.selectedClub.id,completedWeeks,isSeasonFinished,isFinalSeason,nextPlayers,nextMarket);
       revenue = ticketRevenue;
       return reconcileGameState({
         ...prev,
         week: isFinalSeason ? prev.week : isSeasonFinished ? 1 : prev.week + 1,
         season: isSeasonFinished && !isFinalSeason ? prev.season + 1 : prev.season,
         budget: updatedBudget,
-        squad: { ...prev.squad, players: progressed.players },
-        transferMarket: progressed.market,
+        squad: { ...prev.squad, players:nextPlayers },
+        transferMarket: nextMarket,
+        academy:retirement ? {...academy,lastRetirement:retirement.summary} : academy,
         selectedClub: isFinalSeason ? prev.selectedClub : transition?.selectedClub ?? prev.selectedClub,
         leagueMembership: isFinalSeason ? prev.leagueMembership : transition?.membership ?? prev.leagueMembership,
         leagueMatches: transition?.matches ?? prev.leagueMatches,
@@ -1236,6 +1292,9 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         setCoachLevel,
         setTactics,
         setMatchSpeed,
+        setAcademyLevel,
+        signAcademyPlayer,
+        releaseAcademyPlayer,
         takeLoan,
         setWeeklyRepayment,
         handleNextWeek,
