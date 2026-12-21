@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useGame } from './context/GameContext';
+import { getCurrentWeekMatch, useGame } from './context/GameContext';
 import SelectTeamView from './components/SelectTeamView';
 import ConfirmAction from './components/ConfirmAction';
 import TransferMarketView from './components/TransferMarketView';
@@ -11,6 +11,8 @@ import EconomyView from './components/EconomyView';
 import LeagueTableCard from './components/LeagueTableCard';
 import LeagueTablesView from './components/LeagueTablesView';
 import TeamBadge from './components/TeamBadge';
+import SquadReadiness from './components/SquadReadiness';
+import { MIN_MATCH_SQUAD_SIZE } from './types/squads';
 import { buildLeagueStandings, getTeamById } from './data/leagues';
 import { resolveAppView, type AppView } from './lib/navigation';
 
@@ -31,6 +33,11 @@ const App: React.FC = () => {
 
   const selectedClub = gameState.selectedClub ? (getTeamById(gameState.selectedClub.id) ?? gameState.selectedClub) : null;
   const isBankrupt = gameState.economy.isBankrupt;
+  const squadSize = Object.keys(gameState.squad.players).length;
+  const isFirstMatch = gameState.season === 1 && gameState.week === 1;
+  const showSquadReadiness = (activeView === 'team' || activeView === 'transfers')
+    && !gameState.pendingMatch && !getCurrentWeekMatch(gameState)
+    && (isFirstMatch || squadSize < MIN_MATCH_SQUAD_SIZE);
   const leagueTable = useMemo(
     () => buildLeagueStandings(selectedClub, gameState.season, gameState.leagueMatches),
     [selectedClub, gameState.season, gameState.leagueMatches],
@@ -176,7 +183,7 @@ const App: React.FC = () => {
         </p>
       )}
       {!selectedClub ? (
-        <SelectTeamView onSelectClub={selectClub} />
+        <SelectTeamView onSelectClub={club => { selectClub(club); setActiveView('team'); }} />
       ) : isBankrupt ? (
         <main className="flex min-h-screen items-center justify-center px-4 py-8">
           <section
@@ -236,7 +243,7 @@ const App: React.FC = () => {
                 <ConfirmAction
                   label="Genstart klub"
                   confirmLabel="Bekræft genstart"
-                  confirmMessage="Genstart bevarer din valgte klub, men nulstiller sæsonen og opretter en opdateret trup med nye positioner, roller og evneniveauer. Fortsæt?"
+                  confirmMessage="Genstart bevarer din valgte klub, men nulstiller sæson, økonomi og trup. Du starter igen med divisionens startbudget og uden spillere. Fortsæt?"
                   onConfirm={handleStartNewGame}
                   isOpen={isRestartConfirmationOpen}
                   onOpenChange={setIsRestartConfirmationOpen}
@@ -258,6 +265,16 @@ const App: React.FC = () => {
           </nav>
 
           <main className="max-w-7xl mx-auto px-4 py-8">
+            {showSquadReadiness && (
+              <SquadReadiness
+                squadSize={squadSize}
+                budget={gameState.budget}
+                isFirstMatch={isFirstMatch}
+                isTransferView={activeView === 'transfers'}
+                onOpenTransfers={() => setActiveView('transfers')}
+                onOpenMatches={() => setActiveView('matches')}
+              />
+            )}
             <div className={`grid gap-6 ${activeView !== 'team' && activeView !== 'club' && activeView !== 'economy' && activeView !== 'table' ? 'xl:grid-cols-[minmax(0,2.2fr)_minmax(320px,1fr)]' : ''}`}>
               <div>{renderMainView()}</div>
 
