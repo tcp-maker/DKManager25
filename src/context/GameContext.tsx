@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  archiveSeason,
+  createInitialLeagueMembership,
+  normalizeLeagueMembership,
+  type LeagueMembership,
   buildRoundMatchRecords,
   getLeagueSeasonSchedule,
   getSeasonFixtures,
@@ -53,6 +55,7 @@ import { isFiniteNumber } from '../lib/numbers';
 import { clampFacilityLevel, getFacilityUpgradeCost, getMedicalMatchBonus, getTrainingMatchBonus, MEDICAL_FACILITY_COSTS, TRAINING_FACILITY_COSTS } from '../lib/facilities';
 import { applyLoanRepayment, getRepaymentPlan, normalizeLoanBalances } from '../lib/loans';
 import { getCoachMatchBonus, isCoachLevel, normalizeCoachLevel, type CoachLevel } from '../lib/coaches';
+import { completeLeagueSeason } from '../data/promotion';
 import { loadStoredGameState, saveStoredGameState, deleteStoredGameState } from '../platform/storage';
 
 export interface PendingMatch {
@@ -82,6 +85,7 @@ export interface GameState {
   fanMood: number;
   season: number;
   week: number;
+  leagueMembership: LeagueMembership;
   leagueMatches: LeagueMatchRecord[];
   pendingMatch: PendingMatch | null;
   seasonHistory: SeasonArchiveEntry[];
@@ -166,6 +170,7 @@ const createInitialGameState = (): GameState => ({
   fanMood: 50,
   season: 1,
   week: 1,
+  leagueMembership: createInitialLeagueMembership(),
   leagueMatches: [],
   pendingMatch: null,
   seasonHistory: [],
@@ -199,7 +204,7 @@ export const createNewClubGameState = (club: Club): GameState => {
 };
 
 const getCurrentFixture = (state: GameState) =>
-  getSeasonFixtures(state.selectedClub).find(fixture => fixture.week === state.week);
+  getSeasonFixtures(state.selectedClub, state.leagueMembership).find(fixture => fixture.week === state.week);
 
 export const getCurrentWeekMatch = (state: GameState): LeagueMatchRecord | undefined => {
   const fixture = getCurrentFixture(state);
@@ -429,7 +434,7 @@ const normalizePendingMatch = (state: GameState, raw: unknown): PendingMatch | n
   }
   const clubId = state.selectedClub.id;
   const alreadyRecorded = new Set(state.leagueMatches.filter(match => match.season === state.season).map(match => match.fixtureId));
-  const expected = getLeagueSeasonSchedule(state.selectedClub).filter(fixture =>
+  const expected = getLeagueSeasonSchedule(state.selectedClub, state.leagueMembership).filter(fixture =>
     fixture.week <= state.week && !alreadyRecorded.has(fixture.id)
     && (fixture.id === candidate.fixtureId || (fixture.homeTeamId !== clubId && fixture.awayTeamId !== clubId)));
   const records = candidate.records.map(normalizeLeagueMatchRecord);
@@ -473,7 +478,7 @@ export const startRoundMatch = (state: GameState, fixtureId: string, now = Date.
     undefined,
     fixture.isHome ? { homeRatingBonus: bonus, homeDrawBonus: drawBonus } : { awayRatingBonus: bonus, awayDrawBonus: drawBonus },
   );
-  const records = buildRoundMatchRecords(getLeagueSeasonSchedule(selectedClub), state.season, selectedClub.id,
+  const records = buildRoundMatchRecords(getLeagueSeasonSchedule(selectedClub, state.leagueMembership), state.season, selectedClub.id,
     fixtureId, result, state.leagueMatches);
   if (!records.some(record => record.isUserMatch)) return state;
   return { ...state, pendingMatch: { season: state.season, week: state.week, fixtureId, startedAt: now, records } };
@@ -517,7 +522,8 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
     };
     const initialState = createInitialGameState();
     const savedClub = parsed.selectedClub !== undefined ? parsed.selectedClub : parsed.selectedTeam;
-    const selectedClub = savedClub ? (getTeamById(savedClub.id) ?? savedClub) : null;
+    const leagueMembership = normalizeLeagueMembership(parsed.leagueMembership);
+    const selectedClub = savedClub ? (getTeamById(savedClub.id, leagueMembership) ?? savedClub) : null;
     const savedPlayers = parsed.squad
       ? (parsed.squad.clubId === selectedClub?.id ? parsed.squad.players : undefined)
       : parsed.players;
@@ -543,6 +549,7 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
       fanMood: isFiniteNumber(parsed.fanMood) ? Math.max(0, Math.min(100, Math.round(parsed.fanMood))) : initialState.fanMood,
       season: normalizeSavedInteger(season, initialState.season, 1),
       week: normalizeSavedInteger(parsed.week, initialState.week, 1),
+      leagueMembership,
       leagueMatches,
       seasonHistory: normalizeSeasonHistory(parsed.seasonHistory, selectedClub, season, leagueMatches),
       economy: initialState.economy,
@@ -928,7 +935,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       }
 
       if (prev.pendingMatch || (expectedWeekKey !== undefined && expectedWeekKey !== buildWeekKey(prev.season, prev.week))) return prev;
-      const seasonFixtures = getSeasonFixtures(prev.selectedClub);
+      const seasonFixtures = getSeasonFixtures(prev.selectedClub, prev.leagueMembership);
       const currentFixture = seasonFixtures.find(fixture => fixture.week === prev.week);
       if (!currentFixture) return prev;
       const isSeasonFinished = currentFixture.week === seasonFixtures[seasonFixtures.length - 1]?.week;
@@ -940,6 +947,10 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       if (matchResult === 'none' || prev.economy.lastProcessedWeekKey === currentWeekKey) {
         return prev;
       }
+
+      const transition = isSeasonFinished
+        ? completeLeagueSeason(prev.selectedClub, prev.leagueMembership, prev.season, prev.leagueMatches) : null;
+      if (isSeasonFinished && !transition) return prev;
 
       const repayment = applyLoanRepayment(prev.economy);
       const { ticketRevenue, sponsorIncome, wageBill, coachSalary, totalWageBill, operationsCost, squadValue, interestCost } =
@@ -1056,8 +1067,12 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         week: isSeasonFinished ? 1 : prev.week + 1,
         season: isSeasonFinished ? prev.season + 1 : prev.season,
         budget: updatedBudget,
-        seasonHistory: isSeasonFinished
-          ? archiveSeason(prev.seasonHistory, prev.selectedClub, prev.season, prev.leagueMatches)
+        selectedClub: transition?.selectedClub ?? prev.selectedClub,
+        leagueMembership: transition?.membership ?? prev.leagueMembership,
+        leagueMatches: transition?.matches ?? prev.leagueMatches,
+        seasonHistory: transition
+          ? [...prev.seasonHistory.filter(entry => entry.season !== prev.season), transition.archive]
+            .sort((a, b) => a.season - b.season)
           : prev.seasonHistory,
         economy: {
           ...prev.economy,
@@ -1085,7 +1100,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       const homeGoals = current.isHome ? userGoals : opponentGoals;
       const awayGoals = current.isHome ? opponentGoals : userGoals;
       return commitRoundRecords(prev, buildRoundMatchRecords(
-        getLeagueSeasonSchedule(prev.selectedClub), prev.season, prev.selectedClub.id,
+        getLeagueSeasonSchedule(prev.selectedClub, prev.leagueMembership), prev.season, prev.selectedClub.id,
         current.id, { homeGoals, awayGoals, details }, prev.leagueMatches,
       ));
     });

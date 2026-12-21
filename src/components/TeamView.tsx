@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useGame } from '../context/GameContext';
-import { getTeamById } from '../data/leagues';
 import { ROLE_LABELS } from '../data/players';
 import PlayerDetailsPanel from './PlayerDetailsPanel';
 import TeamBadge from './TeamBadge';
@@ -14,7 +13,7 @@ const playerCategories = [
 
 const TeamView: React.FC = () => {
   const { gameState, updatePlayer } = useGame();
-  const team = gameState.selectedClub ? (getTeamById(gameState.selectedClub.id) ?? gameState.selectedClub) : null;
+  const team = gameState.selectedClub;
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const playerDetailsRef = useRef<HTMLDivElement | null>(null);
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useGame } from '../context/GameContext';
 import { getAvailableSeasons, getSeasonFixtures, type LeagueStanding } from '../data/leagues';
+import { getMovementLabel } from '../data/promotion';
 import LeagueTableCard from './LeagueTableCard';
 
 interface LeagueTablesViewProps {
@@ -15,7 +16,7 @@ const LeagueTablesView: React.FC<LeagueTablesViewProps> = ({ currentStandings })
     () => getAvailableSeasons(gameState.season, gameState.seasonHistory),
     [gameState.season, gameState.seasonHistory],
   );
-  const seasonMatchCount = useMemo(() => getSeasonFixtures(selectedClub).length, [selectedClub]);
+  const seasonMatchCount = useMemo(() => getSeasonFixtures(selectedClub, gameState.leagueMembership).length, [selectedClub, gameState.leagueMembership]);
   const completedSeasons = useMemo(
     () => [...gameState.seasonHistory].sort((a, b) => b.season - a.season),
     [gameState.seasonHistory],
@@ -39,6 +40,7 @@ const LeagueTablesView: React.FC<LeagueTablesViewProps> = ({ currentStandings })
         availableSeasons={availableSeasons}
         currentSeason={gameState.season}
         onSeasonChange={setSelectedSeason}
+        showMovementZones={isCurrentSeason || Boolean(archivedEntry?.nextLeagueName)}
       />
 
       <div className="rounded-lg border border-gray-200 bg-white shadow-sm overflow-hidden">
@@ -71,6 +73,9 @@ const LeagueTablesView: React.FC<LeagueTablesViewProps> = ({ currentStandings })
                     </span>
                     <span className="text-sm text-gray-700">
                       {entry.finalPosition ? `${entry.finalPosition}. plads` : 'Ingen placering'}
+                      {entry.nextLeagueName && (
+                        <span className="ml-1 font-semibold"> • {getMovementLabel(entry.leagueName, entry.nextLeagueName)}{entry.nextLeagueName !== entry.leagueName && ` til ${entry.nextLeagueName}`}</span>
+                      )}
                       {teamStanding ? ` • ${teamStanding.points} point • ${teamStanding.won}-${teamStanding.drawn}-${teamStanding.lost}` : ''}
                     </span>
                   </button>

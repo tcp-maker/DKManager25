@@ -74,6 +74,13 @@ Ved hver uge bogføres:
 - Klubværdi er positiv kasse + trupværdi + stadionværdi. Egenkapital er kasse (inkl. evt. negativ kasse) + trupværdi + stadionværdi − gæld. Konkurs indtræder straks, når egenkapitalen er højst −50% af klubværdien, også ved indlæsning. Kriseuger er herefter kun en advarsel. Tidligere konkursramte saves forbliver afsluttet.
 - Økonomi viser adskilt aktuel uges bogføringer, sidste afsluttede uge og estimat for næste ugeafregning. Prognosen genbruger afregningens beregninger og bruger kun kendt kampresultat, ikke gemte live-resultater. Stadion- og facilitetsvisninger viser økonomiske konsekvenser ved investering under uændrede forudsætninger.
 
+### Op- og nedrykning
+- Efter sidste afregnede runde rykker de to øverste klubber i 1., 2. og 3. division op, mens de to nederste i Superligaen, 1. og 2. division rykker ned. Superligaen er øverste niveau og 3. division nederste. Alle skift gennemføres samtidigt ud fra den afsluttede sæsons tabel (point, målforskel, scorede mål og til sidst navn).
+- De øvrige tre divisioner simuleres ved årsskiftet med kampmotorens eksisterende AI-ratingmodel og faste sæson-/kampspecifikke tilfældighedsfrø. Kun managerens egen divisions kampe gemmes som kamp-for-kamp-historik. Manglende ældre AI-resultater i managerens egen division udfyldes ved sæsonafslutningen; managerens egne 22 kampe skal være registreret.
+- Alle 48 klubber bevares, præcis 12 i hver division. Næste sæson får en ny dobbelt round-robin-plan med 22 kampe (11 hjemme, 11 ude). Divisionstilhørsforhold og resultat af sæsonskift gemmes med spillet. Tabel viser op-/nedrykningspladser og tidligere sæsoners faktiske division og resultat.
+- Kasse, gæld/afdragsplan, spillertrup, træner, fans, stadion og faciliteter følger klubben. Sponsorindtægt og drift følger den nye divisions eksisterende profil fra næste uge/sæson; stadionets bogførte værdi ændres ikke automatisk ved divisionsskift. Der gives ingen ny startkapital, oprykningsbonus eller gældseftergivelse. Ugens sidste afregning bruger altid den gamle division.
+- Ældre saves starter med den hidtidige divisionsfordeling og bevarer historiske sæsoner; der gennemføres ingen retroaktive op-/nedrykninger. Genstart af en klub starter en ny karriere i dens oprindelige række.
+
 ### Cheftræner
 - Ansæt, udskift eller afskedig én cheftræner under Klub → Træner. Niveau 1–5 stjerner giver henholdsvis 2, 4, 6, 8 og 10% af den neutrale kampstyrke for den aktive startopstilling (højst 11 spillere) i ekstra ratingpoint til kampmotoren. Ingen træner = ingen bonus. Bonus ændrer ikke færdigheder, ASI, værdi eller reserver; hjemmebanefordel og faciliteter beregnes uafhængigt som før.
 - Ugelønnen er 10.000 kr pr. stjerne. Ingen engangsgebyrer eller kontraktbinding; træneren forbliver ansat på tværs af uger og sæsoner. Træneren kan ændres før kampstart og er låst indtil ugeafregning for at undgå gratis kampboost. Økonomiprognose og bestyrelsens lønandel omfatter trænerløn; den bogføres én gang pr. afsluttet uge, også ved negativ kasse. Eksisterende gemte spil starter uden træner, og restart nulstiller ansættelsen.
@@ -108,7 +115,7 @@ Kampresultater påvirker nu state sådan:
 - Der er endnu ingen lint-scripts; datatests (`src/data/*.test.ts`) køres med `npx tsx --test src/data/*.test.ts`
 - Klubrækkerne er baseret på aktuelle/relevante DBU-/Divisionsforeningen-referencer, men `baseRating` og spillerdata er stadig spilbalancerede prototypeværdier
 - Klubspecifikke spillerfrø er implementeret, men kun et udsnit er verificeret mod eksterne trupkilder; resterende hold bruger tydelige `[fallback]`-navne pr. klub
-- Ligaforløbet er stadig en prototype uden op-/nedrykning
+- De øvrige divisioners kampe simuleres ved sæsonafslutningen; deres fulde tabeller og kamphistorik vises ikke løbende.
 - Facilities i stadionvisningen er stadig præsentationsfelter og ikke gameplay-systemer
 
 ## Teknologi

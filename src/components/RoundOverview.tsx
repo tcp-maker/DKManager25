@@ -1,11 +1,11 @@
-import { buildLeagueStandings, getLeagueSeasonSchedule, type LeagueMatchRecord } from '../data/leagues';
+import { buildLeagueStandings, getLeagueSeasonSchedule, type LeagueMatchRecord, type LeagueMembership } from '../data/leagues';
 import type { Club } from '../types/clubs';
 
-export const getRoundOverview = (club: Club, season: number, week: number, matches: LeagueMatchRecord[]) => {
+export const getRoundOverview = (club: Club, season: number, week: number, matches: LeagueMatchRecord[], membership?: LeagueMembership) => {
   const round = matches.filter(match => match.season === season && match.week === week);
   const completed = matches.filter(match => match.season === season && match.week <= week);
-  const standings = buildLeagueStandings(club, season, completed);
-  const previous = buildLeagueStandings(club, season, completed.filter(match => match.week < week));
+  const standings = buildLeagueStandings(club, season, completed, membership);
+  const previous = buildLeagueStandings(club, season, completed.filter(match => match.week < week), membership);
   const position = standings.findIndex(team => team.teamId === club.id);
   const previousPosition = previous.findIndex(team => team.teamId === club.id);
   const playedBefore = previous.find(team => team.teamId === club.id)?.played ?? 0;
@@ -30,10 +30,10 @@ export const RoundResultsList = ({ matches, selectedTeamId }: { matches: LeagueM
   </div>
 );
 
-const RoundOverview = ({ club, season, week, matches }: { club: Club; season: number; week: number; matches: LeagueMatchRecord[] }) => {
-  const { round, selected, position, placementChange } = getRoundOverview(club, season, week, matches);
+const RoundOverview = ({ club, season, week, matches, membership }: { club: Club; season: number; week: number; matches: LeagueMatchRecord[]; membership?: LeagueMembership }) => {
+  const { round, selected, position, placementChange } = getRoundOverview(club, season, week, matches, membership);
   if (!round.length || !selected) return null;
-  const expectedMatches = getLeagueSeasonSchedule(club).filter(fixture => fixture.week === week).length;
+  const expectedMatches = getLeagueSeasonSchedule(club, membership).filter(fixture => fixture.week === week).length;
   const isComplete = round.length === expectedMatches;
   return (
     <section aria-labelledby="round-overview-heading" className="mt-5 space-y-3">

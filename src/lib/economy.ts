@@ -1,3 +1,4 @@
+import { getTeamById } from '../data/leagues';
 import type { EconomyPeriodSummary, EconomyState, EconomyTransaction, EconomyTransactionCategory, BoardStatus, BoardStatusLevel } from '../types/economy';
 import type { Player, PlayerRole } from '../types/player';
 import type { Club } from '../types/clubs';
@@ -229,7 +230,8 @@ export const calculateWeeklyOperationsCost = (
 };
 
 export const calculateStadiumBookValue = (selectedClub: Club | null, stadiumCapacity: number) => {
-  const profile = getLeagueEconomyProfile(selectedClub);
+  // Stadium assets are based on the founding club profile, not the current division.
+  const profile = getLeagueEconomyProfile(getTeamById(selectedClub?.id) ?? selectedClub);
   const upgrades = Math.max(0, Math.round((stadiumCapacity - 3000) / STADIUM_UPGRADE_SEATS));
   return profile.stadiumBaseValue + upgrades * STADIUM_UPGRADE_COST;
 };

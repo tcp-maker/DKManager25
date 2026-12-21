@@ -13,7 +13,6 @@ import {
   getLivePhase,
   getSeasonFixtures,
   getSeasonMatches,
-  getTeamById,
   type LeagueMatchRecord,
   type MatchDetails,
   type MatchEvent,
@@ -204,8 +203,8 @@ const MatchView: React.FC = () => {
   const [historyScope, setHistoryScope] = useState<'mine' | 'all'>('mine');
   const [clock, setClock] = useState(() => Date.now());
   const [expandedHistoryMatchId, setExpandedHistoryMatchId] = useState<string | null>(null);
-  const selectedClub = gameState.selectedClub ? (getTeamById(gameState.selectedClub.id) ?? gameState.selectedClub) : null;
-  const fixtures = useMemo(() => getSeasonFixtures(selectedClub), [selectedClub]);
+  const selectedClub = gameState.selectedClub;
+  const fixtures = useMemo(() => getSeasonFixtures(selectedClub, gameState.leagueMembership), [selectedClub, gameState.leagueMembership]);
   const seasonMatches = useMemo(
     () => getSeasonMatches(gameState.leagueMatches, gameState.season),
     [gameState.leagueMatches, gameState.season],
@@ -343,7 +342,7 @@ const MatchView: React.FC = () => {
       <div>
         <div className="bg-purple-50 border-l-4 border-purple-500 p-4 mb-6 rounded">
           <p className="text-lg font-semibold">Samlet Holdstyrke: <span className="text-purple-600">{squadStrength.overall}</span></p>
-          <p className="text-sm text-gray-600">Sæson {gameState.season} • Uge {gameState.week}</p>
+          <p className="text-sm text-gray-600">{selectedClub?.league} • Sæson {gameState.season} • Uge {gameState.week}</p>
           <p className="mt-1 text-sm text-gray-700">
             Kamptrup: {matchSquad.length} spillere
             {matchSquadSize < MIN_MATCH_SQUAD_SIZE ? ` • Mindst ${MIN_MATCH_SQUAD_SIZE} spillere kræves for at spille kamp` : ''}
@@ -476,7 +475,7 @@ const MatchView: React.FC = () => {
                   awayLabel={matchResult.record.awayTeamName}
                 />
 
-                {selectedClub && <RoundOverview club={selectedClub} season={gameState.season} week={gameState.week} matches={gameState.leagueMatches} />}
+                {selectedClub && <RoundOverview club={selectedClub} season={gameState.season} week={gameState.week} matches={gameState.leagueMatches} membership={gameState.leagueMembership} />}
 
                 {weekForecast && (
                   <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
@@ -635,7 +634,7 @@ const MatchView: React.FC = () => {
             {(playedMatches.length > 0 || historyArchive) && (
               <div className="mb-4 rounded bg-white border border-gray-200 px-4 py-3 text-sm text-gray-700 flex flex-wrap gap-x-6 gap-y-1">
                 <span className="font-semibold">
-                  Sæson {historySeason}{historyArchive ? ' • Afsluttet' : ' • I gang'}
+                  Sæson {historySeason}{historyArchive ? ` • ${historyArchive.leagueName} • Afsluttet` : ' • I gang'}
                 </span>
                 {historyArchive?.finalPosition && (
                   <span>Slutplacering: <span className="font-bold">{historyArchive.finalPosition}.</span></span>
