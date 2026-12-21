@@ -3,7 +3,7 @@ import { getLiveMatchTick, MATCH_CLOCK_POLL_MS } from '../lib/matchClock';
 import TacticsPanel, { RecordedTactics } from './TacticsPanel';
 import { FORMATIONS, FORMATION_DEFINITIONS, FIT_LABELS, getFormationSlots, getPositionFit, recommendLineup, type Formation } from '../lib/formations';
 import { MAX_CAREER_SEASONS } from '../lib/career';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { canChangeTactics, getActiveMatchPlayers, getCurrentWeekMatch, getCurrentCupRecord, getUpcomingCupFixture, getPendingPenaltyKicks, useGame } from '../context/GameContext';
 import { CUP_WIN_PRIZES, CUP_FINALIST_PRIZE } from '../lib/cupEconomy';
 import { CUP_ROUND_NAMES, roundForWeek } from '../data/cup';
@@ -31,6 +31,7 @@ import RoundOverview, { RoundResultsList } from './RoundOverview';
 import { formatCurrency } from '../lib/economy';
 import { getCoachBoostPercent, getCoachMatchBonus } from '../lib/coaches';
 import { getWeekForecast } from '../lib/economyPreview';
+import { getMatchDayStage } from '../lib/matchDay';
 
 
 interface PlayedMatchSummary {
@@ -278,6 +279,37 @@ const MatchView: React.FC = () => {
   const formation=gameState.formation;
   const formationSlots=getFormationSlots(formation);
   const [formationError,setFormationError]=useState<string|null>(null);
+  const [lineupEditorOpen,setLineupEditorOpen]=useState(matchSquadSize < MIN_MATCH_SQUAD_SIZE);
+  const [focusSlot,setFocusSlot]=useState<number|null>(null);
+  const [startError,setStartError]=useState<string|null>(null);
+  const roundHeadingRef=useRef<HTMLHeadingElement>(null);
+  const stage=useMemo(()=>getMatchDayStage(gameState),[gameState]);
+  const phaseKey=`${gameState.season}-${gameState.week}-${pending ? pending.shootout ? 'penalties' : 'live' : cupReady ? 'cup' : matchResult ? 'result' : 'league'}`;
+  const previousPhase=useRef(phaseKey);
+  useEffect(()=>{
+    if(previousPhase.current===phaseKey) return;
+    previousPhase.current=phaseKey;
+    setStartError(null);
+    setLineupEditorOpen(matchSquadSize < MIN_MATCH_SQUAD_SIZE);
+    // Don't pull managers out of history or the cup overview when a match ends.
+    if(activeTab==='upcoming') {
+      roundHeadingRef.current?.focus({preventScroll:true});
+      roundHeadingRef.current?.scrollIntoView({block:'start',behavior:'instant'});
+    }
+  },[phaseKey,activeTab,matchSquadSize]);
+  useEffect(()=>{
+    if(focusSlot===null || !lineupEditorOpen) return;
+    document.getElementById(`lineup-slot-${focusSlot}`)?.focus();
+    setFocusSlot(null);
+  },[focusSlot,lineupEditorOpen]);
+  const jumpTo=(id:string)=>{
+    const target=document.getElementById(id);
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:'start',behavior:'instant'});
+  };
+  const handleStart=(fixtureId:string)=>{
+    setStartError(startMatch(fixtureId)?null:'Kampen kunne ikke startes. Kontrollér startopstillingen og den aktuelle uge.');
+  };
   const squadStrength = useMemo(
     () => calculateSquadStrength(matchSquad),
     [matchSquad],
@@ -392,25 +424,43 @@ const MatchView: React.FC = () => {
 
         {activeTab === 'upcoming'  && (
           <div role="tabpanel" id="matches-upcoming-panel" aria-labelledby="matches-upcoming-tab" tabIndex={0}>
-            <h2 className="text-2xl font-bold mb-4">{pending?.competition==='cup'||cupReady?`Pokal · ${CUP_ROUND_NAMES[roundForWeek(gameState.week)]}`:isMatchPlaying ? `Runde ${gameState.week} · live` : matchResult ? `Runde ${gameState.week} · afsluttet` : `Runde ${gameState.week} · næste kamp`}</h2>
+            <h2 ref={roundHeadingRef} tabIndex={-1} className="text-2xl font-bold mb-4 scroll-mt-3 focus:outline-none">{pending?.competition==='cup'||cupReady?`Pokal · ${CUP_ROUND_NAMES[roundForWeek(gameState.week)]}`:isMatchPlaying ? `Runde ${gameState.week} · live` : matchResult ? `Runde ${gameState.week} · afsluttet` : `Runde ${gameState.week} · næste kamp`}</h2>
+
+            {canPrepareMatch && setupFixture && (
+              <div className="mb-4 rounded-lg border border-purple-200 bg-purple-50 p-3">
+                <p className="font-semibold text-purple-950">{cupReady?'Pokal':'Liga'} · {setupFixture.isHome?'Hjemme':'Ude'} mod {setupFixture.opponent}</p>
+                <div className="mt-2 flex flex-wrap gap-2" aria-label="Kampforberedelse">
+                  <button type="button" className="min-h-11 rounded border border-purple-300 bg-white px-3 py-2 text-sm font-semibold text-purple-800" onClick={()=>jumpTo('starting-lineup-heading')}>Formation og spillere</button>
+                  {matchSquadSize>=MIN_MATCH_SQUAD_SIZE && <>
+                    <button type="button" className="min-h-11 rounded border border-purple-300 bg-white px-3 py-2 text-sm font-semibold text-purple-800" onClick={()=>jumpTo('tactics-heading')}>Taktik og chancer</button>
+                    <button type="button" className="min-h-11 rounded bg-purple-700 px-3 py-2 text-sm font-semibold text-white" onClick={()=>jumpTo('match-kickoff-heading')}>Gå til kampstart</button>
+                  </>}
+                </div>
+                {(stage==='lineup'||stage==='cup-lineup')&&<p className="mt-2 text-sm text-purple-900">Vælg først formation og mindst {MIN_MATCH_SQUAD_SIZE} spillere på banen.</p>}
+              </div>
+            )}
+            {stage==='settlement' && <button type="button" onClick={()=>jumpTo('week-settlement-heading')}
+              className="mb-4 min-h-11 rounded bg-blue-700 px-4 py-2 text-sm font-semibold text-white">Gå til ugeafregning</button>}
+            {stage==='penalties' && <button type="button" onClick={()=>jumpTo('penalty-title')}
+              className="mb-4 min-h-11 rounded bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Gå til straffespark</button>}
 
             {canPrepareMatch && selectedClub && (
               <section aria-labelledby="starting-lineup-heading" className="mb-6 rounded-lg border border-gray-200 bg-white p-4">
                 <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 id="starting-lineup-heading" className="text-xl font-bold">Startopstilling · {formation}</h3>
+                  <h3 id="starting-lineup-heading" tabIndex={-1} className="scroll-mt-3 text-xl font-bold focus:outline-none">Startopstilling · {formation}</h3>
                   <p className="text-sm text-gray-600">Valgt: {matchSquadSize}/11 · mindst {MIN_MATCH_SQUAD_SIZE} for at spille</p>
                 </div>
                 <div className="mb-4 flex flex-wrap items-end gap-3">
-                  <label className="flex-1 min-w-[160px] text-sm font-medium text-gray-700">
+                  <label className="w-full min-w-0 text-sm font-medium text-gray-700 sm:w-auto sm:flex-1">
                     Formation
                     <select value={formation} onChange={event=>setFormationError(setFormation(event.target.value as Formation))}
                       className="mt-1 block w-full rounded border border-gray-300 bg-white px-3 py-2">
                       {FORMATIONS.map(value=><option key={value} value={value}>{value}{value==='4-1-2-1-2'?' (diamant)':''}</option>)}
                     </select>
                   </label>
-                  <button type="button" className="rounded border border-purple-300 px-3 py-2 text-sm font-semibold text-purple-800 hover:bg-purple-50"
+                  <button type="button" className="min-h-11 rounded border border-purple-300 px-3 py-2 text-sm font-semibold text-purple-800 hover:bg-purple-50"
                     onClick={()=>setStartingLineup(getRecommendedLineup(squadPlayers,formation))}>Anbefal startopstilling</button>
-                  <button type="button" className="rounded border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50" onClick={()=>setStartingLineup([])}>Ryd opstilling</button>
+                  <button type="button" className="min-h-11 rounded border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50" onClick={()=>{setStartingLineup([]);setLineupEditorOpen(true);}}>Ryd opstilling</button>
                 </div>
                 {formationError&&<p role="alert" className="mb-2 text-sm text-red-700">{formationError}</p>}
                 <p className="mb-3 text-sm text-gray-600">{FORMATION_DEFINITIONS[formation].description} Ved formationsskift fordeles de allerede valgte spillere på de nye pladser. Du kan derefter ændre dem enkeltvis.</p>
@@ -421,7 +471,7 @@ const MatchView: React.FC = () => {
                         const index=FORMATION_DEFINITIONS[formation].rows.slice(0,rowIndex).reduce((sum,line)=>sum+line.length,0)+slotIndex;
                         const player=gameState.squad.players[gameState.startingLineup[index]];
                         return <button key={index} type="button" className="min-w-0 flex-1 rounded py-1 text-center hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" title={slot.label}
-                          aria-label={`Vælg ${slot.label}: ${player?.name??'Ledig'}`} onClick={()=>document.getElementById(`lineup-slot-${index}`)?.focus()}>
+                          aria-label={`Vælg ${slot.label}: ${player?.name??'Ledig'}`} onClick={()=>{setLineupEditorOpen(true);setFocusSlot(index);}}>
                           <span className={`mx-auto flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-bold ${player?'bg-white text-emerald-900':'border border-dashed border-white/70 text-white'}`}>{slot.position}</span>
                           <span className="mt-1 block truncate text-[11px] leading-tight">{player?player.name.split(' ').slice(-1)[0]:'Ledig'}</span>
                         </button>;
@@ -429,8 +479,11 @@ const MatchView: React.FC = () => {
                     </div>)}
                   </div>
                 </div>
-                <h4 className="mb-2 font-semibold text-gray-800">Vælg spillere på pladserne</h4>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <button type="button" aria-expanded={lineupEditorOpen} aria-controls="lineup-player-editor" onClick={()=>setLineupEditorOpen(open=>!open)}
+                  className="mb-2 min-h-11 w-full rounded border border-gray-300 px-3 py-2 text-left font-semibold text-gray-800 hover:bg-gray-50">
+                  {lineupEditorOpen?'Skjul valg af spillere på pladserne':'Vælg spillere på pladserne'} ({matchSquadSize}/11)
+                </button>
+                <div id="lineup-player-editor" hidden={!lineupEditorOpen} className={lineupEditorOpen?'grid gap-3 sm:grid-cols-2 lg:grid-cols-3':'hidden'}>
                   {formationSlots.map((slot, index) => {
                     const selectedId = gameState.startingLineup[index] ?? '';
                     const selectedIds = new Set(gameState.startingLineup.filter(Boolean));
@@ -440,7 +493,7 @@ const MatchView: React.FC = () => {
                     ).sort((a,b)=>fitOrder.indexOf(getPositionFit(a,slot))-fitOrder.indexOf(getPositionFit(b,slot))||b.asi-a.asi);
 
                     return (
-                      <label key={index} className="text-sm font-medium text-gray-700">
+                      <label key={index} className="min-w-0 text-sm font-medium text-gray-700">
                         {slot.label}
                         <select
                           id={`lineup-slot-${index}`}
@@ -448,7 +501,7 @@ const MatchView: React.FC = () => {
                           value={selectedId}
                           disabled={isMatchPlaying}
                           onChange={event => updateLineupSlot(index, event.target.value)}
-                          className="mt-1 block w-full rounded border border-gray-300 bg-white px-2 py-2"
+                          className="mt-1 block min-h-11 w-full min-w-0 rounded border border-gray-300 bg-white px-2 py-2 text-base"
                         >
                           <option value="">Ikke valgt</option>
                           {availablePlayers.map(player => (
@@ -475,7 +528,7 @@ const MatchView: React.FC = () => {
             )}
 
             {cupReady&&selectedClub&&cupFixture&&<section className="mb-6 rounded-lg border-2 border-amber-400 bg-amber-50 p-4">
-              <h3 className="mb-3 text-xl font-bold">Pokal · {CUP_ROUND_NAMES[roundForWeek(gameState.week)]}</h3>
+              <h3 id="match-kickoff-heading" tabIndex={-1} className="mb-3 scroll-mt-3 text-xl font-bold focus:outline-none">Pokal · {CUP_ROUND_NAMES[roundForWeek(gameState.week)]}</h3>
               <MatchScoreboard match={cupFixture.isHome
                 ?{homeTeamId:selectedClub.id,homeTeamName:selectedClub.name,awayTeamId:cupFixture.opponentId,awayTeamName:cupFixture.opponent}
                 :{homeTeamId:cupFixture.opponentId,homeTeamName:cupFixture.opponent,awayTeamId:selectedClub.id,awayTeamName:selectedClub.name}}
@@ -483,8 +536,9 @@ const MatchView: React.FC = () => {
               <p className="my-3 text-sm text-slate-700">Uafgjort afgøres på straffespark. Pokalindtægter bogføres med den almindelige ugeafregning.</p>
               <p className="mb-3 text-sm text-slate-700">Præmie ved sejr: <strong>{formatCurrency(CUP_WIN_PRIZES[roundForWeek(gameState.week)])}</strong>{roundForWeek(gameState.week) === 5 && ` · Ved nederlag: ${formatCurrency(CUP_FINALIST_PRIZE)}`}. {cupFixture.isHome ? 'Billetindtægt fra hjemmekampen (150 kr. pr. tilskuer).' : 'Ingen billetindtægt på udebane.'}</p>
               <MatchSpeedControl/>
-              <button type="button" onClick={()=>startMatch(cupFixture.id)} disabled={matchSquadSize<MIN_MATCH_SQUAD_SIZE}
+              <button type="button" onClick={()=>handleStart(cupFixture.id)} disabled={matchSquadSize<MIN_MATCH_SQUAD_SIZE}
                 className="w-full rounded bg-purple-600 px-4 py-3 font-bold text-white disabled:bg-gray-300">Start pokalkamp</button>
+              {startError&&<p role="alert" className="mt-2 text-sm text-red-700">{startError}</p>}
             </section>}
 
             {pending?.shootout&&selectedClub&&pendingRecord&&<div>
@@ -541,7 +595,7 @@ const MatchView: React.FC = () => {
                 </section>}
                 {weekForecast && (
                   <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
-                    <p className="font-bold">Ved ugeafregning</p>
+                    <h4 id="week-settlement-heading" tabIndex={-1} className="scroll-mt-3 font-bold focus:outline-none">Ved ugeafregning</h4>
                     <dl className="mt-2 grid grid-cols-2 gap-2">
                       <div><dt className="text-slate-600">{weekForecast.isHome?'Ligabilletter (hjemme)':'Ligabilletter (ude)'}</dt><dd className="font-semibold">{formatCurrency(weekForecast.ticketRevenue)}</dd></div>
                       <div><dt className="text-slate-600">Medie- og TV-indtægter</dt><dd className="font-semibold">{formatCurrency(weekForecast.mediaIncome)}</dd></div>
@@ -640,6 +694,7 @@ const MatchView: React.FC = () => {
                         key={match.id}
                         className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition"
                       >
+                        <h3 id="match-kickoff-heading" tabIndex={-1} className="mb-3 scroll-mt-3 text-xl font-bold focus:outline-none">Kampstart</h3>
                         {selectedClub && <MatchScoreboard
                           match={match.isHome
                             ? { homeTeamId: selectedClub.id, homeTeamName: selectedClub.name, awayTeamId: match.opponentId, awayTeamName: match.opponent }
@@ -650,12 +705,13 @@ const MatchView: React.FC = () => {
                         <p className="my-3 text-sm text-gray-600">Modstanderrating: {match.opponentRating.toFixed(1)} · {match.difficulty}</p>
                         <MatchSpeedControl />
                         <button
-                          onClick={() => startMatch(match.id)}
+                          onClick={() => handleStart(match.id)}
                           disabled={isMatchPlaying || matchSquadSize < MIN_MATCH_SQUAD_SIZE}
                           className="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded transition disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed"
                         >
                           {matchSquadSize < MIN_MATCH_SQUAD_SIZE ? `Minimum ${MIN_MATCH_SQUAD_SIZE} spillere krævet` : 'Start Kamp'}
                         </button>
+                        {startError&&<p role="alert" className="mt-2 text-sm text-red-700">{startError}</p>}
                       </div>
                     ))}
                   </div>

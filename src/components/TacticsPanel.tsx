@@ -27,22 +27,22 @@ const TacticsPanel = ({ fixture, lineupSize }: { fixture:ScheduledMatch; lineupS
   return (
     <section aria-labelledby="tactics-heading" className="mb-6 rounded-lg border border-gray-200 bg-white p-4">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="tactics-heading" className="text-xl font-bold">Taktik</h3>
+        <h3 id="tactics-heading" tabIndex={-1} className="scroll-mt-3 text-xl font-bold focus:outline-none">Taktik</h3>
         <span className="text-sm text-gray-600">Låses ved kampstart</span>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="text-sm font-semibold text-gray-700">
+        <label className="min-w-0 text-sm font-semibold text-gray-700">
           Mentalitet
           <select value={tactics.mentality} onChange={event=>setError(setTactics({...tactics,mentality:event.target.value as Mentality}))}
-            disabled={!enabled} className="mt-1 block w-full rounded border border-gray-300 bg-white px-3 py-2 text-base">
+            disabled={!enabled} className="mt-1 block min-h-11 w-full min-w-0 rounded border border-gray-300 bg-white px-3 py-2 text-base">
             {MENTALITIES.map(mentality=><option key={mentality} value={mentality}>{MENTALITY_LABELS[mentality]}</option>)}
           </select>
           <span className="mt-2 block text-sm font-normal text-gray-600">{MENTALITY_DESCRIPTIONS[tactics.mentality]}</span>
         </label>
-        <label className="text-sm font-semibold text-gray-700">
+        <label className="min-w-0 text-sm font-semibold text-gray-700">
           Spillestil
           <select value={tactics.style} onChange={event=>setError(setTactics({...tactics,style:event.target.value as PlayStyle}))}
-            disabled={!enabled} className="mt-1 block w-full rounded border border-gray-300 bg-white px-3 py-2 text-base">
+            disabled={!enabled} className="mt-1 block min-h-11 w-full min-w-0 rounded border border-gray-300 bg-white px-3 py-2 text-base">
             {PLAY_STYLES.map(style=><option key={style} value={style}>{STYLE_LABELS[style]}</option>)}
           </select>
           <span className="mt-2 block text-sm font-normal text-gray-600">{STYLE_DESCRIPTIONS[tactics.style]}</span>

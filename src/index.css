@@ -90,3 +90,9 @@ button {
     overscroll-behavior-y: contain;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  button, .card-hover { transition: none; }
+  .card-hover:hover { transform: none; }
+}

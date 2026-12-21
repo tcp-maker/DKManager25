@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 
 interface ConfirmActionProps {
   label: string;
@@ -33,6 +33,16 @@ const ConfirmAction: React.FC<ConfirmActionProps> = ({
   const titleId = useId();
   const descriptionId = useId();
   const resolvedIsOpen = isOpen ?? internalIsOpen;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const previouslyOpen = useRef(false);
+
+  useEffect(() => {
+    const visible = resolvedIsOpen && !disabled;
+    if (visible && !previouslyOpen.current) cancelRef.current?.focus();
+    if (!visible && previouslyOpen.current && !disabled) triggerRef.current?.focus({preventScroll:true});
+    previouslyOpen.current = visible;
+  }, [resolvedIsOpen, disabled]);
 
   const handleOpenChange = (nextIsOpen: boolean) => {
     if (isOpen === undefined) {
@@ -68,6 +78,7 @@ const ConfirmAction: React.FC<ConfirmActionProps> = ({
   return (
     <div className="space-y-2">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => {
           if (disabled) return;
@@ -75,7 +86,7 @@ const ConfirmAction: React.FC<ConfirmActionProps> = ({
           handleOpenChange(!resolvedIsOpen);
         }}
         aria-expanded={resolvedIsOpen}
-        aria-controls={confirmationId}
+        aria-controls={resolvedIsOpen && !disabled ? confirmationId : undefined}
         disabled={disabled || isSubmitting}
         className={`w-full rounded px-4 py-3 font-bold transition disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500 ${buttonClassName}`}
       >
@@ -93,25 +104,34 @@ const ConfirmAction: React.FC<ConfirmActionProps> = ({
           aria-modal="false"
           aria-labelledby={titleId}
           aria-describedby={descriptionId}
+          onKeyDown={event => {
+            if (event.key === 'Escape' && !isSubmitting) {
+              event.preventDefault();
+              event.stopPropagation();
+              setError(null);
+              handleOpenChange(false);
+            }
+          }}
           className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-gray-800 shadow-sm"
         >
           <p id={titleId} className="font-semibold text-amber-900">Bekræft handling</p>
           <p id={descriptionId} className="mt-1">{confirmMessage}</p>
 
           {error && (
-            <p className="mt-3 rounded bg-red-100 px-3 py-2 text-red-700">{error}</p>
+            <p role="alert" className="mt-3 rounded bg-red-100 px-3 py-2 text-red-700">{error}</p>
           )}
 
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <div className="mt-4 flex flex-wrap gap-2">
             <button
               type="button"
               onClick={handleConfirm}
               disabled={disabled || isSubmitting}
-              className={`flex-1 rounded px-4 py-2 font-bold transition disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500 ${confirmButtonClassName}`}
+              className={`min-h-11 flex-1 basis-32 rounded px-4 py-2 font-bold transition disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500 ${confirmButtonClassName}`}
             >
               {isSubmitting ? 'Behandler…' : confirmLabel}
             </button>
             <button
+              ref={cancelRef}
               type="button"
               onClick={() => {
                 if (isSubmitting) return;
@@ -119,7 +139,7 @@ const ConfirmAction: React.FC<ConfirmActionProps> = ({
                 handleOpenChange(false);
               }}
               disabled={isSubmitting}
-              className="flex-1 rounded bg-white px-4 py-2 font-semibold text-gray-700 ring-1 ring-gray-300 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:bg-gray-100"
+              className="min-h-11 flex-1 basis-32 rounded bg-white px-4 py-2 font-semibold text-gray-700 ring-1 ring-gray-300 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:bg-gray-100"
             >
               Annuller
             </button>

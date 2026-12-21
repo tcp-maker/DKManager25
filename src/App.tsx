@@ -21,6 +21,7 @@ import { MIN_MATCH_SQUAD_SIZE } from './types/squads';
 import { buildLeagueStandings } from './data/leagues';
 import { getMovementLabel } from './data/promotion';
 import { resolveAppView, type AppView } from './lib/navigation';
+import { getMatchDayStage, MATCH_DAY_STATUS } from './lib/matchDay';
 
 const resolveViewFromLocation = (): AppView => {
   if (typeof window === 'undefined') {
@@ -35,6 +36,8 @@ const App: React.FC = () => {
   const [activeView, setActiveView] = useState<AppView>(resolveViewFromLocation);
   const [isResetConfirmationOpen, setIsResetConfirmationOpen] = useState(false);
   const [isRestartConfirmationOpen, setIsRestartConfirmationOpen] = useState(false);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const previousView = useRef(activeView);
   const startNewGameButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const selectedClub = gameState.selectedClub;
@@ -45,9 +48,13 @@ const App: React.FC = () => {
   const solvency = calculateClubSolvency(gameState.budget, calculateSquadValue(gameState.squad.players), gameState.economy.stadiumBookValue, gameState.economy.debt);
   const squadSize = Object.keys(gameState.squad.players).length;
   const isFirstMatch = gameState.season === 1 && gameState.week === 1;
-  const showSquadReadiness = (activeView === 'team' || activeView === 'transfers')
+  const matchDayStage = getMatchDayStage(gameState);
+  const matchDayStatus = matchDayStage === 'unavailable' ? null : MATCH_DAY_STATUS[matchDayStage];
+  const needsRecruitment = matchDayStage === 'recruit' || matchDayStage === 'cup-recruit';
+  const showSquadReadiness = ((activeView === 'team' || activeView === 'transfers')
     && !gameState.pendingMatch && !getCurrentWeekMatch(gameState)
-    && (isFirstMatch || squadSize < MIN_MATCH_SQUAD_SIZE);
+    && (isFirstMatch || squadSize < MIN_MATCH_SQUAD_SIZE))
+    || (needsRecruitment && ['matches','team','transfers'].includes(activeView));
   const leagueTable = useMemo(
     () => buildLeagueStandings(selectedClub, gameState.season, gameState.leagueMatches, gameState.leagueMembership),
     [selectedClub, gameState.season, gameState.leagueMatches, gameState.leagueMembership],
@@ -57,7 +64,7 @@ const App: React.FC = () => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const isTypingField = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
-      if (isTypingField) {
+      if (isTypingField || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) {
         return;
       }
 
@@ -107,15 +114,11 @@ const App: React.FC = () => {
         return;
       }
 
-      if (selectedClub && event.key.toLowerCase() === 'r') {
-        event.preventDefault();
-        setIsRestartConfirmationOpen(true);
-      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isBankrupt, careerComplete, selectedClub]);
+  }, [isBankrupt, careerComplete]);
 
   useEffect(() => {
     if (!isBankrupt) {
@@ -152,6 +155,17 @@ const App: React.FC = () => {
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
+  // A new main view should not inherit the previous view's scroll position.
+  // Leave the initial load alone, including restoration of a saved career.
+  useEffect(() => {
+    if (previousView.current === activeView) return;
+    previousView.current = activeView;
+    setIsResetConfirmationOpen(false);
+    setIsRestartConfirmationOpen(false);
+    mainRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [activeView]);
+
   const renderMainView = () => {
     switch (activeView) {
       case 'team':
@@ -163,7 +177,26 @@ const App: React.FC = () => {
       case 'stadium':
         return <StadiumView />;
       case 'club':
-        return <ClubView />;
+        return <><ClubView />
+          <details className="mt-6 rounded-lg border border-gray-200 bg-white p-4">
+            <summary className="cursor-pointer rounded py-2 font-semibold text-gray-700 focus-visible:ring-2 focus-visible:ring-blue-600">Spilindstillinger</summary>
+            <p className="mb-3 text-sm text-gray-600">Disse handlinger starter en ny karriere og sletter din aktuelle fremgang.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <ConfirmAction
+                label="Genstart klub" confirmLabel="Bekræft genstart"
+                confirmMessage="Genstart bevarer din valgte klub, men nulstiller sæson, økonomi og trup. Du starter igen med divisionens startbudget og uden spillere. Fortsæt?"
+                onConfirm={handleStartNewGame} isOpen={isRestartConfirmationOpen} onOpenChange={setIsRestartConfirmationOpen}
+                buttonClassName="bg-amber-700 hover:bg-amber-800 text-white" confirmButtonClassName="bg-amber-700 hover:bg-amber-800 text-white"
+              />
+              <ConfirmAction
+                label="Nulstil spil" confirmLabel="Bekræft nulstilling"
+                confirmMessage="Dette sletter din nuværende klub, sæson, ligastilling og gemte spiltilstand. Er du sikker på, at du vil starte forfra?"
+                onConfirm={handleResetGame} isOpen={isResetConfirmationOpen} onOpenChange={setIsResetConfirmationOpen}
+                buttonClassName="bg-red-700 hover:bg-red-800 text-white" confirmButtonClassName="bg-red-800 hover:bg-red-900 text-white"
+              />
+            </div>
+          </details>
+        </>;
       case 'economy':
         return <EconomyView />;
       case 'table':
@@ -193,7 +226,7 @@ const App: React.FC = () => {
         </p>
       )}
       {!selectedClub ? (
-        <SelectTeamView onSelectClub={club => { selectClub(club); setActiveView('team'); }} />
+        <SelectTeamView onSelectClub={club => { selectClub(club); setActiveView('team'); window.scrollTo({top:0,behavior:'instant'}); }} />
       ) : isBankrupt ? (
         <main className="flex min-h-screen items-center justify-center px-4 py-8">
           <section
@@ -242,46 +275,21 @@ const App: React.FC = () => {
         <CareerSummary state={gameState} onRestart={handleStartNewGame} onReset={handleResetGame} />
       ) : (
         <>
-          <nav aria-label="Hovedmenu" className="bg-blue-600 text-white p-4">
-            <div className="max-w-7xl mx-auto flex flex-wrap items-start gap-4">
-              <div className="flex flex-wrap gap-4">
-                <button type="button" onClick={() => setActiveView('team')} aria-current={activeView === 'team' ? 'page' : undefined} className={activeView === 'team' ? 'font-bold' : ''}>Trup</button>
-                <button type="button" onClick={() => setActiveView('transfers')} aria-current={activeView === 'transfers' ? 'page' : undefined} className={activeView === 'transfers' ? 'font-bold' : ''}>Transfer</button>
-                <button type="button" onClick={() => setActiveView('matches')} aria-current={activeView === 'matches' ? 'page' : undefined} className={activeView === 'matches' ? 'font-bold' : ''}>Kampe</button>
-                <button type="button" onClick={() => setActiveView('stadium')} aria-current={activeView === 'stadium' ? 'page' : undefined} className={activeView === 'stadium' ? 'font-bold' : ''}>Stadion</button>
-                <button type="button" onClick={() => setActiveView('club')} aria-current={activeView === 'club' ? 'page' : undefined} className={activeView === 'club' ? 'font-bold' : ''}>Klub</button>
-                <button type="button" onClick={() => setActiveView('economy')} aria-current={activeView === 'economy' ? 'page' : undefined} className={activeView === 'economy' ? 'font-bold' : ''}>Økonomi</button>
-                <button type="button" onClick={() => setActiveView('table')} aria-current={activeView === 'table' ? 'page' : undefined} className={activeView === 'table' ? 'font-bold' : ''}>Tabel</button>
-              </div>
-
-              <div className="w-full border-t border-blue-500 pt-3 sm:ml-auto sm:w-56 sm:border-l sm:border-t-0 sm:border-blue-500 sm:pl-4 sm:pt-0">
-                <ConfirmAction
-                  label="Genstart klub"
-                  confirmLabel="Bekræft genstart"
-                  confirmMessage="Genstart bevarer din valgte klub, men nulstiller sæson, økonomi og trup. Du starter igen med divisionens startbudget og uden spillere. Fortsæt?"
-                  onConfirm={handleStartNewGame}
-                  isOpen={isRestartConfirmationOpen}
-                  onOpenChange={setIsRestartConfirmationOpen}
-                  buttonClassName="bg-amber-600 hover:bg-amber-700 text-white"
-                  confirmButtonClassName="bg-amber-700 hover:bg-amber-800 text-white"
-                />
-                <ConfirmAction
-                  label="Nulstil spil"
-                  confirmLabel="Bekræft nulstilling"
-                  confirmMessage="Dette sletter din nuværende klub, sæson, ligastilling og gemte spiltilstand. Er du sikker på, at du vil starte forfra?"
-                  onConfirm={handleResetGame}
-                  isOpen={isResetConfirmationOpen}
-                  onOpenChange={setIsResetConfirmationOpen}
-                  buttonClassName="bg-red-700 hover:bg-red-800 text-white"
-                  confirmButtonClassName="bg-red-800 hover:bg-red-900 text-white"
-                />
-              </div>
+          <nav aria-label="Hovedmenu" className="bg-blue-700 px-3 py-2 text-white sm:px-4">
+            <div className="mx-auto grid max-w-7xl grid-cols-4 gap-1 sm:flex sm:flex-wrap">
+              {([['team','Trup'], ['transfers','Transfer'], ['matches','Kampe'], ['stadium','Stadion'], ['club','Klub'], ['economy','Økonomi'], ['table','Tabel']] as const).map(([view,label]) => (
+                <button key={view} type="button" onClick={() => setActiveView(view)}
+                  aria-current={activeView === view ? 'page' : undefined}
+                  className={`min-h-11 rounded-md px-2 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-white sm:px-4 sm:text-base ${activeView === view ? 'bg-white text-blue-800' : 'hover:bg-blue-800'}`}>
+                  {label}
+                </button>
+              ))}
             </div>
           </nav>
 
-          <main className="max-w-7xl mx-auto px-4 py-8">
+          <main ref={mainRef} tabIndex={-1} className="max-w-7xl mx-auto px-3 py-4 sm:px-4 sm:py-8 focus:outline-none">
             <section className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700" aria-label="Manageransættelse">
-              <span className="font-semibold">Manageransættelse · Sæson {gameState.season} af {MAX_CAREER_SEASONS}</span>
+              <span className="font-semibold">{selectedClub.name} · Sæson {gameState.season} af {MAX_CAREER_SEASONS}</span>
               <span>Uge {gameState.week}</span>
             </section>
             {gameState.week === 1 && divisionChanged && previousSeason && !isBankrupt && (
@@ -313,8 +321,15 @@ const App: React.FC = () => {
                 onOpenMatches={() => setActiveView('matches')}
               />
             )}
+            {activeView !== 'matches' && !showSquadReadiness && matchDayStatus && (
+              <section aria-label="Næste handling" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3">
+                <p className="text-sm font-semibold text-blue-950" role="status">{matchDayStatus.label}</p>
+                {activeView !== matchDayStatus.view && <button type="button" onClick={() => setActiveView(matchDayStatus.view)}
+                  className="min-h-11 rounded-md bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800">{matchDayStatus.action}</button>}
+              </section>
+            )}
             <div className={`grid gap-6 ${activeView !== 'team' && activeView !== 'club' && activeView !== 'economy' && activeView !== 'table' ? 'xl:grid-cols-[minmax(0,2.2fr)_minmax(320px,1fr)]' : ''}`}>
-              <div>{renderMainView()}</div>
+              <div className="min-w-0">{renderMainView()}</div>
 
               {activeView !== 'table' && activeView !== 'team' && activeView !== 'club' && activeView !== 'economy' && (
                 <aside className="xl:sticky xl:top-4 xl:self-start">

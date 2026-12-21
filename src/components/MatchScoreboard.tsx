@@ -35,7 +35,7 @@ const MatchScoreboard: React.FC<MatchScoreboardProps> = ({ match, selectedTeamId
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:gap-4 sm:p-4">
       {side(match.homeTeamId, match.homeTeamName, 'Hjemmehold')}
-      <div className="text-center">
+      <div className="min-w-0 max-w-[105px] text-center sm:max-w-none">
         <p className="whitespace-nowrap text-2xl font-extrabold tabular-nums text-slate-900 sm:text-4xl">
           {score ? `${score.homeGoals} – ${score.awayGoals}` : '–'}
         </p>

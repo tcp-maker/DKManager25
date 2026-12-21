@@ -15,11 +15,11 @@ export const PenaltyShootout:React.FC<{
   const suddenDeath=kicks.length>=10&&!score.done;
   return (
     <section className="mb-6 rounded-xl border border-emerald-300 bg-white p-3 sm:p-5" aria-labelledby="penalty-title">
-      <h3 id="penalty-title" className="text-xl font-bold">Del 2 · Straffesparkskonkurrence</h3>
-      <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-slate-900 p-3 text-white">
-        <p className="text-center text-sm font-bold">{clubName}</p>
+      <h3 id="penalty-title" tabIndex={-1} className="scroll-mt-3 text-xl font-bold focus:outline-none">Del 2 · Straffesparkskonkurrence</h3>
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-lg bg-slate-900 p-3 text-white">
+        <p className="break-words text-center text-sm font-bold">{clubName}</p>
         <p className="text-3xl font-bold tabular-nums">{score.user} – {score.opponent}</p>
-        <p className="text-center text-sm font-bold">{opponentName}</p>
+        <p className="break-words text-center text-sm font-bold">{opponentName}</p>
       </div>
       <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
         {[true,false].map(side=><div key={String(side)} className="flex flex-wrap gap-1" aria-label={side?'Dine spark':'Modstanderens spark'}>
