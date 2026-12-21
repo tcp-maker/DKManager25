@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCurrentWeekMatch, useGame } from './context/GameContext';
+import { getCareerWeekIndex } from './lib/academyRules';
 import CareerSummary from './components/CareerSummary';
 import { isCareerComplete, MAX_CAREER_SEASONS } from './lib/career';
 import SelectTeamView from './components/SelectTeamView';
@@ -285,6 +286,19 @@ const App: React.FC = () => {
               <section role="status" className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-blue-900">
                 <h2 className="font-bold">{getMovementLabel(previousSeason.leagueName, previousSeason.nextLeagueName!)}!</h2>
                 <p className="text-sm">Efter {previousSeason.finalPosition}. plads i {previousSeason.leagueName} spiller din klub nu i {selectedClub.league}. Trup, kasse, gæld og faciliteter følger med.</p>
+              </section>
+            )}
+            {gameState.academy.candidates.length>0 && gameState.academy.lastIntakeWeek===getCareerWeekIndex(gameState.season,gameState.week) && (
+              <section role="status" className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-blue-900">
+                <h2 className="font-bold">Nye akademitalenter</h2>
+                <p className="text-sm">{gameState.academy.candidates.length} talent(er) er klar til optagelse i seniortruppen.</p>
+                <button type="button" className="mt-2 rounded bg-blue-700 px-3 py-2 text-sm font-semibold text-white" onClick={()=>setActiveView('club')}>Åbn ungdomsakademiet</button>
+              </section>
+            )}
+            {gameState.week===1 && gameState.academy.lastRetirement?.season===gameState.season-1 && gameState.academy.lastRetirement.retiredPlayers.length>0 && (
+              <section role="status" className="mb-4 rounded-lg border border-gray-200 bg-white p-4 text-gray-900">
+                <h2 className="font-bold">Spillere har afsluttet karrieren</h2>
+                <p className="text-sm">{gameState.academy.lastRetirement.retiredPlayers.map(player=>player.name).join(', ')} er stoppet som aktive spillere. Nye spillere er tilgængelige på transfermarkedet.</p>
               </section>
             )}
             {showSquadReadiness && (

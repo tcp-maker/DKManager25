@@ -3,6 +3,7 @@ import type { EconomyPeriodSummary, EconomyState, EconomyTransaction, EconomyTra
 import type { Player, PlayerRole } from '../types/player';
 import type { Club } from '../types/clubs';
 import { getCoachSalary, type CoachLevel } from './coaches';
+import { getAcademyWeeklyCost, type AcademyLevel } from './academyRules';
 
 export type MatchEconomyResult = 'win' | 'draw' | 'loss' | 'none';
 
@@ -267,27 +268,29 @@ interface OperatingForecastInput {
   matchResult: MatchEconomyResult;
   principalRepayment?: number;
   coachLevel?: CoachLevel;
+  academyLevel?: AcademyLevel;
 }
 
 /** The same operating figures for the next settlement, the board and UI previews. */
 export const calculateOperatingForecast = ({
-  selectedClub, fanCount, fanMood, stadiumCapacity, players, cash, debt, stadiumBookValue, matchResult, principalRepayment = 0, coachLevel = 0,
+  selectedClub, fanCount, fanMood, stadiumCapacity, players, cash, debt, stadiumBookValue, matchResult, principalRepayment = 0, coachLevel = 0, academyLevel = 0,
 }: OperatingForecastInput) => {
   const ticketRevenue = calculateTicketRevenue(fanCount, stadiumCapacity);
   const sponsorIncome = calculateWeeklySponsorIncome(selectedClub, fanCount, fanMood, stadiumCapacity, matchResult);
   const wageBill = calculateSquadWageBill(players);
   const coachSalary = getCoachSalary(coachLevel);
   const totalWageBill = wageBill + coachSalary;
+  const academyCost = getAcademyWeeklyCost(academyLevel);
   const operationsCost = calculateWeeklyOperationsCost(selectedClub, fanCount, stadiumCapacity);
   const squadValue = calculateSquadValue(players);
   const solvency = calculateClubSolvency(cash, squadValue, stadiumBookValue, debt);
   const interestRate = WEEKLY_INTEREST_RATE;
   const interestCost = Math.round(debt * interestRate);
   const income = ticketRevenue + sponsorIncome;
-  const expenses = totalWageBill + operationsCost + interestCost + principalRepayment;
+  const expenses = totalWageBill + operationsCost + academyCost + interestCost + principalRepayment;
   const cashAfterSettlement = cash + income - expenses;
   const projectedSolvency = calculateClubSolvency(cashAfterSettlement, squadValue, stadiumBookValue, Math.max(0, debt - principalRepayment));
-  return { principalRepayment, ticketRevenue, sponsorIncome, wageBill, coachSalary, totalWageBill, operationsCost, squadValue, equity: solvency.equity,
+  return { principalRepayment, ticketRevenue, sponsorIncome, wageBill, coachSalary, totalWageBill, operationsCost, academyCost, squadValue, equity: solvency.equity,
     solvency, projectedSolvency, interestRate, interestCost, income, expenses, net: income - expenses, cashAfterSettlement, matchResult };
 };
 

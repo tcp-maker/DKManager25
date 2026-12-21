@@ -7,6 +7,7 @@ export type EconomyTransactionCategory =
   | 'player_purchase'
   | 'wages'
   | 'coach_wages'
+  | 'academy'
   | 'stadium_upgrade'
   | 'facility_upgrade'
   | 'operations'
@@ -71,6 +72,7 @@ export const ECONOMY_CATEGORY_LABELS: Record<EconomyTransactionCategory, string>
   player_purchase: 'Spillerkøb',
   wages: 'Spillerlønninger',
   coach_wages: 'Trænerløn',
+  academy: 'Ungdomsakademi',
   stadium_upgrade: 'Stadionudvidelse',
   facility_upgrade: 'Sportsfaciliteter',
   operations: 'Drift',

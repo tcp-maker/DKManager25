@@ -190,8 +190,13 @@ describe('weekly ASI development and season aging', () => {
       assert.equal(reserve.development?.remainder,10120);
       assert.equal(current.transferMarket[marketYoung.id].age,22);
       assert.equal(current.transferMarket[marketYoung.id].asi,60);
-      assert.equal(current.transferMarket[marketOld.id].age,42);
-      assert.equal(current.transferMarket[marketOld.id].asi,51);
+      // Retirement is now enforced at the next rollover when the old player
+      // reaches 40. The market replacement keeps the position count stable.
+      assert.equal(current.transferMarket[marketOld.id],undefined);
+      const replacement=Object.values(current.transferMarket).find(p=>p.id.startsWith('market-youth-'));
+      assert.ok(replacement);
+      assert.equal(replacement.primaryRole,marketOld.primaryRole);
+      assert.ok(replacement.age>=18&&replacement.age<=22);
       assert.equal(current.seasonHistory.length,3);
       assert.equal(current.leagueMatches.length,396);
       assert.equal(current.economy.transactionSequence,66*5);

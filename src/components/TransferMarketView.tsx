@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getAcademySaleWeeksRemaining } from '../lib/academy';
 import ConfirmAction from './ConfirmAction';
 import PlayerDetailsPanel from './PlayerDetailsPanel';
 import {
@@ -30,6 +31,7 @@ const TransferMarketView: React.FC = () => {
   // Konverter Record til Array
   const playerList = Object.values(gameState.squad.players);
   const isSquadFull = playerList.length >= MAX_SQUAD_SIZE;
+  const saleWeeks=(id:string)=>getAcademySaleWeeksRemaining(gameState.academy,id,gameState.season,gameState.week);
   const playersForSale = playerList.filter(p => p.isForSale);
   const squadPlayers = playerList.filter(p => !p.isForSale);
 
@@ -46,7 +48,8 @@ const TransferMarketView: React.FC = () => {
       return 'Spilleren findes ikke længere i truppen.';
     }
 
-    sellPlayer(playerId);
+    if (saleWeeks(playerId)>0) return `Talentet kan først sælges om ${saleWeeks(playerId)} uger.`;
+    if (!sellPlayer(playerId)) return 'Salget kunne ikke gennemføres.';
     setStatusMessage(`${player.name} blev solgt for ${player.value.toLocaleString('da-DK')} kr.`);
     return null;
   };
@@ -73,7 +76,7 @@ const TransferMarketView: React.FC = () => {
 
   const handleToggleSale = (playerId: string) => {
     const player = gameState.squad.players[playerId];
-    if (player) {
+    if (player && (player.isForSale || saleWeeks(playerId)===0)) {
       updatePlayer(playerId, {
         isForSale: !player.isForSale,
         askingPrice: !player.isForSale ? player.value : undefined
@@ -145,10 +148,12 @@ const TransferMarketView: React.FC = () => {
                     <h3 className="font-bold text-lg">{player.name}</h3>
                     <p className="text-sm text-gray-600">{ROLE_LABELS[player.primaryRole]} • {player.age} år • ASI: {player.asi}</p>
                     <p className="text-sm font-semibold text-green-600">Værdi: {player.value.toLocaleString('da-DK')} kr</p>
+                    {saleWeeks(player.id)>0 && <p className="text-xs font-medium text-gray-600">Akademitalent · salgsbinding: {saleWeeks(player.id)} uger</p>}
                   </div>
                   <button
+                    disabled={saleWeeks(player.id)>0}
                     onClick={() => handleToggleSale(player.id)}
-                    className="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded transition"
+                    className="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded transition disabled:bg-gray-300 disabled:text-gray-600 disabled:cursor-not-allowed"
                   >
                     Sælg
                   </button>
@@ -182,6 +187,8 @@ const TransferMarketView: React.FC = () => {
                           confirmLabel="Bekræft salg"
                           confirmMessage={`Sælg ${player.name} nu for ${player.value.toLocaleString('da-DK')} kr? Denne handling kan ikke fortrydes.`}
                           onConfirm={() => handleSellPlayer(player.id)}
+                          disabled={saleWeeks(player.id)>0}
+                          disabledMessage={`Salgsbinding: ${saleWeeks(player.id)} uger.`}
                           buttonClassName="bg-green-500 hover:bg-green-600 text-white"
                           confirmButtonClassName="bg-green-600 hover:bg-green-700 text-white"
                         />
