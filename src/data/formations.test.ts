@@ -4,9 +4,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import MatchView from '../components/MatchView';
 import { canChangeTactics,createNewClubGameState,finishRoundMatch,GameProvider,getMatchTacticalSetup,getUpcomingCupFixture,loadGameState,MATCH_DURATION_MS,startRoundMatch,useGame,type GameState } from '../context/GameContext';
-import { getSeasonFixtures,LEAGUES,simulateScore } from './leagues';
+import { getSeasonFixtures,LEAGUES,getMatchProbabilities,simulateScore } from './leagues';
 import { getTeamSquadRecord,SKILL_KEYS } from './players';
-import { DEFAULT_FORMATION,FORMATION_DEFINITIONS,FORMATIONS,getFormationRatingEffect,getFormationSlots,getPositionFit,MAX_FORMATION_RATING_BONUS,MIN_FORMATION_RATING_BONUS,recommendLineup,type Formation } from '../lib/formations';
+import { DEFAULT_FORMATION,FORMATION_DEFINITIONS,FORMATIONS,getFormationRatingEffect,getFormationAttackDefenseShift,getFormationSlots,getPositionFit,MAX_FORMATION_RATING_BONUS,MIN_FORMATION_RATING_BONUS,recommendLineup,type Formation } from '../lib/formations';
 import { DEFAULT_TACTICS,MENTALITIES,PLAY_STYLES,normalizeMatchTactics,TACTICAL_POSITIONS } from '../lib/tactics';
 import type { Player,PlayerSkills } from '../types/player';
 
@@ -95,6 +95,30 @@ describe('formation slots and assignment',()=>{
 });
 
 describe('formation-aware match engine and UI',()=>{
+  it('uses correctly occupied 4-4-2 with normal/varied tactics as the exact zero-effect match baseline',()=>{
+    assert.deepEqual(FORMATION_DEFINITIONS['4-4-2'].shape,[0,0,0]);
+    assert.equal(getFormationAttackDefenseShift('4-4-2'),0);
+    const initial=base(),players=perfect('4-4-2');
+    const state:GameState={...initial,formation:'4-4-2',tactics:DEFAULT_TACTICS,
+      squad:{clubId:club.id,players:Object.fromEntries(players.map(player=>[player.id,player]))},
+      startingLineup:players.map(player=>player.id)};
+    for(const isHome of [true,false])for(const opponentRating of [40,65,90]){
+      const fixture={...fixtures.find(f=>f.isHome===isHome)!,opponentRating};
+      const setup=getMatchTacticalSetup(state,fixture)!;
+      assert.equal(setup.snapshot.formationRatingBonus,0);
+      assert.equal(setup.snapshot.styleRatingBonus,0);
+      assert.equal(setup.modifiers.tacticalMentality?.mentality,'normal');
+      const {tacticalMentality:_,...noMentality}=setup.modifiers;
+      assert.deepEqual(getMatchProbabilities(setup.homeRating,setup.awayRating,setup.modifiers),
+        getMatchProbabilities(setup.homeRating,setup.awayRating,noMentality));
+      const startingLineup=[...state.startingLineup];
+      [startingLineup[0],startingLineup[9]]=[startingLineup[9],startingLineup[0]];
+      const misplaced=getMatchTacticalSetup({...state,startingLineup},fixture)!;
+      assert.ok(misplaced.snapshot.formationRatingBonus!<0);
+      assert.ok(misplaced.probabilities.win<setup.probabilities.win);
+    }
+  });
+
   it('validates 540 combinations of shape, mentality, style, venue and opponent strength against the score engine',()=>{
     const current=base();let combinations=0;
     for(const formation of FORMATIONS){

@@ -1,4 +1,4 @@
-import { calculateRoleScore, selectMatchSquad } from '../data/players';
+import { calculateRoleScore } from '../data/players';
 import type { Player, PlayerPosition, PlayerRole } from '../types/player';
 import type { TacticalPosition } from './tactics';
 
@@ -79,25 +79,25 @@ export const getFormationAttackDefenseShift=(formation:Formation)=>{
   return (attack-defense)*4;
 };
 
-/** Preserve the legacy 4-4-2 selection. Other shapes select by slot fit,
- * match priority and role-specific ability. A switch may pass only the
- * existing starters, so it never silently adds a reserve. */
-export const recommendLineup=(players:Player[],formation:Formation=DEFAULT_FORMATION,preservePlayers=false):string[]=>{
+/** Use the same slot-fit and role-specific ranking for every formation.
+ * A formation switch passes only the existing starters, so the
+ * recommendation never silently adds a reserve during the switch. */
+export const recommendLineup=(players:Player[],formation:Formation=DEFAULT_FORMATION):string[]=>{
   const positions=getFormationSlots(formation);
-  const remaining=formation===DEFAULT_FORMATION&&!preservePlayers?[...selectMatchSquad(players)]:[...players].sort((a,b)=>
+  const remaining=[...players].sort((a,b)=>
     (a.matchPriority??4)-(b.matchPriority??4)||b.asi-a.asi||a.name.localeCompare(b.name,'da-DK'));
   const lineup=positions.map(()=>'');
   const assign=(index:number,match:(player:Player)=>boolean)=>{
     if(lineup[index])return;
     const candidates=remaining.map((player,i)=>({player,i})).filter(({player})=>match(player));
-    if(formation!==DEFAULT_FORMATION||preservePlayers)candidates.sort((a,b)=>
+    candidates.sort((a,b)=>
       (a.player.matchPriority??4)-(b.player.matchPriority??4)||
       Math.max(...positions[index].roles.map(role=>calculateRoleScore(b.player,role)))-
       Math.max(...positions[index].roles.map(role=>calculateRoleScore(a.player,role)))||a.i-b.i);
     if(candidates.length)lineup[index]=remaining.splice(candidates[0].i,1)[0].id;
   };
   const order=positions.map((position,index)=>({position,index}));
-  if(formation!==DEFAULT_FORMATION||preservePlayers)order.sort((a,b)=>a.position.roles.length-b.position.roles.length||a.index-b.index);
+  order.sort((a,b)=>a.position.roles.length-b.position.roles.length||a.index-b.index);
   for(const fit of ['primary','secondary','position','out-of-position'] as const)
     order.forEach(({position,index})=>assign(index,player=>getPositionFit(player,position)===fit));
   return lineup;

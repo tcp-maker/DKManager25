@@ -933,7 +933,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     if(!isFormation(formation))return 'Vælg en gyldig formation.';
     if(!canChangeTactics(prev))return 'Formationen er låst indtil næste kamp.';
     if(formation!==prev.formation){
-      setGameState({...prev,formation,startingLineup:recommendLineup(getActiveMatchPlayers(prev),formation,true)});
+      setGameState({...prev,formation,startingLineup:recommendLineup(getActiveMatchPlayers(prev),formation)});
     }
     return null;
   };
