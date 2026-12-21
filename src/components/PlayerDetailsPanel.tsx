@@ -65,6 +65,7 @@ const PlayerDetailsPanel: React.FC<PlayerDetailsPanelProps> = ({ player, title =
         <h4 className="font-semibold text-gray-800">Spillerudvikling</h4>
         <p className="mt-1 text-sm text-gray-700">Aldersprofil: <strong>{signed(ageRate)} ASI-point pr. sæson</strong> ved grundniveau og fuld spilletid, før færdighedsgrænser.</p>
         <p className="mt-1 text-xs text-gray-600">Reserver får 60 % af positiv udvikling; træningsanlæg kan øge den med op til 40 %. Aldersbetinget tilbagegang gælder uanset spilletid.</p>
+        {player.age >= 32 && <p className="mt-1 text-xs text-gray-600">Efter 32 år falder markedsværdien ekstra ved sæsonskifte frem mod pensionering som 40-årig. Aftalt løn ændres ikke automatisk.</p>}
         {development && (
           <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
             <div><dt className="text-gray-600">ASI denne sæson</dt><dd className="font-semibold">{signed(player.asi - development.seasonStartAsi)}</dd></div>
