@@ -4,6 +4,7 @@ import type { SquadState } from '../types/squads';
 import { estimateWeeklySalary, getAgeSkillFactor } from '../lib/economy';
 import { isFiniteNumber } from '../lib/numbers';
 import { normalizePlayerDevelopment } from '../lib/developmentRules';
+import { RETIREMENT_AGE } from '../lib/academyRules';
 import { LEAGUES, getTeamById } from './leagues';
 import { INTERNET_ROSTERS_2025_26, ROSTER_SEASON, type InternetRosterPlayer, type RosterCoverage } from './rosters2526';
 
@@ -361,6 +362,11 @@ const calculateRoleScoreFromSkills = (skills: PlayerSkills, role: PlayerRole) =>
 export const calculateRoleScore = (player: Player, role: PlayerRole = player.primaryRole) =>
   calculateRoleScoreFromSkills(player.skills, role);
 
+/** Additional market-value factor for the remaining career after age 32.
+ * It does not change ability, training or the agreed weekly salary. */
+export const getRemainingCareerValueFactor = (age: number): number =>
+  Math.max(0, Math.min(1, (RETIREMENT_AGE - age) / (RETIREMENT_AGE - 32)));
+
 export const estimatePlayerValue = ({ age, primaryRole, skills, asi }: PlayerValueInput) => {
   const roleScore = calculateRoleScoreFromSkills(skills, primaryRole);
   const ageFactor = Math.max(0.82, 1.14 - Math.abs(age - 27) * 0.018);
@@ -371,7 +377,10 @@ export const estimatePlayerValue = ({ age, primaryRole, skills, asi }: PlayerVal
     skills.passing,
   ]) * 1200;
 
-  return roundToNearestTenThousand((asi * 7000 + roleScore * 5000 + developmentBonus) * ageFactor);
+  const baseValue = roundToNearestTenThousand((asi * 7000 + roleScore * 5000 + developmentBonus) * ageFactor);
+  // Apply to the rounded historical price so ages <= 32 retain the exact valuation
+  // and older players retain the exact approved percentage, to whole kroner.
+  return Math.round(baseValue * getRemainingCareerValueFactor(age));
 };
 
 export const getPlayerAreaStrengths = (player: Player): Omit<SquadStrength, 'overall'> => {
