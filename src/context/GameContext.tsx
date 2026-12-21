@@ -46,7 +46,6 @@ import {
   createDefaultEconomyState,
   createEconomyTransaction,
   getTransactionSequence,
-  trimTransactions,
   STADIUM_UPGRADE_COST,
   STADIUM_UPGRADE_SEATS,
 } from '../lib/economy';
@@ -56,6 +55,7 @@ import type { Club } from '../types/clubs';
 import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE, type SquadState } from '../types/squads';
 import { isFiniteNumber } from '../lib/numbers';
 import { clampFacilityLevel, getFacilityUpgradeCost, getMedicalMatchBonus, getTrainingMatchBonus, MEDICAL_FACILITY_COSTS, TRAINING_FACILITY_COSTS } from '../lib/facilities';
+import { compactEconomyJournal, getAccountingEntries, getArchivedTransactionCount, getIncompleteHistoryThroughSeason, normalizeArchivedWeeks } from '../lib/economyHistory';
 import { isCompletedCupHomeMatch } from '../lib/cupEconomy';
 import { applyLoanRepayment, getRepaymentPlan, normalizeLoanBalances } from '../lib/loans';
 import { getCoachMatchBonus, isCoachLevel, normalizeCoachLevel, type CoachLevel } from '../lib/coaches';
@@ -143,7 +143,6 @@ interface GameContextType {
 
 const GameContext = createContext<GameContextType | undefined>(undefined);
 
-const ECONOMY_TRANSACTION_LIMIT = 180;
 const VALID_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>([
   'ticket_sales',
   'cup_ticket_sales',
@@ -409,7 +408,7 @@ const normalizeTransactions = (transactions: unknown): EconomyTransaction[] => {
 };
 
 const reconcileGameState = (state: GameState): GameState => {
-  const trimmedTransactions = trimTransactions(state.economy.transactions, ECONOMY_TRANSACTION_LIMIT);
+  const journal = compactEconomyJournal(state.economy);
   // The floor uses historical construction cost, not the current purchase price.
   const stadiumBookValue = Math.max(
     state.economy.stadiumBookValue,
@@ -423,7 +422,7 @@ const reconcileGameState = (state: GameState): GameState => {
       trainingFacilityLevel:state.trainingFacilityLevel, medicalFacilityLevel:state.medicalFacilityLevel,
       debt: state.economy.debt, stadiumBookValue, matchResult: getWeeklyMatchResult(state), isHome: getCurrentFixture(state)?.isHome ?? false, principalRepayment: repayment.amount,
     });
-  const currentWeekOperatingTransactions = getCurrentWeekOperatingTransactions(trimmedTransactions, state.season, state.week);
+  const currentWeekOperatingTransactions = getCurrentWeekOperatingTransactions(getAccountingEntries(journal,state.season,state.week), state.season, state.week);
   const weeklyCashflow = currentWeekOperatingTransactions.length > 0
     ? calculatePeriodSummary(currentWeekOperatingTransactions, state.season, state.week).net
       - currentWeekOperatingTransactions.filter(t=>t.category==='ticket_sales'&&t.type==='income').reduce((sum,t)=>sum+t.amount,0)
@@ -438,7 +437,7 @@ const reconcileGameState = (state: GameState): GameState => {
     startingLineup: normalizeStartingLineup(state.startingLineup, state.squad.players),
     economy: {
       ...state.economy,
-      transactions: trimmedTransactions,
+      ...journal,
       stadiumBookValue,
       loanBalances: repayment.loans,
       preferredWeeklyRepayment: repayment.max > 0 ? state.economy.preferredWeeklyRepayment : null,
@@ -465,6 +464,11 @@ const normalizeEconomyState = (
     ? rawEconomy as Partial<EconomyState>
     : null;
   const transactions = normalizeTransactions(parsedEconomy?.transactions);
+  const archivedWeeks = normalizeArchivedWeeks(parsedEconomy?.archivedWeeks);
+  const transactionSequence = Math.max(getTransactionSequence(transactions, parsedEconomy?.transactionSequence),
+    transactions.length+getArchivedTransactionCount(archivedWeeks));
+  const historyIncompleteThroughSeason = getIncompleteHistoryThroughSeason(
+    {transactions,archivedWeeks,transactionSequence},parsedEconomy?.historyIncompleteThroughSeason,state.season,state.week);
   const stadiumBookValue = isSafeInteger(parsedEconomy?.stadiumBookValue) && parsedEconomy.stadiumBookValue > 0
     ? parsedEconomy.stadiumBookValue
     : calculateStadiumBookValue(state.selectedClub, state.stadiumCapacity);
@@ -475,7 +479,9 @@ const normalizeEconomyState = (
   return {
     ...fallbackEconomy,
     transactions,
-    transactionSequence: getTransactionSequence(transactions, parsedEconomy?.transactionSequence),
+    archivedWeeks,
+    transactionSequence,
+    historyIncompleteThroughSeason,
     debt,
     loanBalances: normalizeLoanBalances(debt, parsedEconomy?.loanBalances),
     preferredWeeklyRepayment: debt > 0 && isSafeInteger(parsedEconomy?.preferredWeeklyRepayment) && parsedEconomy.preferredWeeklyRepayment > 0
@@ -1226,11 +1232,10 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         .filter(transaction => transaction.type === 'expense')
         .reduce((sum, transaction) => sum + transaction.amount, 0);
       const updatedBudget = prev.budget + totalIncome - totalExpenses;
-      const combinedTransactions = trimTransactions(
-        [...prev.economy.transactions, ...newTransactions],
-        ECONOMY_TRANSACTION_LIMIT,
-      );
-      const lastWeekSummary = calculatePeriodSummary(combinedTransactions, prev.season, prev.week);
+      const combinedTransactions = [...prev.economy.transactions, ...newTransactions];
+      const lastWeekSummary = calculatePeriodSummary(
+        getAccountingEntries({transactions:combinedTransactions,archivedWeeks:prev.economy.archivedWeeks},prev.season,prev.week),
+        prev.season, prev.week);
       const completedWeekEquity = calculateEquity(
         updatedBudget,
         squadValue,

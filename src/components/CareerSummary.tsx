@@ -4,6 +4,7 @@ import { getCareerSummary, MAX_CAREER_SEASONS } from '../lib/career';
 import { calculateClubSolvency, calculateSquadValue, formatCurrency } from '../lib/economy';
 import ConfirmAction from './ConfirmAction';
 import TeamBadge from './TeamBadge';
+import SeasonAccountsTable from './SeasonAccountsTable';
 
 interface CareerSummaryProps {
   state: GameState;
@@ -57,6 +58,7 @@ const CareerSummary: React.FC<CareerSummaryProps> = ({ state, onRestart, onReset
           ))}
         </dl>
         <p className="mt-3 text-xs text-gray-600">Sportslige resultater er baseret på den gemte kamp- og sæsonhistorik.</p>
+        <SeasonAccountsTable state={state}/>
         <div className="mt-6 space-y-3">
           <ConfirmAction label="Ny karriere i samme klub" confirmLabel="Bekræft ny karriere" confirmMessage="Din afsluttede karriere erstattes af en ny ansættelse fra sæson 1. Fortsæt?" onConfirm={onRestart} />
           <ConfirmAction label="Vælg en anden klub" confirmLabel="Bekræft klubvalg" confirmMessage="Din afsluttede karriere slettes, så du kan begynde en ny. Fortsæt?" onConfirm={onReset} buttonClassName="bg-gray-700 hover:bg-gray-800 text-white" />

@@ -119,6 +119,8 @@ export const createDefaultEconomyState = (
   loanBalances: [],
   preferredWeeklyRepayment: null,
   transactions: [],
+  archivedWeeks: [],
+  historyIncompleteThroughSeason: 0,
   transactionSequence: 0,
   stadiumBookValue: calculateStadiumBookValue(selectedClub, stadiumCapacity),
   weeklyInterestRate: WEEKLY_INTEREST_RATE,
