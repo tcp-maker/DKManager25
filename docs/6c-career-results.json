@@ -1,0 +1,3938 @@
+{
+  "baselineCode": "e9937a35758646b89269c4e6d05d6ee18c255444",
+  "note": "Deterministic policy scenarios; 12 baseline seed A, 4 baseline seed B, 4 uniform recommendation paired seed A. Baseline results were measured before the recommendation correction. Three host-memory interruptions were rerun successfully; only finished runs counted. No test cash injected.",
+  "formationAudit": {
+    "betterLegacy": 6,
+    "betterCurrent": 242,
+    "equal": 40,
+    "meanExpectedPointsDelta": 0.011147916666666665,
+    "roleLegacy": 2,
+    "roleCurrent": 0,
+    "slots": 528,
+    "changed": 47,
+    "bestOld": {
+      "4-4-2": 7,
+      "5-3-2": 79,
+      "3-5-2": 149,
+      "4-1-2-1-2": 0,
+      "4-3-3": 53,
+      "4-2-3-1": 0
+    },
+    "bestCurrent": {
+      "4-4-2": 52,
+      "5-3-2": 66,
+      "3-5-2": 123,
+      "4-1-2-1-2": 0,
+      "4-3-3": 47,
+      "4-2-3-1": 0
+    }
+  },
+  "groups": {
+    "referenceA": [
+      {
+        "club": "FC København",
+        "division": "Superliga",
+        "strategy": "aggressive",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "Superliga",
+        "cash": 91871677,
+        "minCash": -17059421,
+        "maxDebt": 50907725,
+        "negativeWeeks": 196,
+        "finalDebt": 0,
+        "equity": 119711677,
+        "loanTotal": 343716330,
+        "interest": 32809273,
+        "pokal": 9150000,
+        "gate": 25372500,
+        "operating": 110877927,
+        "win": 225,
+        "draw": 90,
+        "loss": 125,
+        "fans": 10850,
+        "stadium": 10500,
+        "players": 16,
+        "lastSeasonNet": 12488769,
+        "transactions": 4218,
+        "archivedWeeks": 422,
+        "peakBytes": 1841577,
+        "peakUtf16": 3664554,
+        "seed": "A",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 55,
+        "shootouts": 9,
+        "penaltyKicks": 114,
+        "academySignings": 16,
+        "retired": 18,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 0,
+          "5-3-2": 0,
+          "3-5-2": 3,
+          "4-1-2-1-2": 0,
+          "4-3-3": 492,
+          "4-2-3-1": 0
+        },
+        "shapeBest": {
+          "4-4-2": 6,
+          "5-3-2": 0,
+          "3-5-2": 2,
+          "4-1-2-1-2": 0,
+          "4-3-3": 487,
+          "4-2-3-1": 0
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 495,
+          "central": 0,
+          "press": 0,
+          "counter": 0
+        },
+        "formationEffect": 110.15000000000019,
+        "styleEffect": 406.9999999999983,
+        "expectedPoints": 807.5996875000004,
+        "expected442": 794.7248125,
+        "rolePenaltySlots": 2,
+        "totalSlots": 5445,
+        "cupTitles": 3,
+        "championships": 10,
+        "promotions": 1,
+        "relegations": 1,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "Superliga",
+            "position": 1,
+            "points": 44
+          },
+          {
+            "season": 2,
+            "division": "Superliga",
+            "position": 1,
+            "points": 42
+          },
+          {
+            "season": 3,
+            "division": "Superliga",
+            "position": 12,
+            "points": 23
+          },
+          {
+            "season": 4,
+            "division": "1. division",
+            "position": 4,
+            "points": 33
+          },
+          {
+            "season": 5,
+            "division": "1. division",
+            "position": 1,
+            "points": 41
+          },
+          {
+            "season": 6,
+            "division": "Superliga",
+            "position": 1,
+            "points": 36
+          },
+          {
+            "season": 7,
+            "division": "Superliga",
+            "position": 6,
+            "points": 32
+          },
+          {
+            "season": 8,
+            "division": "Superliga",
+            "position": 1,
+            "points": 45
+          },
+          {
+            "season": 9,
+            "division": "Superliga",
+            "position": 1,
+            "points": 42
+          },
+          {
+            "season": 10,
+            "division": "Superliga",
+            "position": 6,
+            "points": 31
+          },
+          {
+            "season": 11,
+            "division": "Superliga",
+            "position": 3,
+            "points": 37
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 1,
+            "points": 44
+          },
+          {
+            "season": 13,
+            "division": "Superliga",
+            "position": 1,
+            "points": 46
+          },
+          {
+            "season": 14,
+            "division": "Superliga",
+            "position": 2,
+            "points": 36
+          },
+          {
+            "season": 15,
+            "division": "Superliga",
+            "position": 1,
+            "points": 42
+          },
+          {
+            "season": 16,
+            "division": "Superliga",
+            "position": 3,
+            "points": 37
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 1,
+            "points": 40
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 3,
+            "points": 41
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 7,
+            "points": 31
+          },
+          {
+            "season": 20,
+            "division": "Superliga",
+            "position": 1,
+            "points": 42
+          }
+        ],
+        "lineupMode": "legacy442"
+      },
+      {
+        "club": "FC København",
+        "division": "Superliga",
+        "strategy": "balanced",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "Superliga",
+        "cash": 132820100,
+        "minCash": 3180450,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 147720100,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 5850000,
+        "gate": 13590000,
+        "operating": 147485100,
+        "win": 185,
+        "draw": 99,
+        "loss": 156,
+        "fans": 8320,
+        "stadium": 8000,
+        "players": 7,
+        "lastSeasonNet": 13917400,
+        "transactions": 3386,
+        "archivedWeeks": 416,
+        "peakBytes": 1871436,
+        "peakUtf16": 3721412,
+        "seed": "A",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 49,
+        "shootouts": 12,
+        "penaltyKicks": 138,
+        "academySignings": 7,
+        "retired": 29,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 0,
+          "5-3-2": 5,
+          "3-5-2": 184,
+          "4-1-2-1-2": 14,
+          "4-3-3": 264,
+          "4-2-3-1": 22
+        },
+        "shapeBest": {
+          "4-4-2": 0,
+          "5-3-2": 5,
+          "3-5-2": 182.5,
+          "4-1-2-1-2": 14,
+          "4-3-3": 265,
+          "4-2-3-1": 22.5
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 459,
+          "central": 0,
+          "press": 0,
+          "counter": 30
+        },
+        "formationEffect": -239.18000000000006,
+        "styleEffect": 353.8900000000033,
+        "expectedPoints": 674.2144000000002,
+        "expected442": 664.7492500000002,
+        "rolePenaltySlots": 177,
+        "totalSlots": 5379,
+        "cupTitles": 2,
+        "championships": 0,
+        "promotions": 3,
+        "relegations": 3,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "Superliga",
+            "position": 3,
+            "points": 37
+          },
+          {
+            "season": 2,
+            "division": "Superliga",
+            "position": 4,
+            "points": 36
+          },
+          {
+            "season": 3,
+            "division": "Superliga",
+            "position": 12,
+            "points": 20
+          },
+          {
+            "season": 4,
+            "division": "1. division",
+            "position": 8,
+            "points": 28
+          },
+          {
+            "season": 5,
+            "division": "1. division",
+            "position": 4,
+            "points": 35
+          },
+          {
+            "season": 6,
+            "division": "1. division",
+            "position": 12,
+            "points": 24
+          },
+          {
+            "season": 7,
+            "division": "2. division",
+            "position": 11,
+            "points": 24
+          },
+          {
+            "season": 8,
+            "division": "3. division",
+            "position": 1,
+            "points": 47
+          },
+          {
+            "season": 9,
+            "division": "2. division",
+            "position": 2,
+            "points": 38
+          },
+          {
+            "season": 10,
+            "division": "1. division",
+            "position": 3,
+            "points": 37
+          },
+          {
+            "season": 11,
+            "division": "1. division",
+            "position": 10,
+            "points": 24
+          },
+          {
+            "season": 12,
+            "division": "1. division",
+            "position": 6,
+            "points": 29
+          },
+          {
+            "season": 13,
+            "division": "1. division",
+            "position": 3,
+            "points": 38
+          },
+          {
+            "season": 14,
+            "division": "1. division",
+            "position": 4,
+            "points": 34
+          },
+          {
+            "season": 15,
+            "division": "1. division",
+            "position": 6,
+            "points": 31
+          },
+          {
+            "season": 16,
+            "division": "1. division",
+            "position": 1,
+            "points": 41
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 6,
+            "points": 30
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 3,
+            "points": 33
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 10,
+            "points": 27
+          },
+          {
+            "season": 20,
+            "division": "Superliga",
+            "position": 2,
+            "points": 41
+          }
+        ],
+        "lineupMode": "legacy442"
+      },
+      {
+        "club": "FC København",
+        "division": "Superliga",
+        "strategy": "cautious",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "2. division",
+        "cash": 156867400,
+        "minCash": 8425200,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 175219900,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 3200000,
+        "gate": 13687500,
+        "operating": 167557400,
+        "win": 161,
+        "draw": 111,
+        "loss": 168,
+        "fans": 7000,
+        "stadium": 8000,
+        "players": 11,
+        "lastSeasonNet": 10444500,
+        "transactions": 2059,
+        "archivedWeeks": 401,
+        "peakBytes": 1793367,
+        "peakUtf16": 3566904,
+        "seed": "A",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 40,
+        "shootouts": 11,
+        "penaltyKicks": 136,
+        "academySignings": 0,
+        "retired": 20,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 9,
+          "5-3-2": 458,
+          "3-5-2": 0,
+          "4-1-2-1-2": 0,
+          "4-3-3": 0,
+          "4-2-3-1": 13
+        },
+        "shapeBest": {
+          "4-4-2": 7,
+          "5-3-2": 445,
+          "3-5-2": 0,
+          "4-1-2-1-2": 24,
+          "4-3-3": 0,
+          "4-2-3-1": 4
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 115,
+          "central": 116,
+          "press": 57,
+          "counter": 192
+        },
+        "formationEffect": -677.7700000000001,
+        "styleEffect": 188.14999999999958,
+        "expectedPoints": 600.3313550000007,
+        "expected442": 592.7766949999999,
+        "rolePenaltySlots": 458,
+        "totalSlots": 5280,
+        "cupTitles": 0,
+        "championships": 0,
+        "promotions": 3,
+        "relegations": 5,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "Superliga",
+            "position": 6,
+            "points": 31
+          },
+          {
+            "season": 2,
+            "division": "Superliga",
+            "position": 4,
+            "points": 36
+          },
+          {
+            "season": 3,
+            "division": "Superliga",
+            "position": 10,
+            "points": 25
+          },
+          {
+            "season": 4,
+            "division": "Superliga",
+            "position": 11,
+            "points": 21
+          },
+          {
+            "season": 5,
+            "division": "1. division",
+            "position": 4,
+            "points": 33
+          },
+          {
+            "season": 6,
+            "division": "1. division",
+            "position": 10,
+            "points": 28
+          },
+          {
+            "season": 7,
+            "division": "1. division",
+            "position": 2,
+            "points": 38
+          },
+          {
+            "season": 8,
+            "division": "Superliga",
+            "position": 5,
+            "points": 31
+          },
+          {
+            "season": 9,
+            "division": "Superliga",
+            "position": 10,
+            "points": 27
+          },
+          {
+            "season": 10,
+            "division": "Superliga",
+            "position": 5,
+            "points": 32
+          },
+          {
+            "season": 11,
+            "division": "Superliga",
+            "position": 11,
+            "points": 26
+          },
+          {
+            "season": 12,
+            "division": "1. division",
+            "position": 2,
+            "points": 37
+          },
+          {
+            "season": 13,
+            "division": "Superliga",
+            "position": 4,
+            "points": 32
+          },
+          {
+            "season": 14,
+            "division": "Superliga",
+            "position": 12,
+            "points": 18
+          },
+          {
+            "season": 15,
+            "division": "1. division",
+            "position": 2,
+            "points": 41
+          },
+          {
+            "season": 16,
+            "division": "Superliga",
+            "position": 8,
+            "points": 27
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 6,
+            "points": 31
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 12,
+            "points": 21
+          },
+          {
+            "season": 19,
+            "division": "1. division",
+            "position": 11,
+            "points": 22
+          },
+          {
+            "season": 20,
+            "division": "2. division",
+            "position": 3,
+            "points": 37
+          }
+        ],
+        "lineupMode": "legacy442"
+      },
+      {
+        "club": "AaB",
+        "division": "1. division",
+        "strategy": "aggressive",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "Superliga",
+        "cash": 33055771,
+        "minCash": -15053632,
+        "maxDebt": 21329381,
+        "negativeWeeks": 355,
+        "finalDebt": 0,
+        "equity": 60925771,
+        "loanTotal": 110732715,
+        "interest": 10569929,
+        "pokal": 4800000,
+        "gate": 10659000,
+        "operating": 53485771,
+        "win": 228,
+        "draw": 82,
+        "loss": 130,
+        "fans": 10820,
+        "stadium": 10500,
+        "players": 17,
+        "lastSeasonNet": 15940558,
+        "transactions": 4150,
+        "archivedWeeks": 422,
+        "peakBytes": 1785189,
+        "peakUtf16": 3557732,
+        "seed": "A",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 44,
+        "shootouts": 8,
+        "penaltyKicks": 84,
+        "academySignings": 17,
+        "retired": 18,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 0,
+          "5-3-2": 0,
+          "3-5-2": 5,
+          "4-1-2-1-2": 4,
+          "4-3-3": 475,
+          "4-2-3-1": 0
+        },
+        "shapeBest": {
+          "4-4-2": 4,
+          "5-3-2": 0,
+          "3-5-2": 5,
+          "4-1-2-1-2": 4,
+          "4-3-3": 471,
+          "4-2-3-1": 0
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 409,
+          "central": 14,
+          "press": 61,
+          "counter": 0
+        },
+        "formationEffect": -268.9100000000001,
+        "styleEffect": 405.86999999999813,
+        "expectedPoints": 800.3436575,
+        "expected442": 783.5351899999993,
+        "rolePenaltySlots": 321,
+        "totalSlots": 5324,
+        "cupTitles": 1,
+        "championships": 7,
+        "promotions": 1,
+        "relegations": 0,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "1. division",
+            "position": 4,
+            "points": 35
+          },
+          {
+            "season": 2,
+            "division": "1. division",
+            "position": 1,
+            "points": 42
+          },
+          {
+            "season": 3,
+            "division": "Superliga",
+            "position": 2,
+            "points": 38
+          },
+          {
+            "season": 4,
+            "division": "Superliga",
+            "position": 3,
+            "points": 36
+          },
+          {
+            "season": 5,
+            "division": "Superliga",
+            "position": 4,
+            "points": 32
+          },
+          {
+            "season": 6,
+            "division": "Superliga",
+            "position": 3,
+            "points": 38
+          },
+          {
+            "season": 7,
+            "division": "Superliga",
+            "position": 5,
+            "points": 32
+          },
+          {
+            "season": 8,
+            "division": "Superliga",
+            "position": 1,
+            "points": 41
+          },
+          {
+            "season": 9,
+            "division": "Superliga",
+            "position": 6,
+            "points": 31
+          },
+          {
+            "season": 10,
+            "division": "Superliga",
+            "position": 3,
+            "points": 36
+          },
+          {
+            "season": 11,
+            "division": "Superliga",
+            "position": 1,
+            "points": 40
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 3,
+            "points": 36
+          },
+          {
+            "season": 13,
+            "division": "Superliga",
+            "position": 1,
+            "points": 43
+          },
+          {
+            "season": 14,
+            "division": "Superliga",
+            "position": 2,
+            "points": 40
+          },
+          {
+            "season": 15,
+            "division": "Superliga",
+            "position": 1,
+            "points": 44
+          },
+          {
+            "season": 16,
+            "division": "Superliga",
+            "position": 1,
+            "points": 46
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 6,
+            "points": 30
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 1,
+            "points": 46
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 5,
+            "points": 34
+          },
+          {
+            "season": 20,
+            "division": "Superliga",
+            "position": 1,
+            "points": 46
+          }
+        ],
+        "lineupMode": "legacy442"
+      },
+      {
+        "club": "AaB",
+        "division": "1. division",
+        "strategy": "balanced",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "Superliga",
+        "cash": 157280200,
+        "minCash": 2271250,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 174800200,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 3700000,
+        "gate": 10927500,
+        "operating": 169737700,
+        "win": 193,
+        "draw": 104,
+        "loss": 143,
+        "fans": 9030,
+        "stadium": 8000,
+        "players": 11,
+        "lastSeasonNet": 14952400,
+        "transactions": 3342,
+        "archivedWeeks": 417,
+        "peakBytes": 1764104,
+        "peakUtf16": 3514946,
+        "seed": "A",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 40,
+        "shootouts": 10,
+        "penaltyKicks": 99,
+        "academySignings": 8,
+        "retired": 19,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 0,
+          "5-3-2": 11,
+          "3-5-2": 46,
+          "4-1-2-1-2": 113,
+          "4-3-3": 285,
+          "4-2-3-1": 25
+        },
+        "shapeBest": {
+          "4-4-2": 0,
+          "5-3-2": 10.5,
+          "3-5-2": 43,
+          "4-1-2-1-2": 114,
+          "4-3-3": 286,
+          "4-2-3-1": 26.5
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 254,
+          "central": 151,
+          "press": 70,
+          "counter": 5
+        },
+        "formationEffect": -449.4100000000003,
+        "styleEffect": 275.40000000000083,
+        "expectedPoints": 689.9289500000002,
+        "expected442": 682.3179500000001,
+        "rolePenaltySlots": 340,
+        "totalSlots": 5280,
+        "cupTitles": 1,
+        "championships": 2,
+        "promotions": 2,
+        "relegations": 1,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "1. division",
+            "position": 7,
+            "points": 30
+          },
+          {
+            "season": 2,
+            "division": "1. division",
+            "position": 4,
+            "points": 34
+          },
+          {
+            "season": 3,
+            "division": "1. division",
+            "position": 2,
+            "points": 41
+          },
+          {
+            "season": 4,
+            "division": "Superliga",
+            "position": 3,
+            "points": 36
+          },
+          {
+            "season": 5,
+            "division": "Superliga",
+            "position": 5,
+            "points": 33
+          },
+          {
+            "season": 6,
+            "division": "Superliga",
+            "position": 4,
+            "points": 34
+          },
+          {
+            "season": 7,
+            "division": "Superliga",
+            "position": 7,
+            "points": 30
+          },
+          {
+            "season": 8,
+            "division": "Superliga",
+            "position": 2,
+            "points": 38
+          },
+          {
+            "season": 9,
+            "division": "Superliga",
+            "position": 6,
+            "points": 30
+          },
+          {
+            "season": 10,
+            "division": "Superliga",
+            "position": 1,
+            "points": 42
+          },
+          {
+            "season": 11,
+            "division": "Superliga",
+            "position": 8,
+            "points": 28
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 3,
+            "points": 41
+          },
+          {
+            "season": 13,
+            "division": "Superliga",
+            "position": 1,
+            "points": 42
+          },
+          {
+            "season": 14,
+            "division": "Superliga",
+            "position": 5,
+            "points": 30
+          },
+          {
+            "season": 15,
+            "division": "Superliga",
+            "position": 12,
+            "points": 25
+          },
+          {
+            "season": 16,
+            "division": "1. division",
+            "position": 1,
+            "points": 38
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 4,
+            "points": 33
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 2,
+            "points": 40
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 6,
+            "points": 31
+          },
+          {
+            "season": 20,
+            "division": "Superliga",
+            "position": 7,
+            "points": 27
+          }
+        ],
+        "lineupMode": "legacy442"
+      },
+      {
+        "club": "AaB",
+        "division": "1. division",
+        "strategy": "cautious",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "Superliga",
+        "cash": 200063500,
+        "minCash": 5393200,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 219007250,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 5500000,
+        "gate": 23433000,
+        "operating": 209741000,
+        "win": 180,
+        "draw": 115,
+        "loss": 145,
+        "fans": 8450,
+        "stadium": 8000,
+        "players": 11,
+        "lastSeasonNet": 16096200,
+        "transactions": 2068,
+        "archivedWeeks": 402,
+        "peakBytes": 1769239,
+        "peakUtf16": 3524910,
+        "seed": "A",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 49,
+        "shootouts": 15,
+        "penaltyKicks": 157,
+        "academySignings": 0,
+        "retired": 14,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 0,
+          "5-3-2": 489,
+          "3-5-2": 0,
+          "4-1-2-1-2": 0,
+          "4-3-3": 0,
+          "4-2-3-1": 0
+        },
+        "shapeBest": {
+          "4-4-2": 0,
+          "5-3-2": 486,
+          "3-5-2": 0,
+          "4-1-2-1-2": 1,
+          "4-3-3": 2,
+          "4-2-3-1": 0
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 181,
+          "central": 0,
+          "press": 203,
+          "counter": 105
+        },
+        "formationEffect": -646.1399999999999,
+        "styleEffect": 184.09000000000074,
+        "expectedPoints": 632.0116249999994,
+        "expected442": 624.4367375000004,
+        "rolePenaltySlots": 489,
+        "totalSlots": 5379,
+        "cupTitles": 1,
+        "championships": 3,
+        "promotions": 1,
+        "relegations": 0,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "1. division",
+            "position": 10,
+            "points": 26
+          },
+          {
+            "season": 2,
+            "division": "1. division",
+            "position": 9,
+            "points": 28
+          },
+          {
+            "season": 3,
+            "division": "1. division",
+            "position": 7,
+            "points": 30
+          },
+          {
+            "season": 4,
+            "division": "1. division",
+            "position": 1,
+            "points": 40
+          },
+          {
+            "season": 5,
+            "division": "Superliga",
+            "position": 4,
+            "points": 39
+          },
+          {
+            "season": 6,
+            "division": "Superliga",
+            "position": 3,
+            "points": 36
+          },
+          {
+            "season": 7,
+            "division": "Superliga",
+            "position": 5,
+            "points": 34
+          },
+          {
+            "season": 8,
+            "division": "Superliga",
+            "position": 1,
+            "points": 39
+          },
+          {
+            "season": 9,
+            "division": "Superliga",
+            "position": 7,
+            "points": 31
+          },
+          {
+            "season": 10,
+            "division": "Superliga",
+            "position": 1,
+            "points": 39
+          },
+          {
+            "season": 11,
+            "division": "Superliga",
+            "position": 6,
+            "points": 30
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 9,
+            "points": 28
+          },
+          {
+            "season": 13,
+            "division": "Superliga",
+            "position": 8,
+            "points": 27
+          },
+          {
+            "season": 14,
+            "division": "Superliga",
+            "position": 2,
+            "points": 34
+          },
+          {
+            "season": 15,
+            "division": "Superliga",
+            "position": 4,
+            "points": 33
+          },
+          {
+            "season": 16,
+            "division": "Superliga",
+            "position": 10,
+            "points": 23
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 1,
+            "points": 39
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 6,
+            "points": 34
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 9,
+            "points": 28
+          },
+          {
+            "season": 20,
+            "division": "Superliga",
+            "position": 2,
+            "points": 37
+          }
+        ],
+        "lineupMode": "legacy442"
+      },
+      {
+        "club": "Næstved BK",
+        "division": "2. division",
+        "strategy": "aggressive",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "Superliga",
+        "cash": 11164050,
+        "minCash": -12211998,
+        "maxDebt": 10167897,
+        "negativeWeeks": 359,
+        "finalDebt": 0,
+        "equity": 34749050,
+        "loanTotal": 90613524,
+        "interest": 8649450,
+        "pokal": 7350000,
+        "gate": 11017500,
+        "operating": 29554050,
+        "win": 215,
+        "draw": 95,
+        "loss": 130,
+        "fans": 10300,
+        "stadium": 8000,
+        "players": 17,
+        "lastSeasonNet": 10842950,
+        "transactions": 3943,
+        "archivedWeeks": 422,
+        "peakBytes": 1863925,
+        "peakUtf16": 3707558,
+        "seed": "A",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 54,
+        "shootouts": 15,
+        "penaltyKicks": 178,
+        "academySignings": 17,
+        "retired": 17,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 0,
+          "5-3-2": 0,
+          "3-5-2": 52,
+          "4-1-2-1-2": 0,
+          "4-3-3": 442,
+          "4-2-3-1": 0
+        },
+        "shapeBest": {
+          "4-4-2": 5,
+          "5-3-2": 0,
+          "3-5-2": 49,
+          "4-1-2-1-2": 0,
+          "4-3-3": 440,
+          "4-2-3-1": 0
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 494,
+          "central": 0,
+          "press": 0,
+          "counter": 0
+        },
+        "formationEffect": -321.5599999999997,
+        "styleEffect": 452.34999999999707,
+        "expectedPoints": 792.2398475000002,
+        "expected442": 778.1330974999998,
+        "rolePenaltySlots": 177,
+        "totalSlots": 5434,
+        "cupTitles": 2,
+        "championships": 4,
+        "promotions": 3,
+        "relegations": 1,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "2. division",
+            "position": 1,
+            "points": 46
+          },
+          {
+            "season": 2,
+            "division": "1. division",
+            "position": 9,
+            "points": 26
+          },
+          {
+            "season": 3,
+            "division": "1. division",
+            "position": 3,
+            "points": 38
+          },
+          {
+            "season": 4,
+            "division": "1. division",
+            "position": 6,
+            "points": 32
+          },
+          {
+            "season": 5,
+            "division": "1. division",
+            "position": 6,
+            "points": 31
+          },
+          {
+            "season": 6,
+            "division": "1. division",
+            "position": 11,
+            "points": 27
+          },
+          {
+            "season": 7,
+            "division": "2. division",
+            "position": 2,
+            "points": 40
+          },
+          {
+            "season": 8,
+            "division": "1. division",
+            "position": 4,
+            "points": 34
+          },
+          {
+            "season": 9,
+            "division": "1. division",
+            "position": 1,
+            "points": 41
+          },
+          {
+            "season": 10,
+            "division": "Superliga",
+            "position": 8,
+            "points": 30
+          },
+          {
+            "season": 11,
+            "division": "Superliga",
+            "position": 2,
+            "points": 38
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 7,
+            "points": 30
+          },
+          {
+            "season": 13,
+            "division": "Superliga",
+            "position": 9,
+            "points": 28
+          },
+          {
+            "season": 14,
+            "division": "Superliga",
+            "position": 2,
+            "points": 41
+          },
+          {
+            "season": 15,
+            "division": "Superliga",
+            "position": 2,
+            "points": 38
+          },
+          {
+            "season": 16,
+            "division": "Superliga",
+            "position": 1,
+            "points": 47
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 1,
+            "points": 45
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 3,
+            "points": 39
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 1,
+            "points": 44
+          },
+          {
+            "season": 20,
+            "division": "Superliga",
+            "position": 1,
+            "points": 45
+          }
+        ],
+        "lineupMode": "legacy442"
+      },
+      {
+        "club": "Næstved BK",
+        "division": "2. division",
+        "strategy": "balanced",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "1. division",
+        "cash": 149284100,
+        "minCash": 1931850,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 163034100,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 5150000,
+        "gate": 18505500,
+        "operating": 164389100,
+        "win": 187,
+        "draw": 84,
+        "loss": 169,
+        "fans": 8010,
+        "stadium": 8000,
+        "players": 9,
+        "lastSeasonNet": 12695200,
+        "transactions": 3364,
+        "archivedWeeks": 417,
+        "peakBytes": 1837204,
+        "peakUtf16": 3654470,
+        "seed": "A",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 49,
+        "shootouts": 13,
+        "penaltyKicks": 164,
+        "academySignings": 8,
+        "retired": 23,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 66,
+          "5-3-2": 1,
+          "3-5-2": 3,
+          "4-1-2-1-2": 14,
+          "4-3-3": 339,
+          "4-2-3-1": 66
+        },
+        "shapeBest": {
+          "4-4-2": 66,
+          "5-3-2": 1,
+          "3-5-2": 3,
+          "4-1-2-1-2": 14,
+          "4-3-3": 338,
+          "4-2-3-1": 67
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 455,
+          "central": 1,
+          "press": 32,
+          "counter": 1
+        },
+        "formationEffect": -370.74000000000194,
+        "styleEffect": 404.34999999999786,
+        "expectedPoints": 679.9565999999996,
+        "expected442": 673.2573000000001,
+        "rolePenaltySlots": 260,
+        "totalSlots": 5379,
+        "cupTitles": 1,
+        "championships": 0,
+        "promotions": 3,
+        "relegations": 3,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "2. division",
+            "position": 1,
+            "points": 44
+          },
+          {
+            "season": 2,
+            "division": "1. division",
+            "position": 9,
+            "points": 26
+          },
+          {
+            "season": 3,
+            "division": "1. division",
+            "position": 4,
+            "points": 34
+          },
+          {
+            "season": 4,
+            "division": "1. division",
+            "position": 6,
+            "points": 35
+          },
+          {
+            "season": 5,
+            "division": "1. division",
+            "position": 1,
+            "points": 42
+          },
+          {
+            "season": 6,
+            "division": "Superliga",
+            "position": 12,
+            "points": 20
+          },
+          {
+            "season": 7,
+            "division": "1. division",
+            "position": 9,
+            "points": 27
+          },
+          {
+            "season": 8,
+            "division": "1. division",
+            "position": 1,
+            "points": 48
+          },
+          {
+            "season": 9,
+            "division": "Superliga",
+            "position": 4,
+            "points": 33
+          },
+          {
+            "season": 10,
+            "division": "Superliga",
+            "position": 2,
+            "points": 39
+          },
+          {
+            "season": 11,
+            "division": "Superliga",
+            "position": 5,
+            "points": 31
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 3,
+            "points": 36
+          },
+          {
+            "season": 13,
+            "division": "Superliga",
+            "position": 6,
+            "points": 30
+          },
+          {
+            "season": 14,
+            "division": "Superliga",
+            "position": 6,
+            "points": 32
+          },
+          {
+            "season": 15,
+            "division": "Superliga",
+            "position": 10,
+            "points": 21
+          },
+          {
+            "season": 16,
+            "division": "Superliga",
+            "position": 5,
+            "points": 36
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 7,
+            "points": 33
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 6,
+            "points": 34
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 11,
+            "points": 22
+          },
+          {
+            "season": 20,
+            "division": "1. division",
+            "position": 11,
+            "points": 22
+          }
+        ],
+        "lineupMode": "legacy442"
+      },
+      {
+        "club": "Næstved BK",
+        "division": "2. division",
+        "strategy": "cautious",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "Superliga",
+        "cash": 177717100,
+        "minCash": 3881900,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 195503350,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 6100000,
+        "gate": 14643000,
+        "operating": 189477100,
+        "win": 168,
+        "draw": 141,
+        "loss": 131,
+        "fans": 8390,
+        "stadium": 8000,
+        "players": 11,
+        "lastSeasonNet": 18000800,
+        "transactions": 2058,
+        "archivedWeeks": 402,
+        "peakBytes": 1806069,
+        "peakUtf16": 3591604,
+        "seed": "A",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 45,
+        "shootouts": 12,
+        "penaltyKicks": 113,
+        "academySignings": 0,
+        "retired": 15,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 0,
+          "5-3-2": 315,
+          "3-5-2": 170,
+          "4-1-2-1-2": 0,
+          "4-3-3": 0,
+          "4-2-3-1": 0
+        },
+        "shapeBest": {
+          "4-4-2": 0,
+          "5-3-2": 315,
+          "3-5-2": 170,
+          "4-1-2-1-2": 0,
+          "4-3-3": 0,
+          "4-2-3-1": 0
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 351,
+          "central": 0,
+          "press": 87,
+          "counter": 47
+        },
+        "formationEffect": -632.2100000000002,
+        "styleEffect": 367.39999999999696,
+        "expectedPoints": 639.8945899999994,
+        "expected442": 631.7997050000009,
+        "rolePenaltySlots": 485,
+        "totalSlots": 5335,
+        "cupTitles": 3,
+        "championships": 1,
+        "promotions": 4,
+        "relegations": 2,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "2. division",
+            "position": 2,
+            "points": 39
+          },
+          {
+            "season": 2,
+            "division": "1. division",
+            "position": 11,
+            "points": 17
+          },
+          {
+            "season": 3,
+            "division": "2. division",
+            "position": 2,
+            "points": 32
+          },
+          {
+            "season": 4,
+            "division": "1. division",
+            "position": 7,
+            "points": 32
+          },
+          {
+            "season": 5,
+            "division": "1. division",
+            "position": 1,
+            "points": 36
+          },
+          {
+            "season": 6,
+            "division": "Superliga",
+            "position": 12,
+            "points": 24
+          },
+          {
+            "season": 7,
+            "division": "1. division",
+            "position": 5,
+            "points": 31
+          },
+          {
+            "season": 8,
+            "division": "1. division",
+            "position": 8,
+            "points": 27
+          },
+          {
+            "season": 9,
+            "division": "1. division",
+            "position": 3,
+            "points": 35
+          },
+          {
+            "season": 10,
+            "division": "1. division",
+            "position": 9,
+            "points": 27
+          },
+          {
+            "season": 11,
+            "division": "1. division",
+            "position": 4,
+            "points": 33
+          },
+          {
+            "season": 12,
+            "division": "1. division",
+            "position": 5,
+            "points": 33
+          },
+          {
+            "season": 13,
+            "division": "1. division",
+            "position": 1,
+            "points": 47
+          },
+          {
+            "season": 14,
+            "division": "Superliga",
+            "position": 6,
+            "points": 33
+          },
+          {
+            "season": 15,
+            "division": "Superliga",
+            "position": 1,
+            "points": 43
+          },
+          {
+            "season": 16,
+            "division": "Superliga",
+            "position": 2,
+            "points": 37
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 5,
+            "points": 34
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 8,
+            "points": 28
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 10,
+            "points": 25
+          },
+          {
+            "season": 20,
+            "division": "Superliga",
+            "position": 4,
+            "points": 32
+          }
+        ],
+        "lineupMode": "legacy442"
+      },
+      {
+        "club": "FC Helsingør",
+        "division": "3. division",
+        "strategy": "aggressive",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "Superliga",
+        "cash": 93230498,
+        "minCash": -10476113,
+        "maxDebt": 50939034,
+        "negativeWeeks": 190,
+        "finalDebt": 0,
+        "equity": 118110498,
+        "loanTotal": 304650898,
+        "interest": 29080302,
+        "pokal": 7600000,
+        "gate": 21673500,
+        "operating": 113370498,
+        "win": 252,
+        "draw": 64,
+        "loss": 124,
+        "fans": 11960,
+        "stadium": 10500,
+        "players": 17,
+        "lastSeasonNet": 11242925,
+        "transactions": 4028,
+        "archivedWeeks": 421,
+        "peakBytes": 1845270,
+        "peakUtf16": 3670226,
+        "seed": "A",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 49,
+        "shootouts": 6,
+        "penaltyKicks": 90,
+        "academySignings": 17,
+        "retired": 15,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 0,
+          "5-3-2": 0,
+          "3-5-2": 0,
+          "4-1-2-1-2": 0,
+          "4-3-3": 489,
+          "4-2-3-1": 0
+        },
+        "shapeBest": {
+          "4-4-2": 14,
+          "5-3-2": 0,
+          "3-5-2": 0,
+          "4-1-2-1-2": 0,
+          "4-3-3": 475,
+          "4-2-3-1": 0
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 489,
+          "central": 0,
+          "press": 0,
+          "counter": 0
+        },
+        "formationEffect": -148.84000000000012,
+        "styleEffect": 431.3599999999989,
+        "expectedPoints": 760.1240625000008,
+        "expected442": 749.0266199999995,
+        "rolePenaltySlots": 90,
+        "totalSlots": 5379,
+        "cupTitles": 3,
+        "championships": 10,
+        "promotions": 3,
+        "relegations": 0,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "3. division",
+            "position": 1,
+            "points": 49
+          },
+          {
+            "season": 2,
+            "division": "2. division",
+            "position": 1,
+            "points": 45
+          },
+          {
+            "season": 3,
+            "division": "1. division",
+            "position": 5,
+            "points": 33
+          },
+          {
+            "season": 4,
+            "division": "1. division",
+            "position": 2,
+            "points": 41
+          },
+          {
+            "season": 5,
+            "division": "Superliga",
+            "position": 1,
+            "points": 43
+          },
+          {
+            "season": 6,
+            "division": "Superliga",
+            "position": 1,
+            "points": 45
+          },
+          {
+            "season": 7,
+            "division": "Superliga",
+            "position": 5,
+            "points": 34
+          },
+          {
+            "season": 8,
+            "division": "Superliga",
+            "position": 2,
+            "points": 40
+          },
+          {
+            "season": 9,
+            "division": "Superliga",
+            "position": 1,
+            "points": 41
+          },
+          {
+            "season": 10,
+            "division": "Superliga",
+            "position": 1,
+            "points": 48
+          },
+          {
+            "season": 11,
+            "division": "Superliga",
+            "position": 1,
+            "points": 45
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 3,
+            "points": 36
+          },
+          {
+            "season": 13,
+            "division": "Superliga",
+            "position": 1,
+            "points": 41
+          },
+          {
+            "season": 14,
+            "division": "Superliga",
+            "position": 1,
+            "points": 47
+          },
+          {
+            "season": 15,
+            "division": "Superliga",
+            "position": 6,
+            "points": 30
+          },
+          {
+            "season": 16,
+            "division": "Superliga",
+            "position": 1,
+            "points": 38
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 1,
+            "points": 39
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 2,
+            "points": 40
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 4,
+            "points": 35
+          },
+          {
+            "season": 20,
+            "division": "Superliga",
+            "position": 1,
+            "points": 50
+          }
+        ],
+        "lineupMode": "legacy442"
+      },
+      {
+        "club": "FC Helsingør",
+        "division": "3. division",
+        "strategy": "balanced",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "2. division",
+        "cash": 141473850,
+        "minCash": 2217000,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 156783850,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 850000,
+        "gate": 7471500,
+        "operating": 154485100,
+        "win": 187,
+        "draw": 123,
+        "loss": 130,
+        "fans": 9180,
+        "stadium": 8000,
+        "players": 11,
+        "lastSeasonNet": 14053000,
+        "transactions": 3302,
+        "archivedWeeks": 417,
+        "peakBytes": 1830939,
+        "peakUtf16": 3640024,
+        "seed": "A",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 30,
+        "shootouts": 9,
+        "penaltyKicks": 97,
+        "academySignings": 9,
+        "retired": 18,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 24,
+          "5-3-2": 23,
+          "3-5-2": 67,
+          "4-1-2-1-2": 76,
+          "4-3-3": 175,
+          "4-2-3-1": 105
+        },
+        "shapeBest": {
+          "4-4-2": 23.5,
+          "5-3-2": 22,
+          "3-5-2": 67,
+          "4-1-2-1-2": 76.5,
+          "4-3-3": 176,
+          "4-2-3-1": 105
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 312,
+          "central": 7,
+          "press": 136,
+          "counter": 15
+        },
+        "formationEffect": -417.0900000000001,
+        "styleEffect": 349.8300000000001,
+        "expectedPoints": 689.0249499999995,
+        "expected442": 680.5386999999994,
+        "rolePenaltySlots": 280,
+        "totalSlots": 5170,
+        "cupTitles": 0,
+        "championships": 0,
+        "promotions": 5,
+        "relegations": 3,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "3. division",
+            "position": 3,
+            "points": 37
+          },
+          {
+            "season": 2,
+            "division": "3. division",
+            "position": 5,
+            "points": 33
+          },
+          {
+            "season": 3,
+            "division": "3. division",
+            "position": 1,
+            "points": 42
+          },
+          {
+            "season": 4,
+            "division": "2. division",
+            "position": 12,
+            "points": 20
+          },
+          {
+            "season": 5,
+            "division": "3. division",
+            "position": 1,
+            "points": 41
+          },
+          {
+            "season": 6,
+            "division": "2. division",
+            "position": 3,
+            "points": 33
+          },
+          {
+            "season": 7,
+            "division": "2. division",
+            "position": 3,
+            "points": 36
+          },
+          {
+            "season": 8,
+            "division": "2. division",
+            "position": 1,
+            "points": 44
+          },
+          {
+            "season": 9,
+            "division": "1. division",
+            "position": 3,
+            "points": 35
+          },
+          {
+            "season": 10,
+            "division": "1. division",
+            "position": 1,
+            "points": 48
+          },
+          {
+            "season": 11,
+            "division": "Superliga",
+            "position": 3,
+            "points": 37
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 6,
+            "points": 31
+          },
+          {
+            "season": 13,
+            "division": "Superliga",
+            "position": 11,
+            "points": 27
+          },
+          {
+            "season": 14,
+            "division": "1. division",
+            "position": 7,
+            "points": 30
+          },
+          {
+            "season": 15,
+            "division": "1. division",
+            "position": 8,
+            "points": 26
+          },
+          {
+            "season": 16,
+            "division": "1. division",
+            "position": 5,
+            "points": 34
+          },
+          {
+            "season": 17,
+            "division": "1. division",
+            "position": 11,
+            "points": 23
+          },
+          {
+            "season": 18,
+            "division": "2. division",
+            "position": 6,
+            "points": 29
+          },
+          {
+            "season": 19,
+            "division": "2. division",
+            "position": 4,
+            "points": 35
+          },
+          {
+            "season": 20,
+            "division": "2. division",
+            "position": 2,
+            "points": 43
+          }
+        ],
+        "lineupMode": "legacy442"
+      },
+      {
+        "club": "FC Helsingør",
+        "division": "3. division",
+        "strategy": "cautious",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "Superliga",
+        "cash": 140517350,
+        "minCash": 3362400,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 158026100,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 850000,
+        "gate": 8142000,
+        "operating": 153203600,
+        "win": 164,
+        "draw": 119,
+        "loss": 157,
+        "fans": 7450,
+        "stadium": 8000,
+        "players": 11,
+        "lastSeasonNet": 13474250,
+        "transactions": 2033,
+        "archivedWeeks": 402,
+        "peakBytes": 1794015,
+        "peakUtf16": 3566386,
+        "seed": "A",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 30,
+        "shootouts": 8,
+        "penaltyKicks": 75,
+        "academySignings": 0,
+        "retired": 15,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 23,
+          "5-3-2": 321,
+          "3-5-2": 0,
+          "4-1-2-1-2": 0,
+          "4-3-3": 0,
+          "4-2-3-1": 126
+        },
+        "shapeBest": {
+          "4-4-2": 23,
+          "5-3-2": 321,
+          "3-5-2": 0,
+          "4-1-2-1-2": 0,
+          "4-3-3": 0,
+          "4-2-3-1": 126
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 260,
+          "central": 1,
+          "press": 132,
+          "counter": 77
+        },
+        "formationEffect": -658.689999999999,
+        "styleEffect": 231.50999999999934,
+        "expectedPoints": 637.3998350000006,
+        "expected442": 632.3948900000006,
+        "rolePenaltySlots": 344,
+        "totalSlots": 5170,
+        "cupTitles": 0,
+        "championships": 0,
+        "promotions": 4,
+        "relegations": 1,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "3. division",
+            "position": 4,
+            "points": 32
+          },
+          {
+            "season": 2,
+            "division": "3. division",
+            "position": 5,
+            "points": 34
+          },
+          {
+            "season": 3,
+            "division": "3. division",
+            "position": 7,
+            "points": 29
+          },
+          {
+            "season": 4,
+            "division": "3. division",
+            "position": 8,
+            "points": 28
+          },
+          {
+            "season": 5,
+            "division": "3. division",
+            "position": 10,
+            "points": 23
+          },
+          {
+            "season": 6,
+            "division": "3. division",
+            "position": 8,
+            "points": 29
+          },
+          {
+            "season": 7,
+            "division": "3. division",
+            "position": 8,
+            "points": 30
+          },
+          {
+            "season": 8,
+            "division": "3. division",
+            "position": 11,
+            "points": 24
+          },
+          {
+            "season": 9,
+            "division": "3. division",
+            "position": 2,
+            "points": 34
+          },
+          {
+            "season": 10,
+            "division": "2. division",
+            "position": 2,
+            "points": 36
+          },
+          {
+            "season": 11,
+            "division": "1. division",
+            "position": 2,
+            "points": 39
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 9,
+            "points": 29
+          },
+          {
+            "season": 13,
+            "division": "Superliga",
+            "position": 6,
+            "points": 30
+          },
+          {
+            "season": 14,
+            "division": "Superliga",
+            "position": 5,
+            "points": 34
+          },
+          {
+            "season": 15,
+            "division": "Superliga",
+            "position": 6,
+            "points": 30
+          },
+          {
+            "season": 16,
+            "division": "Superliga",
+            "position": 6,
+            "points": 32
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 12,
+            "points": 18
+          },
+          {
+            "season": 18,
+            "division": "1. division",
+            "position": 4,
+            "points": 35
+          },
+          {
+            "season": 19,
+            "division": "1. division",
+            "position": 2,
+            "points": 38
+          },
+          {
+            "season": 20,
+            "division": "Superliga",
+            "position": 10,
+            "points": 27
+          }
+        ],
+        "lineupMode": "legacy442"
+      }
+    ],
+    "referenceB": [
+      {
+        "club": "FC København",
+        "division": "Superliga",
+        "strategy": "balanced",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "Superliga",
+        "cash": 137788100,
+        "minCash": 3191950,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 152688100,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 2150000,
+        "gate": 11323500,
+        "operating": 152453100,
+        "win": 191,
+        "draw": 89,
+        "loss": 160,
+        "fans": 8440,
+        "stadium": 8000,
+        "players": 7,
+        "lastSeasonNet": 14073400,
+        "transactions": 3370,
+        "archivedWeeks": 417,
+        "peakBytes": 1802135,
+        "peakUtf16": 3584642,
+        "seed": "B",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 39,
+        "shootouts": 9,
+        "penaltyKicks": 96,
+        "academySignings": 7,
+        "retired": 29,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 0,
+          "5-3-2": 17,
+          "3-5-2": 210,
+          "4-1-2-1-2": 12,
+          "4-3-3": 204,
+          "4-2-3-1": 36
+        },
+        "shapeBest": {
+          "4-4-2": 0,
+          "5-3-2": 17,
+          "3-5-2": 208,
+          "4-1-2-1-2": 12,
+          "4-3-3": 205.5,
+          "4-2-3-1": 36.5
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 443,
+          "central": 1,
+          "press": 0,
+          "counter": 35
+        },
+        "formationEffect": -288.8500000000004,
+        "styleEffect": 349.710000000003,
+        "expectedPoints": 647.6119000000006,
+        "expected442": 639.0008500000007,
+        "rolePenaltySlots": 156,
+        "totalSlots": 5269,
+        "cupTitles": 0,
+        "championships": 2,
+        "promotions": 1,
+        "relegations": 1,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "Superliga",
+            "position": 4,
+            "points": 33
+          },
+          {
+            "season": 2,
+            "division": "Superliga",
+            "position": 6,
+            "points": 34
+          },
+          {
+            "season": 3,
+            "division": "Superliga",
+            "position": 5,
+            "points": 32
+          },
+          {
+            "season": 4,
+            "division": "Superliga",
+            "position": 2,
+            "points": 39
+          },
+          {
+            "season": 5,
+            "division": "Superliga",
+            "position": 1,
+            "points": 41
+          },
+          {
+            "season": 6,
+            "division": "Superliga",
+            "position": 3,
+            "points": 37
+          },
+          {
+            "season": 7,
+            "division": "Superliga",
+            "position": 5,
+            "points": 33
+          },
+          {
+            "season": 8,
+            "division": "Superliga",
+            "position": 4,
+            "points": 34
+          },
+          {
+            "season": 9,
+            "division": "Superliga",
+            "position": 6,
+            "points": 32
+          },
+          {
+            "season": 10,
+            "division": "Superliga",
+            "position": 9,
+            "points": 28
+          },
+          {
+            "season": 11,
+            "division": "Superliga",
+            "position": 8,
+            "points": 28
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 12,
+            "points": 18
+          },
+          {
+            "season": 13,
+            "division": "1. division",
+            "position": 7,
+            "points": 28
+          },
+          {
+            "season": 14,
+            "division": "1. division",
+            "position": 4,
+            "points": 34
+          },
+          {
+            "season": 15,
+            "division": "1. division",
+            "position": 7,
+            "points": 30
+          },
+          {
+            "season": 16,
+            "division": "1. division",
+            "position": 6,
+            "points": 33
+          },
+          {
+            "season": 17,
+            "division": "1. division",
+            "position": 5,
+            "points": 33
+          },
+          {
+            "season": 18,
+            "division": "1. division",
+            "position": 2,
+            "points": 38
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 8,
+            "points": 30
+          },
+          {
+            "season": 20,
+            "division": "Superliga",
+            "position": 1,
+            "points": 47
+          }
+        ],
+        "lineupMode": "legacy442"
+      },
+      {
+        "club": "AaB",
+        "division": "1. division",
+        "strategy": "balanced",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "Superliga",
+        "cash": 153455200,
+        "minCash": 2259650,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 170955200,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 4900000,
+        "gate": 15445500,
+        "operating": 165912700,
+        "win": 187,
+        "draw": 109,
+        "loss": 144,
+        "fans": 8760,
+        "stadium": 8000,
+        "players": 11,
+        "lastSeasonNet": 16875400,
+        "transactions": 3353,
+        "archivedWeeks": 417,
+        "peakBytes": 1794407,
+        "peakUtf16": 3574986,
+        "seed": "B",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 45,
+        "shootouts": 12,
+        "penaltyKicks": 118,
+        "academySignings": 8,
+        "retired": 19,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 0,
+          "5-3-2": 12,
+          "3-5-2": 64,
+          "4-1-2-1-2": 119,
+          "4-3-3": 264,
+          "4-2-3-1": 26
+        },
+        "shapeBest": {
+          "4-4-2": 0,
+          "5-3-2": 11.5,
+          "3-5-2": 61,
+          "4-1-2-1-2": 119,
+          "4-3-3": 266.5,
+          "4-2-3-1": 27
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 272,
+          "central": 162,
+          "press": 47,
+          "counter": 4
+        },
+        "formationEffect": -442.7400000000003,
+        "styleEffect": 278.64000000000095,
+        "expectedPoints": 695.0154,
+        "expected442": 687.0507000000002,
+        "rolePenaltySlots": 341,
+        "totalSlots": 5335,
+        "cupTitles": 1,
+        "championships": 1,
+        "promotions": 2,
+        "relegations": 1,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "1. division",
+            "position": 2,
+            "points": 41
+          },
+          {
+            "season": 2,
+            "division": "Superliga",
+            "position": 5,
+            "points": 35
+          },
+          {
+            "season": 3,
+            "division": "Superliga",
+            "position": 8,
+            "points": 30
+          },
+          {
+            "season": 4,
+            "division": "Superliga",
+            "position": 5,
+            "points": 36
+          },
+          {
+            "season": 5,
+            "division": "Superliga",
+            "position": 5,
+            "points": 32
+          },
+          {
+            "season": 6,
+            "division": "Superliga",
+            "position": 11,
+            "points": 24
+          },
+          {
+            "season": 7,
+            "division": "1. division",
+            "position": 8,
+            "points": 28
+          },
+          {
+            "season": 8,
+            "division": "1. division",
+            "position": 6,
+            "points": 31
+          },
+          {
+            "season": 9,
+            "division": "1. division",
+            "position": 4,
+            "points": 35
+          },
+          {
+            "season": 10,
+            "division": "1. division",
+            "position": 4,
+            "points": 32
+          },
+          {
+            "season": 11,
+            "division": "1. division",
+            "position": 1,
+            "points": 45
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 3,
+            "points": 37
+          },
+          {
+            "season": 13,
+            "division": "Superliga",
+            "position": 3,
+            "points": 33
+          },
+          {
+            "season": 14,
+            "division": "Superliga",
+            "position": 3,
+            "points": 34
+          },
+          {
+            "season": 15,
+            "division": "Superliga",
+            "position": 9,
+            "points": 25
+          },
+          {
+            "season": 16,
+            "division": "Superliga",
+            "position": 7,
+            "points": 31
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 4,
+            "points": 33
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 10,
+            "points": 27
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 3,
+            "points": 37
+          },
+          {
+            "season": 20,
+            "division": "Superliga",
+            "position": 1,
+            "points": 44
+          }
+        ],
+        "lineupMode": "legacy442"
+      },
+      {
+        "club": "Næstved BK",
+        "division": "2. division",
+        "strategy": "balanced",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "Superliga",
+        "cash": 135706100,
+        "minCash": 2334350,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 149456100,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 4350000,
+        "gate": 14647500,
+        "operating": 150811100,
+        "win": 176,
+        "draw": 107,
+        "loss": 157,
+        "fans": 7930,
+        "stadium": 8000,
+        "players": 9,
+        "lastSeasonNet": 14229200,
+        "transactions": 3360,
+        "archivedWeeks": 417,
+        "peakBytes": 1839922,
+        "peakUtf16": 3659828,
+        "seed": "B",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 50,
+        "shootouts": 16,
+        "penaltyKicks": 163,
+        "academySignings": 8,
+        "retired": 23,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 70,
+          "5-3-2": 1,
+          "3-5-2": 4,
+          "4-1-2-1-2": 10,
+          "4-3-3": 366,
+          "4-2-3-1": 39
+        },
+        "shapeBest": {
+          "4-4-2": 70,
+          "5-3-2": 0.5,
+          "3-5-2": 4.5,
+          "4-1-2-1-2": 10,
+          "4-3-3": 363.5,
+          "4-2-3-1": 41.5
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 439,
+          "central": 0,
+          "press": 51,
+          "counter": 0
+        },
+        "formationEffect": -341.6300000000017,
+        "styleEffect": 408.20999999999776,
+        "expectedPoints": 696.53075,
+        "expected442": 689.2054999999996,
+        "rolePenaltySlots": 259,
+        "totalSlots": 5390,
+        "cupTitles": 1,
+        "championships": 0,
+        "promotions": 4,
+        "relegations": 2,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "2. division",
+            "position": 1,
+            "points": 38
+          },
+          {
+            "season": 2,
+            "division": "1. division",
+            "position": 5,
+            "points": 36
+          },
+          {
+            "season": 3,
+            "division": "1. division",
+            "position": 3,
+            "points": 34
+          },
+          {
+            "season": 4,
+            "division": "1. division",
+            "position": 9,
+            "points": 27
+          },
+          {
+            "season": 5,
+            "division": "1. division",
+            "position": 10,
+            "points": 23
+          },
+          {
+            "season": 6,
+            "division": "1. division",
+            "position": 3,
+            "points": 40
+          },
+          {
+            "season": 7,
+            "division": "1. division",
+            "position": 5,
+            "points": 35
+          },
+          {
+            "season": 8,
+            "division": "1. division",
+            "position": 9,
+            "points": 26
+          },
+          {
+            "season": 9,
+            "division": "1. division",
+            "position": 3,
+            "points": 36
+          },
+          {
+            "season": 10,
+            "division": "1. division",
+            "position": 7,
+            "points": 30
+          },
+          {
+            "season": 11,
+            "division": "1. division",
+            "position": 1,
+            "points": 48
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 12,
+            "points": 14
+          },
+          {
+            "season": 13,
+            "division": "1. division",
+            "position": 8,
+            "points": 26
+          },
+          {
+            "season": 14,
+            "division": "1. division",
+            "position": 1,
+            "points": 41
+          },
+          {
+            "season": 15,
+            "division": "Superliga",
+            "position": 2,
+            "points": 39
+          },
+          {
+            "season": 16,
+            "division": "Superliga",
+            "position": 11,
+            "points": 22
+          },
+          {
+            "season": 17,
+            "division": "1. division",
+            "position": 2,
+            "points": 33
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 10,
+            "points": 23
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 8,
+            "points": 29
+          },
+          {
+            "season": 20,
+            "division": "Superliga",
+            "position": 5,
+            "points": 35
+          }
+        ],
+        "lineupMode": "legacy442"
+      },
+      {
+        "club": "FC Helsingør",
+        "division": "3. division",
+        "strategy": "balanced",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "Superliga",
+        "cash": 148094050,
+        "minCash": 2251100,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 163449050,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 3500000,
+        "gate": 18021000,
+        "operating": 160925300,
+        "win": 178,
+        "draw": 97,
+        "loss": 165,
+        "fans": 7770,
+        "stadium": 8000,
+        "players": 11,
+        "lastSeasonNet": 12997000,
+        "transactions": 3334,
+        "archivedWeeks": 416,
+        "peakBytes": 1836265,
+        "peakUtf16": 3651996,
+        "seed": "B",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 47,
+        "shootouts": 10,
+        "penaltyKicks": 114,
+        "academySignings": 9,
+        "retired": 18,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 1,
+          "5-3-2": 49,
+          "3-5-2": 36,
+          "4-1-2-1-2": 87,
+          "4-3-3": 114,
+          "4-2-3-1": 200
+        },
+        "shapeBest": {
+          "4-4-2": 1,
+          "5-3-2": 46.5,
+          "3-5-2": 35.5,
+          "4-1-2-1-2": 88,
+          "4-3-3": 116,
+          "4-2-3-1": 200
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 392,
+          "central": 1,
+          "press": 68,
+          "counter": 26
+        },
+        "formationEffect": -394.2999999999999,
+        "styleEffect": 348.5399999999992,
+        "expectedPoints": 645.0884000000002,
+        "expected442": 637.2548,
+        "rolePenaltySlots": 293,
+        "totalSlots": 5357,
+        "cupTitles": 0,
+        "championships": 0,
+        "promotions": 4,
+        "relegations": 2,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "3. division",
+            "position": 2,
+            "points": 36
+          },
+          {
+            "season": 2,
+            "division": "2. division",
+            "position": 1,
+            "points": 45
+          },
+          {
+            "season": 3,
+            "division": "1. division",
+            "position": 11,
+            "points": 24
+          },
+          {
+            "season": 4,
+            "division": "2. division",
+            "position": 2,
+            "points": 38
+          },
+          {
+            "season": 5,
+            "division": "1. division",
+            "position": 6,
+            "points": 31
+          },
+          {
+            "season": 6,
+            "division": "1. division",
+            "position": 6,
+            "points": 35
+          },
+          {
+            "season": 7,
+            "division": "1. division",
+            "position": 5,
+            "points": 35
+          },
+          {
+            "season": 8,
+            "division": "1. division",
+            "position": 6,
+            "points": 29
+          },
+          {
+            "season": 9,
+            "division": "1. division",
+            "position": 1,
+            "points": 41
+          },
+          {
+            "season": 10,
+            "division": "Superliga",
+            "position": 10,
+            "points": 29
+          },
+          {
+            "season": 11,
+            "division": "Superliga",
+            "position": 10,
+            "points": 23
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 8,
+            "points": 27
+          },
+          {
+            "season": 13,
+            "division": "Superliga",
+            "position": 6,
+            "points": 32
+          },
+          {
+            "season": 14,
+            "division": "Superliga",
+            "position": 8,
+            "points": 29
+          },
+          {
+            "season": 15,
+            "division": "Superliga",
+            "position": 3,
+            "points": 35
+          },
+          {
+            "season": 16,
+            "division": "Superliga",
+            "position": 8,
+            "points": 29
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 3,
+            "points": 37
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 8,
+            "points": 27
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 5,
+            "points": 32
+          },
+          {
+            "season": 20,
+            "division": "Superliga",
+            "position": 12,
+            "points": 17
+          }
+        ],
+        "lineupMode": "legacy442"
+      }
+    ],
+    "uniformA": [
+      {
+        "club": "FC København",
+        "division": "Superliga",
+        "strategy": "balanced",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "Superliga",
+        "cash": 132820100,
+        "minCash": 3180450,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 147710100,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 5850000,
+        "gate": 13590000,
+        "operating": 147485100,
+        "win": 185,
+        "draw": 99,
+        "loss": 156,
+        "fans": 8320,
+        "stadium": 8000,
+        "players": 7,
+        "lastSeasonNet": 13917400,
+        "transactions": 3386,
+        "archivedWeeks": 416,
+        "peakBytes": 1871377,
+        "peakUtf16": 3721300,
+        "seed": "A",
+        "lineupMode": "uniform",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 49,
+        "shootouts": 12,
+        "penaltyKicks": 138,
+        "academySignings": 7,
+        "retired": 29,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 34,
+          "5-3-2": 1,
+          "3-5-2": 165,
+          "4-1-2-1-2": 11,
+          "4-3-3": 264,
+          "4-2-3-1": 14
+        },
+        "shapeBest": {
+          "4-4-2": 34,
+          "5-3-2": 1,
+          "3-5-2": 164,
+          "4-1-2-1-2": 11,
+          "4-3-3": 265,
+          "4-2-3-1": 14
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 445,
+          "central": 0,
+          "press": 0,
+          "counter": 44
+        },
+        "formationEffect": -238.88999999999984,
+        "styleEffect": 349.1200000000031,
+        "expectedPoints": 674.3670999999997,
+        "expected442": 668.2499499999992,
+        "rolePenaltySlots": 173,
+        "totalSlots": 5379,
+        "cupTitles": 2,
+        "championships": 0,
+        "promotions": 3,
+        "relegations": 3,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "Superliga",
+            "position": 3,
+            "points": 37
+          },
+          {
+            "season": 2,
+            "division": "Superliga",
+            "position": 4,
+            "points": 36
+          },
+          {
+            "season": 3,
+            "division": "Superliga",
+            "position": 12,
+            "points": 20
+          },
+          {
+            "season": 4,
+            "division": "1. division",
+            "position": 8,
+            "points": 28
+          },
+          {
+            "season": 5,
+            "division": "1. division",
+            "position": 4,
+            "points": 35
+          },
+          {
+            "season": 6,
+            "division": "1. division",
+            "position": 12,
+            "points": 24
+          },
+          {
+            "season": 7,
+            "division": "2. division",
+            "position": 11,
+            "points": 24
+          },
+          {
+            "season": 8,
+            "division": "3. division",
+            "position": 1,
+            "points": 47
+          },
+          {
+            "season": 9,
+            "division": "2. division",
+            "position": 2,
+            "points": 38
+          },
+          {
+            "season": 10,
+            "division": "1. division",
+            "position": 3,
+            "points": 37
+          },
+          {
+            "season": 11,
+            "division": "1. division",
+            "position": 10,
+            "points": 24
+          },
+          {
+            "season": 12,
+            "division": "1. division",
+            "position": 6,
+            "points": 29
+          },
+          {
+            "season": 13,
+            "division": "1. division",
+            "position": 3,
+            "points": 38
+          },
+          {
+            "season": 14,
+            "division": "1. division",
+            "position": 4,
+            "points": 34
+          },
+          {
+            "season": 15,
+            "division": "1. division",
+            "position": 6,
+            "points": 31
+          },
+          {
+            "season": 16,
+            "division": "1. division",
+            "position": 1,
+            "points": 41
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 6,
+            "points": 30
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 3,
+            "points": 33
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 10,
+            "points": 27
+          },
+          {
+            "season": 20,
+            "division": "Superliga",
+            "position": 2,
+            "points": 41
+          }
+        ]
+      },
+      {
+        "club": "AaB",
+        "division": "1. division",
+        "strategy": "balanced",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "Superliga",
+        "cash": 157280200,
+        "minCash": 2271250,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 174800200,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 3700000,
+        "gate": 10927500,
+        "operating": 169737700,
+        "win": 193,
+        "draw": 104,
+        "loss": 143,
+        "fans": 9030,
+        "stadium": 8000,
+        "players": 11,
+        "lastSeasonNet": 14952400,
+        "transactions": 3342,
+        "archivedWeeks": 417,
+        "peakBytes": 1764104,
+        "peakUtf16": 3514946,
+        "seed": "A",
+        "lineupMode": "uniform",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 40,
+        "shootouts": 10,
+        "penaltyKicks": 99,
+        "academySignings": 8,
+        "retired": 19,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 0,
+          "5-3-2": 11,
+          "3-5-2": 46,
+          "4-1-2-1-2": 113,
+          "4-3-3": 285,
+          "4-2-3-1": 25
+        },
+        "shapeBest": {
+          "4-4-2": 0,
+          "5-3-2": 10.5,
+          "3-5-2": 43,
+          "4-1-2-1-2": 114,
+          "4-3-3": 286,
+          "4-2-3-1": 26.5
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 254,
+          "central": 151,
+          "press": 70,
+          "counter": 5
+        },
+        "formationEffect": -449.4100000000003,
+        "styleEffect": 275.40000000000083,
+        "expectedPoints": 689.9289500000002,
+        "expected442": 682.3679000000001,
+        "rolePenaltySlots": 340,
+        "totalSlots": 5280,
+        "cupTitles": 1,
+        "championships": 2,
+        "promotions": 2,
+        "relegations": 1,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "1. division",
+            "position": 7,
+            "points": 30
+          },
+          {
+            "season": 2,
+            "division": "1. division",
+            "position": 4,
+            "points": 34
+          },
+          {
+            "season": 3,
+            "division": "1. division",
+            "position": 2,
+            "points": 41
+          },
+          {
+            "season": 4,
+            "division": "Superliga",
+            "position": 3,
+            "points": 36
+          },
+          {
+            "season": 5,
+            "division": "Superliga",
+            "position": 5,
+            "points": 33
+          },
+          {
+            "season": 6,
+            "division": "Superliga",
+            "position": 4,
+            "points": 34
+          },
+          {
+            "season": 7,
+            "division": "Superliga",
+            "position": 7,
+            "points": 30
+          },
+          {
+            "season": 8,
+            "division": "Superliga",
+            "position": 2,
+            "points": 38
+          },
+          {
+            "season": 9,
+            "division": "Superliga",
+            "position": 6,
+            "points": 30
+          },
+          {
+            "season": 10,
+            "division": "Superliga",
+            "position": 1,
+            "points": 42
+          },
+          {
+            "season": 11,
+            "division": "Superliga",
+            "position": 8,
+            "points": 28
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 3,
+            "points": 41
+          },
+          {
+            "season": 13,
+            "division": "Superliga",
+            "position": 1,
+            "points": 42
+          },
+          {
+            "season": 14,
+            "division": "Superliga",
+            "position": 5,
+            "points": 30
+          },
+          {
+            "season": 15,
+            "division": "Superliga",
+            "position": 12,
+            "points": 25
+          },
+          {
+            "season": 16,
+            "division": "1. division",
+            "position": 1,
+            "points": 38
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 4,
+            "points": 33
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 2,
+            "points": 40
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 6,
+            "points": 31
+          },
+          {
+            "season": 20,
+            "division": "Superliga",
+            "position": 7,
+            "points": 27
+          }
+        ]
+      },
+      {
+        "club": "Næstved BK",
+        "division": "2. division",
+        "strategy": "balanced",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "1. division",
+        "cash": 149284100,
+        "minCash": 1931850,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 163040350,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 5150000,
+        "gate": 18505500,
+        "operating": 164389100,
+        "win": 187,
+        "draw": 84,
+        "loss": 169,
+        "fans": 8010,
+        "stadium": 8000,
+        "players": 9,
+        "lastSeasonNet": 12695200,
+        "transactions": 3364,
+        "archivedWeeks": 417,
+        "peakBytes": 1837196,
+        "peakUtf16": 3654440,
+        "seed": "A",
+        "lineupMode": "uniform",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 49,
+        "shootouts": 13,
+        "penaltyKicks": 164,
+        "academySignings": 8,
+        "retired": 23,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 102,
+          "5-3-2": 1,
+          "3-5-2": 0,
+          "4-1-2-1-2": 8,
+          "4-3-3": 316,
+          "4-2-3-1": 62
+        },
+        "shapeBest": {
+          "4-4-2": 102,
+          "5-3-2": 1,
+          "3-5-2": 0,
+          "4-1-2-1-2": 8,
+          "4-3-3": 315,
+          "4-2-3-1": 63
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 455,
+          "central": 1,
+          "press": 32,
+          "counter": 1
+        },
+        "formationEffect": -356.82000000000176,
+        "styleEffect": 407.3699999999986,
+        "expectedPoints": 680.21625,
+        "expected442": 675.0114000000003,
+        "rolePenaltySlots": 257,
+        "totalSlots": 5379,
+        "cupTitles": 1,
+        "championships": 0,
+        "promotions": 3,
+        "relegations": 3,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "2. division",
+            "position": 1,
+            "points": 44
+          },
+          {
+            "season": 2,
+            "division": "1. division",
+            "position": 9,
+            "points": 26
+          },
+          {
+            "season": 3,
+            "division": "1. division",
+            "position": 4,
+            "points": 34
+          },
+          {
+            "season": 4,
+            "division": "1. division",
+            "position": 6,
+            "points": 35
+          },
+          {
+            "season": 5,
+            "division": "1. division",
+            "position": 1,
+            "points": 42
+          },
+          {
+            "season": 6,
+            "division": "Superliga",
+            "position": 12,
+            "points": 20
+          },
+          {
+            "season": 7,
+            "division": "1. division",
+            "position": 9,
+            "points": 27
+          },
+          {
+            "season": 8,
+            "division": "1. division",
+            "position": 1,
+            "points": 48
+          },
+          {
+            "season": 9,
+            "division": "Superliga",
+            "position": 4,
+            "points": 33
+          },
+          {
+            "season": 10,
+            "division": "Superliga",
+            "position": 2,
+            "points": 39
+          },
+          {
+            "season": 11,
+            "division": "Superliga",
+            "position": 5,
+            "points": 31
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 3,
+            "points": 36
+          },
+          {
+            "season": 13,
+            "division": "Superliga",
+            "position": 6,
+            "points": 30
+          },
+          {
+            "season": 14,
+            "division": "Superliga",
+            "position": 6,
+            "points": 32
+          },
+          {
+            "season": 15,
+            "division": "Superliga",
+            "position": 10,
+            "points": 21
+          },
+          {
+            "season": 16,
+            "division": "Superliga",
+            "position": 5,
+            "points": 36
+          },
+          {
+            "season": 17,
+            "division": "Superliga",
+            "position": 7,
+            "points": 33
+          },
+          {
+            "season": 18,
+            "division": "Superliga",
+            "position": 6,
+            "points": 34
+          },
+          {
+            "season": 19,
+            "division": "Superliga",
+            "position": 11,
+            "points": 22
+          },
+          {
+            "season": 20,
+            "division": "1. division",
+            "position": 11,
+            "points": 22
+          }
+        ]
+      },
+      {
+        "club": "FC Helsingør",
+        "division": "3. division",
+        "strategy": "balanced",
+        "status": "complete",
+        "weeks": 440,
+        "season": 20,
+        "finalDivision": "1. division",
+        "cash": 151163350,
+        "minCash": 2217000,
+        "maxDebt": 0,
+        "negativeWeeks": 0,
+        "finalDebt": 0,
+        "equity": 166508350,
+        "loanTotal": 0,
+        "interest": 0,
+        "pokal": 2900000,
+        "gate": 14208000,
+        "operating": 164174600,
+        "win": 179,
+        "draw": 125,
+        "loss": 136,
+        "fans": 8680,
+        "stadium": 8000,
+        "players": 11,
+        "lastSeasonNet": 14372000,
+        "transactions": 3317,
+        "archivedWeeks": 416,
+        "peakBytes": 1840950,
+        "peakUtf16": 3659928,
+        "seed": "A",
+        "lineupMode": "uniform",
+        "actualPlayedWeeks": 440,
+        "cupPlayed": 38,
+        "shootouts": 9,
+        "penaltyKicks": 96,
+        "academySignings": 9,
+        "retired": 18,
+        "reloads": 20,
+        "shapeCounts": {
+          "4-4-2": 9,
+          "5-3-2": 24,
+          "3-5-2": 88,
+          "4-1-2-1-2": 69,
+          "4-3-3": 140,
+          "4-2-3-1": 148
+        },
+        "shapeBest": {
+          "4-4-2": 9,
+          "5-3-2": 23,
+          "3-5-2": 88,
+          "4-1-2-1-2": 69,
+          "4-3-3": 141,
+          "4-2-3-1": 148
+        },
+        "styleCounts": {
+          "varied": 0,
+          "wings": 324,
+          "central": 2,
+          "press": 132,
+          "counter": 20
+        },
+        "formationEffect": -392.03000000000026,
+        "styleEffect": 360.78999999999957,
+        "expectedPoints": 680.0253999999995,
+        "expected442": 673.1893000000001,
+        "rolePenaltySlots": 286,
+        "totalSlots": 5258,
+        "cupTitles": 1,
+        "championships": 0,
+        "promotions": 4,
+        "relegations": 2,
+        "leaguePath": [
+          {
+            "season": 1,
+            "division": "3. division",
+            "position": 3,
+            "points": 37
+          },
+          {
+            "season": 2,
+            "division": "3. division",
+            "position": 5,
+            "points": 33
+          },
+          {
+            "season": 3,
+            "division": "3. division",
+            "position": 1,
+            "points": 42
+          },
+          {
+            "season": 4,
+            "division": "2. division",
+            "position": 12,
+            "points": 20
+          },
+          {
+            "season": 5,
+            "division": "3. division",
+            "position": 1,
+            "points": 41
+          },
+          {
+            "season": 6,
+            "division": "2. division",
+            "position": 3,
+            "points": 33
+          },
+          {
+            "season": 7,
+            "division": "2. division",
+            "position": 3,
+            "points": 36
+          },
+          {
+            "season": 8,
+            "division": "2. division",
+            "position": 1,
+            "points": 44
+          },
+          {
+            "season": 9,
+            "division": "1. division",
+            "position": 3,
+            "points": 35
+          },
+          {
+            "season": 10,
+            "division": "1. division",
+            "position": 1,
+            "points": 48
+          },
+          {
+            "season": 11,
+            "division": "Superliga",
+            "position": 3,
+            "points": 37
+          },
+          {
+            "season": 12,
+            "division": "Superliga",
+            "position": 6,
+            "points": 31
+          },
+          {
+            "season": 13,
+            "division": "Superliga",
+            "position": 10,
+            "points": 27
+          },
+          {
+            "season": 14,
+            "division": "Superliga",
+            "position": 9,
+            "points": 24
+          },
+          {
+            "season": 15,
+            "division": "Superliga",
+            "position": 11,
+            "points": 25
+          },
+          {
+            "season": 16,
+            "division": "1. division",
+            "position": 9,
+            "points": 28
+          },
+          {
+            "season": 17,
+            "division": "1. division",
+            "position": 5,
+            "points": 32
+          },
+          {
+            "season": 18,
+            "division": "1. division",
+            "position": 10,
+            "points": 27
+          },
+          {
+            "season": 19,
+            "division": "1. division",
+            "position": 6,
+            "points": 30
+          },
+          {
+            "season": 20,
+            "division": "1. division",
+            "position": 5,
+            "points": 32
+          }
+        ]
+      }
+    ]
+  }
+}

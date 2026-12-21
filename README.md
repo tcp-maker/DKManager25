@@ -99,7 +99,7 @@ Stadionudvidelser koster 2.500.000 kr. for 2.500 ekstra pladser. Kassen reducere
 ### Formation og taktisk kampbalance
 
 - Formationen ændrer den konkrete fordeling af pladser og vægtningen af spillestil. Primære roller er fuldt egnede; sekundære roller, andre roller i samme kæde, spillere ude af position og ubesatte pladser kan give et ratingfradrag.
-- Formationens separate ratingeffekt er begrænset til −12 til +2 ratingpoint, heraf højst ±2 fra formationens sportslige profil, resten er positions-/vakancefradrag. Profilen afhænger af holdets kædestyrker og den neutrale ratingforskel til modstanderen; en formation giver ikke et automatisk plus. 4-4-2 med fuld naturlig besætning er neutral. Mentalitetens angreb/forsvarsvægtning og spillestilens eksisterende maksimum på ±4 ratingpoint bevares; cheftræner- og facilitetsbonusser ændres ikke. Historiske kampdata registrerer den valgte formation og besætning fra denne version.
+- Formationens separate ratingeffekt er begrænset til −12 til +2 ratingpoint, heraf højst ±2 fra formationens sportslige profil, resten er positions-/vakancefradrag. Profilen afhænger af holdets kædestyrker og den neutrale ratingforskel til modstanderen; en formation giver ikke et automatisk plus. 4-4-2 har ingen indbygget offensiv eller defensiv vægtning. Med fuld naturlig besætning, normal mentalitet og varieret spillestil er det det præcise taktiske nulpunkt (0 ekstra ratingpoint og uændret kampens risikoprofil). Fejlplaceringer, ledige pladser eller et aktivt valg af specialistspillestil kan ændre effekten, også i 4-4-2. Mentalitetens angreb/forsvarsvægtning og spillestilens eksisterende maksimum på ±4 ratingpoint bevares; cheftræner- og facilitetsbonusser ændres ikke. Historiske kampdata registrerer den valgte formation og besætning fra denne version.
 - AI-modstanderne har fortsat ratingbaseret modstandsstyrke, ikke selvstændige formationer. Koefficienterne er spilbalanceparametre, som kan finjusteres efter længere spiltest.
 
 ### Cheftræner
@@ -312,7 +312,7 @@ Ved klubvalg indledes en ansættelse på op til 20 sæsoner (440 ligakampe ved 2
 
 ### Taktik (punkt 3)
 
-To uafhængige kampvalg: defensiv/normal/offensiv mentalitet og varieret/fløjangreb/angreb fra midten/presspil/kontraangreb. Normal + varieret er standard, også i gamle saves, og bevarer kampmotorens hidtidige sandsynligheder. Taktikken gemmes, låses ved kampstart til ugeafregning og arkiveres med kampresultatet; tidligere kampe uden taktiske data vises uden efterkonstruerede valg. Ingen ekstra økonomiske poster eller permanent ASI-boost. Den nuværende 4-4-2 er bevaret, men startpladserne har nu tydelige labels for begge backs, centrale forsvarere, fløje, centrale midtbanespillere og angribere. Automatisk valg af samme spillere placerer primære/sekundære specialister bedst muligt; manuelt gemte opstillinger flyttes ikke.
+To uafhængige kampvalg: defensiv/normal/offensiv mentalitet og varieret/fløjangreb/angreb fra midten/presspil/kontraangreb. Normal + varieret er standard, også i gamle saves, og bevarer kampmotorens hidtidige sandsynligheder. Taktikken gemmes, låses ved kampstart til ugeafregning og arkiveres med kampresultatet; tidligere kampe uden taktiske data vises uden efterkonstruerede valg. Ingen ekstra økonomiske poster eller permanent ASI-boost. Den nuværende 4-4-2 er bevaret, men startpladserne har nu tydelige labels for begge backs, centrale forsvarere, fløje, centrale midtbanespillere og angribere. Automatisk valg placerer primære/sekundære specialister bedst muligt; manuelt gemte opstillinger flyttes ikke. Fra 6C anvender alle formationer samme anbefalingsmetode med udgangspunkt i faktiske positioner, kampprioritet og rollespecifikke færdigheder.
 
 Spillestilen bidrager med højst ±4 ratingpoint. Kun valgte startpladser tæller, og hver stil vægter spillerens relevante færdigheder efter den plads, han er valgt på. Fløje og backs har høj vægt ved fløjangreb, central midtbane og angribere ved centralangreb, flere kæder ved presspil samt især hurtige fløje/angribere ved kontraangreb. Der sammenlignes med spillerens eget gennemsnit på de fire specialstiles relevante færdigheder i samme plads; dermed tildeles høj ASI ikke endnu en generel bonus. Presspil får op til ét ratingpoint ved ratingmæssig overlegenhed og tilsvarende fradrag som underdog; kontraangreb omvendt. Tomme pladser og målmanden giver ingen ekstra outfield-stilbonus.
 
@@ -379,3 +379,48 @@ Obs.: forsigtig/balanceret drift opbyggede store reserver; aggressiv drift gav s
 | FC København / aggressive | 7649578 | 3561358 |
 
 Det målte lagerbudget er en konservativ simulering, ikke en fysisk mobil- eller browserkvotetest.
+
+### 6C – Langsigtet spilbalance og neutralt referencepunkt
+
+**4-4-2 er referencen:** formationsvægtene for forsvar, midtbane og angreb er (0, 0, 0), og normal mentalitet ændrer ikke kampens risikoprofil. Med naturlig besætning og varieret spillestil er formationens og spillestilens ekstra rating begge præcis 0. En bevidst valgt specialistspillestil (bl.a. kontraangreb) kan stadig have en situationsafhængig effekt; forkert besatte eller ubesatte pladser kan give fradrag. Ingen sportslige, økonomiske eller udviklingsmæssige koefficienter ændres i 6C.
+
+**Ensartet anbefaling:** den gamle 4-4-2-anbefaling valgte først efter en fast fordeling af spillerpositioner og ASI, mens andre formationer søgte direkte efter positionsmatch, kampprioritet og rollespecifikke færdigheder. Alle seks bruger nu samme sidstnævnte metode. Valgte spillere, gemte formationer, spillestile og historiske resultater flyttes eller ændres ikke ved indlæsning. Ved et aktivt formationsskift omplaceres stadig kun de spillere, manageren allerede havde udtaget.
+
+Reproducerbar audit: `npx --yes tsx scripts/formation-audit.ts`. Det er 48 originale klubtrupper × 2 spillesteder × 3 modstanderratings (40, 65, 90), normal mentalitet, bedste tilladte spillestil pr. formation. Samme spillerpulje og øvrige kampregler i begge varianter. Den ensartede 4-4-2-anbefaling havde større forventet pointudbytte i 242 af 288 opsætninger, mindre i 6 og samme i 40. Gennemsnitlig forskel +0,01115 forventet ligapoint pr. kamp (ca. +0,25 over 22 kampe ved tilsvarende betingelser). 4-4-2 var bedst eller delte bedste plads i vægtet optælling i 52 opsætninger mod 7 før. Ude-af-position-pladser: 0 mod 2 af 528. Tallene er modelberegninger, ikke observerede sejre eller et løfte om point.
+
+**Karrierescenarier:** tredje argument til stresstesten aktiverer spillets reelle kampstart, fuldtidsafslutning via kampuret og straffesparksvalg. De tre strategier investerer henholdsvis forsigtigt (11 spillere, ingen træner/akademi/lån), balanceret (mål 13 spillere, træner/akademi/faciliteter niveau 2, ingen lån), aggressivt (mål 18 spillere, niveau 5, lån). Mål er ikke garanteret: kontantbeholdningen begrænser køb. Hver strategi undersøger alle seks formationer og fem spillestile for de aktuelle spillere/modstandere, vælger det bedste forventede pointudbytte blandt strategiens tilladte formationer og anvender sin risikoprofil (defensiv, normal eller offensiv). Det er automatiserede valg, ikke optimalt managerarbejde; især gælder den defensive mentalitet forsigtige karrierer, og der afprøves ikke realistisk menneskelig forhandling, skader eller manuelt skift under kampen. Strategierne er derfor samlede politikker, ikke en isoleret måling af trænerens, mentalitetens eller akademiets kausale effekt.
+
+F.eks. (kør sekventielt eller med beskeden parallelitet; der blev ikke tilført testpenge):
+- `npx --yes tsx scripts/economy-stress.ts 0 cautious A 20 legacy442` – reference med den hidtidige 4-4-2-anbefaling.
+- `npx --yes tsx scripts/economy-stress.ts 0 balanced B 20 legacy442` – ekstra frø for samme balancerede strategi.
+- `npx --yes tsx scripts/economy-stress.ts 0 balanced A 20` – ny ensartet anbefaling, samme seed.
+- `npx --yes tsx scripts/economy-stress.ts 3 balanced smoke 1` – én sæson til hurtig kontrol (ingen fuld karriere).
+
+Divisionsindeks 0–3. Hver uge kontrolleres forventet og faktisk afregning, lånegældens bevægelse, præcis én ugeafregning og regnskabsposternes antal. Hvert sæsonsskifte kontrolleres 48 unikke klubber i fire divisioner, 22 ligakampe for manageren, 47 pokalkampe i sæsonen, arkiv, kasseafstemning samt gemte resultater. Hvert år genindlæses en igangværende kamp; alle saves prøves mod et simuleret 5 MiB UTF-16-lagerbudget. Maksimum i resultattabellen er det største observerede afregnede save, mens lagergrænsen kontrolleres ved alle skrivninger. Dette erstatter ikke fysisk enheds-/brugergrænsefladetest.
+
+**Resultat:** 20/20 afsluttede 20-sæsoners forløb, 8.800 afregnede liga-/spilleuger, 891 faktisk spillede pokalkampe for manageren, 219 straffesparkskonkurrencer med 2.433 valg og 400 kontroller af et igangværende save. 64.777 regnskabsposteringer blev afstemt. 163 akademisigninger og 399 pensionerede trupspillere observeret. Ingen af de afsluttede scenarier endte i konkurs eller blokering; største observerede afregnede save: 3.721.412 byte (3,55 MiB UTF-16), mindre end den simulerede 5 MiB-grænse. Tre oprindelige parallelle processer blev afbrudt af værtsmiljøets hukommelsesgrænse og genkørt med succes; ingen delvise kørsler indgår i optællingen.
+
+**Reference A (12 karrierer, før ensartet 4-4-2-anbefaling):**
+
+| Strategi | Sejrsandel | Gennemsnitlig slutkasse (mio. kr.) | Negative kasseuger | Superligatitler | Pokaltitler | Registrerede op- / nedrykninger |
+|---|---:|---:|---:|---:|---:|---:|
+| cautious | 38,2 % | 168,79 | 0 | 4 | 4 | 12 / 8 |
+| balanced | 42,7 % | 145,21 | 0 | 2 | 4 | 13 / 10 |
+| aggressive | 52,3 % | 57,33 | 1.100 | 31 | 9 | 8 / 2 |
+
+**Frøfølsomhed (balanceret reference A vs. B, fire karrierer pr. frø):** 42,7 % mod 41,6 % sejre; gennemsnitlig slutkasse 145,21 mod 143,76 mio. kr. Det er kun to frø for samme fire klubber; ikke et repræsentativt estimat for alle klubber/spillere.
+
+**Kontrolleret genkørsel (fire balancerede karrierer på frø A før → efter):**
+
+| Klub | 4-4-2-valg (liga + pokal) | Sejr–uafgjort–nederlag (liga) | Slutkasse (mio. kr.) |
+|---|---:|---:|---:|
+| FC København | 0 → 34 | 185–99–156 → 185–99–156 | 132,82 → 132,82 |
+| AaB | 0 → 0 | 193–104–143 → 193–104–143 | 157,28 → 157,28 |
+| Næstved BK | 66 → 102 | 187–84–169 → 187–84–169 | 149,28 → 149,28 |
+| FC Helsingør | 24 → 9 | 187–123–130 → 179–125–136 | 141,47 → 151,16 |
+
+Alle seks formationer blev faktisk valgt i de 9.691 managerkampe på tværs af hele testen (liga + pokal). Kontraangreb blev valgt 607 gange. Angreb fra fløjene blev valgt 7.298 gange (75,3 %), hvilket fortjener opmærksomhed ved fremtidig taktikvalidering: de automatiserede strategier vælger den højeste beregnede pointforventning, og udvalgte klubtrupper/udgangspunkter er ikke repræsentative for alle spilsituationer. Varieret spil er et neutralt referencevalg, ikke en forventet vinder af enhver pointoptimering; det blev ikke valgt af disse politikker. Der kalibreres derfor ikke vilkårligt en stil ned på baggrund af denne optælling alene.
+
+Den forsigtige strategi prioriterede likviditet, mens den aggressive prioriterede sportsligt udbytte på bekostning af likviditet og lånebelastning. Store slutreserver og fravær af konkurser i de her afprøvede managerpolitikker er forbehold, ikke bevis for at konkurs er umulig eller at økonomien er optimalt svær. Der er ikke indført nye økonomiske satser; yderligere kalibrering kræver bredere test og godkendelse. AI-modstanderne er stadig ratingbaserede uden individuelle formationsvalg.
+
+Rå scenarieresultater inkl. formationer, spillestile, forventede point, sæsonpositioner og økonomiske nøgletal: [docs/6c-career-results.json](docs/6c-career-results.json).

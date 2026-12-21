@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import MatchView,{getRecommendedLineup} from '../components/MatchView';
 import { canChangeTactics,createNewClubGameState,finishRoundMatch,GameProvider,getMatchTacticalSetup,loadGameState,MATCH_DURATION_MS,startRoundMatch,useGame,type GameState } from '../context/GameContext';
 import { getMatchProbabilities,getSeasonFixtures,LEAGUES,normalizeLeagueMatchRecord,simulateScore } from './leagues';
-import { getTeamSquadRecord,selectMatchSquad,SKILL_KEYS } from './players';
+import { getTeamSquadRecord,SKILL_KEYS } from './players';
 import { applyMentality,DEFAULT_TACTICS,getStyleRatingBonus,MENTALITIES,PLAY_STYLES,MAX_STYLE_RATING_BONUS,normalizeMatchTactics,normalizeTactics,TACTICAL_POSITIONS,type Tactics } from '../lib/tactics';
 import type { Player,PlayerSkills,SkillKey } from '../types/player';
 
@@ -78,16 +78,21 @@ describe('positional tactical fit',()=>{
       assert.equal(getStyleRatingBonus(style,[],diff),0);
     }
   });
-  it('keeps player selection unchanged but assigns natural specialists to the wide and central slots',()=>{
-    const selected=selectMatchSquad(Object.values(squad));
-    const ids=getRecommendedLineup(Object.values(squad));
-    assert.equal(new Set(ids).size,11);
-    assert.deepEqual([...ids].sort(),selected.map(p=>p.id).sort());
-    const fullbacks=selected.filter(p=>p.primaryRole==='full-back').length;
-    const wingers=selected.filter(p=>p.primaryRole==='winger').length;
-    if (fullbacks>=2) for(const i of [1,4]) assert.equal(squad[ids[i]].primaryRole,'full-back');
-    if (wingers>=2) for(const i of [5,8]) assert.equal(squad[ids[i]].primaryRole,'winger');
-    assert.equal(squad[ids[0]].primaryRole,'goalkeeper');
+  it('assigns natural specialists across the entire available squad, including for 4-4-2',()=>{
+    for(const team of LEAGUES.flatMap(league=>league.teams)){
+      const teamSquad=getTeamSquadRecord(team),available=Object.values(teamSquad);
+      const ids=getRecommendedLineup(available);
+      assert.equal(ids.length,11);
+      assert.equal(new Set(ids).size,11);
+      assert.ok(ids.every(id=>id in teamSquad));
+      const fullbacks=available.filter(p=>p.primaryRole==='full-back').length;
+      const wingers=available.filter(p=>p.primaryRole==='winger').length;
+      const centerbacks=available.filter(p=>p.primaryRole==='center-back').length;
+      if(fullbacks>=2)for(const i of [1,4])assert.equal(teamSquad[ids[i]].primaryRole,'full-back');
+      if(wingers>=2)for(const i of [5,8])assert.equal(teamSquad[ids[i]].primaryRole,'winger');
+      if(centerbacks>=2)for(const i of [2,3])assert.equal(teamSquad[ids[i]].primaryRole,'center-back');
+      assert.equal(teamSquad[ids[0]].primaryRole,'goalkeeper');
+    }
   });
 });
 describe('match probability balance',()=>{

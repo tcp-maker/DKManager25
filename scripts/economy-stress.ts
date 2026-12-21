@@ -2,14 +2,22 @@
  * Deterministic economy stress scenarios using the real GameProvider actions,
  * match probabilities, settlement, retirement, promotion and save/reload.
  * Run: npx --yes tsx scripts/economy-stress.ts [division-index 0..3] [strategy]
+ * Optional third argument is a career-test seed (enables formation/tactics and real match playback/penalties).
+ * Optional fourth argument limits the number of seasons for a quick smoke test.
+ * Optional fifth argument "legacy442" reproduces the pre-6C lineup recommendation.
  * Outcomes are illustrative scenarios, not a population-wide statistical forecast.
  */
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createNewClubGameState, GameProvider, getCurrentFixture, getMatchTacticalSetup, getUpcomingCupFixture, loadGameState, useGame, type GameState } from '../src/context/GameContext';
+import { createNewClubGameState, GameProvider, getCurrentFixture, getCurrentWeekMatch, getCurrentCupRecord, getMatchTacticalSetup, getUpcomingCupFixture, loadGameState, MATCH_DURATION_MS, useGame, type GameState } from '../src/context/GameContext';
 import { LEAGUES, simulateDetailedMatch, type ScheduledMatch } from '../src/data/leagues';
 import { getRecommendedLineup } from '../src/components/MatchView';
+import { recommendLegacy442 } from './legacy-lineup';
+import { FORMATIONS, getFormationSlots, getPositionFit, type Formation } from '../src/lib/formations';
+import { PLAY_STYLES, type Tactics } from '../src/lib/tactics';
+import type { PenaltyZone } from '../src/lib/penalties';
+import { getCupChampion } from '../src/data/cup';
 import { calculateLoanOffer, calculateSquadValue, calculatePeriodSummary, calculateSeasonSummary, estimateWeeklySalary, STADIUM_UPGRADE_COST } from '../src/lib/economy';
 import { getAccountingEntries, getArchivedTransactionCount } from '../src/lib/economyHistory';
 import { getStadiumUpgradePreview, getWeekForecast } from '../src/lib/economyPreview';
@@ -27,11 +35,12 @@ const profiles = {
 type Strategy=keyof typeof profiles;
 const positions: readonly PlayerPosition[]=['GK','DF','MF','FW'];
 const lineupTargets={GK:1,DF:4,MF:4,FW:2};
-let saved='';
+let saved='',quotaViolation=false;
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
   getItem:()=>saved||null,setItem:(_key:string,value:string)=>{
     // Conservative 5 MiB UTF-16 test budget, not an actual browser quota measurement.
-    assert.ok(value.length*2<=5*1024*1024,'save exceeds simulated web storage budget');
+    if(value.length*2>5*1024*1024)quotaViolation=true;
+    assert.ok(!quotaViolation,'save exceeds simulated web storage budget');
     saved=value;
   },removeItem:()=>{saved='';},
 }});
@@ -47,17 +56,24 @@ const rank=(p:Player,strategy:Strategy)=>strategy==='cautious'
   ? (price(p)+22*estimateWeeklySalary(p))/Math.max(p.asi,1)
   : strategy==='balanced' ? (price(p)+11*estimateWeeklySalary(p))/Math.max(p.asi,1)**2 : -p.asi;
 
-function run(division:number,strategy:Strategy){
+export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeasons=20,legacy442=false){
+  const careerMode=careerSeed!==undefined;
+  const seedLabel=careerMode?`career-stress-v1:${careerSeed}`:'economic-stress-v1';
   const club=LEAGUES[division].teams[0],profile=profiles[strategy];
   const initial=createNewClubGameState(club);
-  saved=JSON.stringify(initial);
+  saved=JSON.stringify(initial);quotaViolation=false;
   let actions=capture(initial),state=initial;
   let weeks=0,minCash=initial.budget,maxDebt=0,negativeWeeks=0,peakBytes=Buffer.byteLength(saved),peakUtf16=saved.length*2,blocked=false;
   let loanTotal=0,interest=0,pokal=0,gate=0,operating=0,win=0,draw=0,loss=0;
   let lastSeason=0;
-  const seed=seededRandom(`economic-stress-v1:${club.id}`);
+  let cupPlayed=0,shootouts=0,penaltyKicks=0,academySignings=0,retired=0,reloads=0,formationEffect=0,styleEffect=0,expectedPoints=0,expected442=0;
+  let rolePenaltySlots=0,totalSlots=0;
+  const shapeCounts=Object.fromEntries(FORMATIONS.map(f=>[f,0])) as Record<Formation,number>;
+  const shapeBest=Object.fromEntries(FORMATIONS.map(f=>[f,0])) as Record<Formation,number>;
+  const styleCounts=Object.fromEntries(PLAY_STYLES.map(style=>[style,0])) as Record<Tactics['style'],number>;
+  const seed=seededRandom(`${seedLabel}:${club.id}`);
   Math.random=seed;
-  const sync=()=>{state=read();return state;};
+  const sync=()=>{assert.equal(quotaViolation,false);state=read();return state;};
   const action=(fn:()=>unknown)=>{const result=fn();sync();return result;};
   const loan=()=>{
     const available=calculateLoanOffer({cash:state.budget,debt:state.economy.debt,
@@ -83,16 +99,109 @@ function run(division:number,strategy:Strategy){
       if(!p||!buy(p))break;
     }
   };
-  const play=(fixture:ScheduledMatch)=>{
-    const setup=getMatchTacticalSetup(state,fixture)!;
-    const score=simulateDetailedMatch(setup.homeRating,setup.awayRating,
-      fixture.isHome?club.name:fixture.opponent,fixture.isHome?fixture.opponent:club.name,
-      seededRandom(`economic-stress-v1:${club.id}:${state.season}:${fixture.id}`),setup.modifiers);
-    const u=fixture.isHome?score.homeGoals:score.awayGoals,o=fixture.isHome?score.awayGoals:score.homeGoals;
-    action(()=>actions.recordMatchResult(fixture,u,o,score.details));
-    return u-o;
+  const prepareMatch=(fixture:ScheduledMatch)=>{
+    const allowed:readonly Formation[]=strategy==='cautious'?['4-4-2','5-3-2','3-5-2','4-2-3-1']:
+      strategy==='aggressive'?['4-3-3','4-2-3-1','4-1-2-1-2','3-5-2']:FORMATIONS;
+    // Compare every shape and style using the same actual squad/opponent.
+    // The strategy determines risk mentality and permissible shapes, not results.
+    const mentality:Tactics['mentality']=strategy==='cautious'?'defensive':strategy==='aggressive'?'offensive':'normal';
+    const alternatives=FORMATIONS.map(formation=>{
+      const startingLineup=legacy442&&formation==='4-4-2'?recommendLegacy442(Object.values(state.squad.players)):getRecommendedLineup(Object.values(state.squad.players),formation);
+      const candidates=PLAY_STYLES.map(style=>{
+        const tactics:Tactics={mentality,style};
+        const setup=getMatchTacticalSetup({...state,formation,startingLineup,tactics},fixture)!;
+        const points=setup.probabilities.win*3+setup.probabilities.draw;
+        return {formation,startingLineup,tactics,points,setup};
+      }).sort((a,b)=>b.points-a.points);
+      return candidates[0];
+    });
+    const best=[...alternatives].sort((a,b)=>b.points-a.points)[0];
+    const chosen=alternatives.filter(c=>allowed.includes(c.formation)).sort((a,b)=>b.points-a.points)[0];
+    // Ties in the counterfactual best-shape count are shared, not assigned to 4-4-2 by ordering.
+    const ties=alternatives.filter(c=>Math.abs(c.points-best.points)<1e-10);
+    for(const tie of ties)shapeBest[tie.formation]+=1/ties.length;
+    shapeCounts[chosen.formation]++;
+    styleCounts[chosen.tactics.style]++;
+    formationEffect+=chosen.setup.snapshot.formationRatingBonus??0;
+    styleEffect+=chosen.setup.snapshot.styleRatingBonus;
+    if(fixture.id===getCurrentFixture(state)?.id){
+      expectedPoints+=chosen.points;
+      expected442+=alternatives.find(c=>c.formation==='4-4-2')!.points;
+    }
+    getFormationSlots(chosen.formation).forEach((slot,index)=>{
+      const player=state.squad.players[chosen.startingLineup[index]];
+      totalSlots++;
+      if(!player||getPositionFit(player,slot)==='out-of-position')rolePenaltySlots++;
+    });
+    if(chosen.formation!==state.formation)assert.equal(action(()=>actions.setFormation(chosen.formation)),null);
+    if(JSON.stringify(chosen.startingLineup)!==JSON.stringify(state.startingLineup))
+      action(()=>actions.setStartingLineup(chosen.startingLineup));
+    if(chosen.tactics.mentality!==state.tactics.mentality||chosen.tactics.style!==state.tactics.style)
+      assert.equal(action(()=>actions.setTactics(chosen.tactics)),null);
+    assert.deepEqual(getMatchTacticalSetup(state,fixture)!.snapshot,chosen.setup.snapshot);
   };
-  while(!isGameOver(state)){
+  const play=(fixture:ScheduledMatch,isCup=false)=>{
+    if(!careerMode){
+      const setup=getMatchTacticalSetup(state,fixture)!;
+      const score=simulateDetailedMatch(setup.homeRating,setup.awayRating,
+        fixture.isHome?club.name:fixture.opponent,fixture.isHome?fixture.opponent:club.name,
+        seededRandom(`${seedLabel}:${club.id}:${state.season}:${fixture.id}`),setup.modifiers);
+      const u=fixture.isHome?score.homeGoals:score.awayGoals,o=fixture.isHome?score.awayGoals:score.homeGoals;
+      action(()=>actions.recordMatchResult(fixture,u,o,score.details));
+      return u-o;
+    }
+    prepareMatch(fixture);
+    const setup=getMatchTacticalSetup(state,fixture)!;
+    const originalNow=Date.now,originalRng=Math.random;
+    let now=1000000+state.season*100000000+state.week*1000000+(isCup?500000:0);
+    Date.now=()=>now;
+    Math.random=seededRandom(`${seedLabel}:${club.id}:${state.season}:${fixture.id}`);
+    try{
+      assert.equal(action(()=>actions.startMatch(fixture.id)),true);
+      const pending=state.pendingMatch!;
+      const record=pending.records.find(r=>r.isUserMatch)!;
+      assert.deepEqual(record.tactics,setup.snapshot);
+      assert.equal(actions.startMatch(fixture.id),false);
+      // Exercise reload mid-match at every season's first fixture.
+      if(!isCup&&state.week===1){
+        const restored=loadGameState(decodeGameSave(saved))!;
+        assert.deepEqual(JSON.parse(JSON.stringify(restored.pendingMatch)),JSON.parse(JSON.stringify(pending)));
+        actions=capture(restored);state=restored;
+        reloads++;
+      }
+      // A speed change after the simulated end calls real finishRoundMatch.
+      now+=MATCH_DURATION_MS*2+1;
+      assert.equal(action(()=>actions.setMatchSpeed(1)),null);
+      if(isCup){
+        cupPlayed++;
+        if(state.pendingMatch?.shootout){
+          shootouts++;
+          const rng=seededRandom(`${seedLabel}:penalties:${club.id}:${state.season}:${fixture.id}`);
+          for(let n=0;state.pendingMatch?.shootout;n++){
+            assert.ok(n<300,'shootout failed to conclude');
+            const zone=(1+Math.floor(rng()*7)) as PenaltyZone;
+            const turn=state.pendingMatch.shootout.length;
+            action(()=>actions.choosePenaltyZone(zone,turn,fixture.id));
+            penaltyKicks++;
+          }
+        }
+        const committed=getCurrentCupRecord(state)!;
+        assert.ok(committed&&committed.winnerId);
+        assert.deepEqual(committed.tactics,record.tactics);
+        assert.equal(committed.homeGoals,record.homeGoals);
+        assert.equal(committed.awayGoals,record.awayGoals);
+      }else{
+        const committed=getCurrentWeekMatch(state)!;
+        assert.ok(committed);
+        assert.deepEqual(committed.tactics,record.tactics);
+        assert.equal(committed.homeGoals,record.homeGoals);
+        assert.equal(committed.awayGoals,record.awayGoals);
+      }
+      assert.equal(state.pendingMatch,null);
+      return (record.homeGoals-record.awayGoals)*(fixture.isHome?1:-1);
+    }finally{Date.now=originalNow;Math.random=originalRng;}
+  };
+  while(!isGameOver(state)&&state.season<=maxSeasons){
     const {season,week}=state,key=`${season}-${week}`;
     if(season!==lastSeason){
       lastSeason=season;
@@ -103,7 +212,7 @@ function run(division:number,strategy:Strategy){
       if(profile.loan&&state.economy.debt===0)loan();
       for(const candidate of [...state.academy.candidates].sort((a,b)=>b.player.asi-a.player.asi)){
         if(Object.keys(state.squad.players).length>=profile.target)break;
-        action(()=>actions.signAcademyPlayer(candidate.player.id));
+        if(action(()=>actions.signAcademyPlayer(candidate.player.id))===null)academySignings++;
       }
       fill(profile.target);
       action(()=>actions.setCoachLevel(profile.coach));
@@ -128,14 +237,15 @@ function run(division:number,strategy:Strategy){
       fill(11);
       if(Object.keys(state.squad.players).length<8){blocked=true;break;}
     }
-    action(()=>actions.setStartingLineup(getRecommendedLineup(Object.values(state.squad.players))));
+    if(!careerMode)action(()=>actions.setStartingLineup(legacy442?recommendLegacy442(Object.values(state.squad.players)):getRecommendedLineup(Object.values(state.squad.players))));
     const fixture=getCurrentFixture(state)!;
     assert.ok(fixture, key);
     const difference=play(fixture);
     if(difference>0)win++;else if(difference===0)draw++;else loss++;
     const cup=getUpcomingCupFixture(state);
-    if(cup)play(cup);
+    if(cup)play(cup,true);
     const forecast=getWeekForecast(state);
+    const oldIds=Object.keys(state.squad.players);
     const sequence=state.economy.transactionSequence, openingDebt=state.economy.debt;
     assert.notEqual(actions.handleNextWeek(key),null,`settlement ${club.name} ${strategy} ${key}`);
     sync();
@@ -157,6 +267,16 @@ function run(division:number,strategy:Strategy){
     if(state.budget<0)negativeWeeks++;
     peakBytes=Math.max(peakBytes,Buffer.byteLength(saved));peakUtf16=Math.max(peakUtf16,saved.length*2);
     if(week===22||isGameOver(state)){
+      retired+=oldIds.filter(id=>!state.squad.players[id]).length;
+      assert.equal(new Set(Object.values(state.leagueMembership).flat()).size,48);
+      assert.ok(Object.values(state.leagueMembership).every(ids=>ids.length===12));
+      const archive=state.seasonHistory.find(entry=>entry.season===season);
+      if(week===22){
+        assert.ok(archive&&archive.matchesPlayed===22);
+        assert.equal(archive.standings.length,12);
+        assert.equal(state.leagueMatches.filter(r=>r.season===season&&r.isUserMatch).length,22);
+        assert.equal(state.cupSeasons.find(cup=>cup.season===season)?.matches.length,47);
+      }
       const account=getAccountingEntries(state.economy);
       assert.equal(initial.budget+account.reduce((sum,t)=>sum+(t.type==='income'?t.amount:-t.amount),0),state.budget,
         `lifetime reconciles ${club.name} ${strategy} ${key}`);
@@ -171,17 +291,28 @@ function run(division:number,strategy:Strategy){
   assert.equal(initial.budget+account.reduce((n,t)=>n+(t.type==='income'?t.amount:-t.amount),0),state.budget);
   assert.equal(loanTotal-sum('loan_repayment'),state.economy.debt);
   const lastSeasonSummary=calculateSeasonSummary(account,state.season);
-  return {club:club.name,division:LEAGUES[division].name,strategy,status:state.economy.isBankrupt?'bankrupt':isCareerComplete(state)?'complete':blocked?'blocked':'other',
+  return {club:club.name,division:LEAGUES[division].name,strategy,status:state.economy.isBankrupt?'bankrupt':isCareerComplete(state)?'complete':blocked?'blocked':state.season>maxSeasons?'partial':'other',
     weeks,season:state.season,finalDivision:state.selectedClub?.league,cash:state.budget,minCash,maxDebt,negativeWeeks,
     finalDebt:state.economy.debt,equity:summary.equity,loanTotal,interest,pokal,gate,operating,win,draw,loss,
     fans:state.fanCount,stadium:state.stadiumCapacity,players:Object.keys(state.squad.players).length,
     lastSeasonNet:lastSeasonSummary.net,transactions:state.economy.transactionSequence,archivedWeeks:state.economy.archivedWeeks.length,
-    peakBytes,peakUtf16};
+    peakBytes,peakUtf16,...(careerMode?{seed:careerSeed,lineupMode:legacy442?'legacy442':'uniform',actualPlayedWeeks:weeks,cupPlayed,shootouts,penaltyKicks,
+      academySignings,retired,reloads,shapeCounts,shapeBest,styleCounts,
+      formationEffect,styleEffect,expectedPoints,expected442,rolePenaltySlots,totalSlots,
+      cupTitles:state.cupSeasons.filter(cup=>getCupChampion(cup)===club.id).length,
+      championships:state.seasonHistory.filter(entry=>entry.leagueName==='Superliga'&&entry.finalPosition===1).length,
+      promotions:state.seasonHistory.filter(entry=>entry.nextLeagueName&&LEAGUES.findIndex(l=>l.name===entry.nextLeagueName)<LEAGUES.findIndex(l=>l.name===entry.leagueName)).length,
+      relegations:state.seasonHistory.filter(entry=>entry.nextLeagueName&&LEAGUES.findIndex(l=>l.name===entry.nextLeagueName)>LEAGUES.findIndex(l=>l.name===entry.leagueName)).length,
+      leaguePath:state.seasonHistory.map(entry=>({season:entry.season,division:entry.leagueName,position:entry.finalPosition,points:entry.standings.find(r=>r.teamId===club.id)?.points})),
+    }:{})};
 }
-const divisionArg=process.argv[2],strategyArg=process.argv[3];
+const divisionArg=process.argv[2],strategyArg=process.argv[3],careerSeed=process.argv[4],maxSeasons=process.argv[5]===undefined?20:Number(process.argv[5]);
+assert.ok(Number.isInteger(maxSeasons)&&maxSeasons>=1&&maxSeasons<=20);
+const legacy442=process.argv[6]==='legacy442';
+assert.ok(process.argv[6]===undefined||legacy442);
 const divisions=divisionArg===undefined?[0,1,2,3]:[Number(divisionArg)];
 const strategies=strategyArg===undefined?Object.keys(profiles) as Strategy[]:[strategyArg as Strategy];
 for(const division of divisions)for(const strategy of strategies){
   assert.ok(LEAGUES[division]&&profiles[strategy]);
-  console.log(JSON.stringify({result:run(division,strategy)}));
+  console.log(JSON.stringify({result:run(division,strategy,careerSeed,maxSeasons,legacy442)}));
 }
