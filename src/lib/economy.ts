@@ -170,7 +170,9 @@ export const calculateSquadWageBill = (players: Record<string, Player> | Player[
 };
 
 export const TICKET_PRICE = 150;
-export const STADIUM_UPGRADE_COST = 500000;
+export const STADIUM_UPGRADE_COST = 2500000;
+// Historical construction cost, used only to estimate missing old book values.
+const LEGACY_STADIUM_UPGRADE_COST = 500000;
 export const STADIUM_UPGRADE_SEATS = 2500;
 /** Nominal simple season interest, charged on the opening weekly debt balance. */
 export const SEASON_INTEREST_RATE = 0.20;
@@ -242,11 +244,14 @@ export const calculateWeeklyOperationsCost = (
   return roundToNearest(profile.operationsBase + stadiumCapacity * 6 + fanCount * 3, 1000);
 };
 
+/** Historical minimum for initialization and legacy saves without a book value.
+ * Never reprice already-built seats at the current construction cost.
+ * Actual new investments are added to the persisted book value at cost. */
 export const calculateStadiumBookValue = (selectedClub: Club | null, stadiumCapacity: number) => {
   // Stadium assets are based on the founding club profile, not the current division.
   const profile = getLeagueEconomyProfile(getTeamById(selectedClub?.id) ?? selectedClub);
   const upgrades = Math.max(0, Math.round((stadiumCapacity - 3000) / STADIUM_UPGRADE_SEATS));
-  return profile.stadiumBaseValue + upgrades * STADIUM_UPGRADE_COST;
+  return profile.stadiumBaseValue + upgrades * LEGACY_STADIUM_UPGRADE_COST;
 };
 
 export const calculateEquity = (

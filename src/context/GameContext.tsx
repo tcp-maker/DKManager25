@@ -400,6 +400,7 @@ const normalizeTransactions = (transactions: unknown): EconomyTransaction[] => {
 
 const reconcileGameState = (state: GameState): GameState => {
   const trimmedTransactions = trimTransactions(state.economy.transactions, ECONOMY_TRANSACTION_LIMIT);
+  // The floor uses historical construction cost, not the current purchase price.
   const stadiumBookValue = Math.max(
     state.economy.stadiumBookValue,
     calculateStadiumBookValue(state.selectedClub, state.stadiumCapacity),
@@ -930,7 +931,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         stadiumCapacity: nextCapacity,
         economy: {
           ...prev.economy,
-          stadiumBookValue: Math.max(prev.economy.stadiumBookValue + cost, calculateStadiumBookValue(prev.selectedClub, nextCapacity)),
+          stadiumBookValue: prev.economy.stadiumBookValue + cost,
           transactions: [...prev.economy.transactions, transaction],
           transactionSequence: prev.economy.transactionSequence + 1,
         },

@@ -1,6 +1,6 @@
 import { getCurrentFixture, getWeeklyMatchResult, type GameState } from '../context/GameContext';
 import { getRepaymentPlan } from './loans';
-import { calculateOperatingForecast, calculateStadiumBookValue, STADIUM_UPGRADE_COST, STADIUM_UPGRADE_SEATS } from './economy';
+import { calculateOperatingForecast, STADIUM_UPGRADE_COST, STADIUM_UPGRADE_SEATS } from './economy';
 
 // These projections only read committed match records. A pending simulation never supplies its result.
 export const getWeekForecast = (state: GameState, overrides: Partial<Parameters<typeof calculateOperatingForecast>[0]> = {}) =>
@@ -25,10 +25,7 @@ export const getStadiumUpgradePreview = (state: GameState) => {
   const before = getWeekForecast(state);
   const capacity = state.stadiumCapacity + STADIUM_UPGRADE_SEATS;
   const cash = state.budget - STADIUM_UPGRADE_COST;
-  const stadiumBookValue = Math.max(
-    state.economy.stadiumBookValue + STADIUM_UPGRADE_COST,
-    calculateStadiumBookValue(state.selectedClub, capacity),
-  );
+  const stadiumBookValue = state.economy.stadiumBookValue + STADIUM_UPGRADE_COST;
   const after = getWeekForecast(state, { cash, stadiumCapacity: capacity, stadiumBookValue });
   const netChange = after.averageWeekNet - before.averageWeekNet;
   return { before, after, capacity, cash, netChange,
