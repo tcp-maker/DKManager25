@@ -1,3 +1,5 @@
+import TacticsPanel, { RecordedTactics } from './TacticsPanel';
+import { TACTICAL_POSITION_LABELS } from '../lib/tactics';
 import { MAX_CAREER_SEASONS } from '../lib/career';
 import React, { useEffect, useMemo, useState } from 'react';
 import { getActiveMatchPlayers, getCurrentWeekMatch, MATCH_TICK_DURATION_MS, useGame } from '../context/GameContext';
@@ -6,6 +8,7 @@ import {
   calculateSquadStrength,
   getMatchPerformanceRating,
   MATCH_FORMATION_POSITIONS,
+  ROLE_LABELS,
   selectMatchSquad,
 } from '../data/players';
 import {
@@ -24,7 +27,7 @@ import RoundOverview, { RoundResultsList } from './RoundOverview';
 import { formatCurrency } from '../lib/economy';
 import { getCoachBoostPercent, getCoachMatchBonus } from '../lib/coaches';
 import { getWeekForecast } from '../lib/economyPreview';
-import type { Player } from '../types/player';
+import type { Player, PlayerRole } from '../types/player';
 
 interface PlayedMatchSummary {
   id: string;
@@ -49,31 +52,26 @@ export const summarizeUserMatch = (record: LeagueMatchRecord, selectedTeamId: st
   };
 };
 
-const FORMATION_POSITION_LABELS = {
-  GK: 'Målmand',
-  DF: 'Forsvar',
-  MF: 'Midtbane',
-  FW: 'Angreb',
-} as const;
-
-const getRecommendedLineup = (players: Player[]) => {
-  const selected = selectMatchSquad(players);
-  const remaining = [...selected];
-
-  return MATCH_FORMATION_POSITIONS.map(position => {
-    const matchingIndex = remaining.findIndex(player => player.position === position);
-    const selectedIndex = matchingIndex >= 0 ? matchingIndex : remaining.length > 0 ? 0 : -1;
-    if (selectedIndex < 0) {
-      return '';
-    }
-
-    return remaining.splice(selectedIndex, 1)[0].id;
-  });
-};
-
-const getFormationSlotLabel = (position: keyof typeof FORMATION_POSITION_LABELS, index: number) => {
-  const positionNumber = MATCH_FORMATION_POSITIONS.slice(0, index + 1).filter(slot => slot === position).length;
-  return position === 'GK' ? FORMATION_POSITION_LABELS[position] : `${FORMATION_POSITION_LABELS[position]} ${positionNumber}`;
+const PREFERRED_ROLES: readonly (readonly PlayerRole[])[] = [
+  ['goalkeeper'],['full-back'],['center-back'],['center-back'],['full-back'],
+  ['winger'],['central-midfielder','defensive-midfielder','attacking-midfielder'],
+  ['central-midfielder','defensive-midfielder','attacking-midfielder'],['winger'],['striker'],['striker'],
+];
+export const getRecommendedLineup = (players: Player[]) => {
+  // Select the same squad as before, but place specialists in their actual
+  // wide/central slots first. Keep existing manually chosen lineups unchanged.
+  const remaining = [...selectMatchSquad(players)];
+  const lineup = MATCH_FORMATION_POSITIONS.map(()=> '');
+  const assign=(index:number,match:(player:Player)=>boolean)=>{
+    if (lineup[index]) return;
+    const playerIndex=remaining.findIndex(match);
+    if (playerIndex>=0) lineup[index]=remaining.splice(playerIndex,1)[0].id;
+  };
+  PREFERRED_ROLES.forEach((roles,index)=>assign(index,player=>roles.includes(player.primaryRole)));
+  PREFERRED_ROLES.forEach((roles,index)=>assign(index,player=>player.secondaryRoles.some(role=>roles.includes(role))));
+  MATCH_FORMATION_POSITIONS.forEach((position,index)=>assign(index,player=>player.position===position));
+  MATCH_FORMATION_POSITIONS.forEach((_,index)=>assign(index,()=>true));
+  return lineup;
 };
 
 const getPhaseLabel = (phase: LiveMatchPhase, pauseMinute: number, halftimeMinutes: number) => {
@@ -408,7 +406,7 @@ const MatchView: React.FC = () => {
                   <p className="text-sm text-gray-600">Valgt: {matchSquadSize}/11 · mindst {MIN_MATCH_SQUAD_SIZE} for at spille</p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {MATCH_FORMATION_POSITIONS.map((position, index) => {
+                  {MATCH_FORMATION_POSITIONS.map((_, index) => {
                     const selectedId = gameState.startingLineup[index] ?? '';
                     const selectedIds = new Set(gameState.startingLineup.filter(Boolean));
                     const availablePlayers = squadPlayers.filter(player =>
@@ -416,10 +414,10 @@ const MatchView: React.FC = () => {
                     );
 
                     return (
-                      <label key={`${position}-${index}`} className="text-sm font-medium text-gray-700">
-                        {getFormationSlotLabel(position, index)}
+                      <label key={index} className="text-sm font-medium text-gray-700">
+                        {TACTICAL_POSITION_LABELS[index]}
                         <select
-                          aria-label={getFormationSlotLabel(position, index)}
+                          aria-label={TACTICAL_POSITION_LABELS[index]}
                           value={selectedId}
                           disabled={isMatchPlaying}
                           onChange={event => updateLineupSlot(index, event.target.value)}
@@ -427,7 +425,7 @@ const MatchView: React.FC = () => {
                         >
                           <option value="">Ikke valgt</option>
                           {availablePlayers.map(player => (
-                            <option key={player.id} value={player.id}>{player.name} · {player.asi} ASI</option>
+                            <option key={player.id} value={player.id}>{player.name} · {ROLE_LABELS[player.primaryRole]} · {player.asi} ASI</option>
                           ))}
                         </select>
                       </label>
@@ -442,6 +440,10 @@ const MatchView: React.FC = () => {
               </section>
             )}
 
+            {!isMatchPlaying && !matchResult && currentMatch && !weekProcessed && (
+              <TacticsPanel fixture={currentMatch} lineupSize={matchSquadSize} />
+            )}
+
             {matchResult && !isMatchPlaying && (
               <div className="bg-white border-2 border-green-500 rounded-lg p-3 sm:p-6 mb-6">
                 <h3 className="text-2xl font-bold mb-4">Kamp Resultat</h3>
@@ -452,6 +454,7 @@ const MatchView: React.FC = () => {
                   status="Slut"
                 />
 
+                <RecordedTactics tactics={matchResult.record.tactics} />
                 <div className="mt-4 mb-4 text-center">
                   {matchResult.result === 'WIN' && (
                     <span className="bg-green-100 text-green-800 inline-block text-sm font-bold px-3 py-2 rounded">
@@ -506,6 +509,7 @@ const MatchView: React.FC = () => {
                 <div className="flex flex-col gap-4">
                   <div className="flex-1">
                     <h3 className="text-2xl font-bold">⚽ Kamp i gang</h3>
+                    <RecordedTactics tactics={liveMatch.tactics} />
                     <p className="text-sm text-gray-600">Kampen fortsætter også, hvis du skifter fane. Tidslinjen følger {liveMatch.details.timeline.firstHalfMinutes} + {liveMatch.details.timeline.secondHalfMinutes} minutter med {liveMatch.details.timeline.halftimeMinutes} minutters pause.</p>
                     <div className="mt-4">
                       <MatchScoreboard
@@ -681,6 +685,7 @@ const MatchView: React.FC = () => {
                       </p>
                     </div>
                     <MatchScoreboard match={match.record} selectedTeamId={selectedClub?.id ?? ''} score={match.record} status="Slut" compact />
+                    <RecordedTactics tactics={match.record.tactics} />
                     <button
                       type="button"
                       aria-expanded={expandedHistoryMatchId === match.id}

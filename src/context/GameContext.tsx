@@ -5,6 +5,8 @@ import {
   type LeagueMembership,
   buildRoundMatchRecords,
   getLeagueSeasonSchedule,
+  getMatchProbabilities,
+  type MatchFacilityModifiers,
   getSeasonFixtures,
   getTeamById,
   normalizeLeagueMatchRecords,
@@ -58,6 +60,7 @@ import { applyLoanRepayment, getRepaymentPlan, normalizeLoanBalances } from '../
 import { getCoachMatchBonus, isCoachLevel, normalizeCoachLevel, type CoachLevel } from '../lib/coaches';
 import { completeLeagueSeason } from '../data/promotion';
 import { isCareerComplete, isGameOver, MAX_CAREER_SEASONS } from '../lib/career';
+import { DEFAULT_TACTICS, getStyleRatingBonus, isTactics, normalizeTactics, type Tactics, type MatchTactics } from '../lib/tactics';
 import { developPlayerPool } from '../lib/playerDevelopment';
 import type { MatchDevelopmentContext } from '../lib/developmentRules';
 import { loadStoredGameState, saveStoredGameState, deleteStoredGameState } from '../platform/storage';
@@ -86,6 +89,7 @@ export interface GameState {
   trainingFacilityLevel: number;
   medicalFacilityLevel: number;
   coachLevel: CoachLevel;
+  tactics: Tactics;
   fanMood: number;
   season: number;
   week: number;
@@ -109,6 +113,7 @@ interface GameContextType {
   upgradeTrainingFacility: () => string | null;
   upgradeMedicalFacility: () => string | null;
   setCoachLevel: (level: number) => string | null;
+  setTactics: (tactics: Tactics) => string | null;
   takeLoan: (amount?: number) => string | null;
   setWeeklyRepayment: (amount: number) => void;
   handleNextWeek: (expectedWeekKey?: string) => number | null;
@@ -171,6 +176,7 @@ const createInitialGameState = (): GameState => ({
   trainingFacilityLevel: 1,
   medicalFacilityLevel: 1,
   coachLevel: 0,
+  tactics: {...DEFAULT_TACTICS},
   fanMood: 50,
   season: 1,
   week: 1,
@@ -224,6 +230,8 @@ export const getCurrentWeekMatch = (state: GameState): LeagueMatchRecord | undef
 export const canChangeCoach = (state: GameState): boolean =>
   Boolean(state.selectedClub && !isGameOver(state) && !state.pendingMatch && !getCurrentWeekMatch(state)
     && state.economy.lastProcessedWeekKey !== buildWeekKey(state.season, state.week));
+
+export const canChangeTactics = canChangeCoach;
 
 export const getActiveMatchPlayers = (state: GameState): Player[] =>
   normalizeStartingLineup(state.startingLineup, state.squad.players)
@@ -466,31 +474,58 @@ const normalizePendingMatch = (state: GameState, raw: unknown): PendingMatch | n
   return { season: state.season, week: state.week, fixtureId: candidate.fixtureId, startedAt: candidate.startedAt, records: normalized };
 };
 
+/** Calculate the exact setup used by the match engine, also used in the live
+ * pre-match UI. Position fits are based on the ordered 4-4-2 slots. */
+export const getMatchTacticalSetup = (state: GameState, fixture: ScheduledMatch) => {
+  const selectedClub=state.selectedClub;
+  if (!selectedClub) return null;
+  const ids=normalizeStartingLineup(state.startingLineup,state.squad.players);
+  const slots=ids.map(id=>id ? state.squad.players[id] : undefined);
+  const players=slots.filter((player):player is Player=>Boolean(player));
+  const strength=calculateSquadStrength(players);
+  const baseline=calculateSquadStrength(selectMatchSquad(getTeamSquad(selectedClub)));
+  const opponentStrength=getBalancedOpponentStrength(fixture.opponentRating);
+  const userRating=getCalibratedMatchPerformanceRating(strength,baseline,selectedClub.baseRating,fixture.isHome);
+  const opponentRating=getMatchPerformanceRating(opponentStrength,!fixture.isHome);
+  const bonus=getTrainingMatchBonus(state.trainingFacilityLevel)+getMedicalMatchBonus(state.medicalFacilityLevel)
+    +getCoachMatchBonus(getMatchPerformanceRating(strength,false),state.coachLevel);
+  const drawBonus=getMedicalMatchBonus(state.medicalFacilityLevel)/100;
+  const tactics=normalizeTactics(state.tactics);
+  // Matchup uses the neutral rating difference: venue, facilities and coach
+  // still affect overall match probabilities but are not a free tactical bonus.
+  const neutralDifference=userRating-(fixture.isHome?3:0)-opponentRating+(!fixture.isHome?3:0);
+  const styleRatingBonus=getStyleRatingBonus(tactics.style,slots,neutralDifference);
+  const snapshot:MatchTactics={...tactics,styleRatingBonus};
+  const homeRating=fixture.isHome?userRating:opponentRating;
+  const awayRating=fixture.isHome?opponentRating:userRating;
+  const modifiers:MatchFacilityModifiers={
+    ...(fixture.isHome ? {homeRatingBonus:bonus+styleRatingBonus,homeDrawBonus:drawBonus}
+      : {awayRatingBonus:bonus+styleRatingBonus,awayDrawBonus:drawBonus}),
+    tacticalMentality:{team:fixture.isHome?'home':'away',mentality:tactics.mentality,attackDefenseBalance:strength.attack-strength.defense},
+  };
+  const probabilities=getMatchProbabilities(homeRating,awayRating,modifiers);
+  return {homeRating,awayRating,modifiers,snapshot,probabilities:{
+    win:fixture.isHome?probabilities.homeWin:probabilities.awayWin,draw:probabilities.draw,
+    loss:fixture.isHome?probabilities.awayWin:probabilities.homeWin,
+  }};
+};
+
 export const startRoundMatch = (state: GameState, fixtureId: string, now = Date.now()): GameState => {
   const selectedClub = state.selectedClub;
   const fixture = getCurrentFixture(state);
   if (!selectedClub || !fixture || !canStartCurrentFixture(state, fixtureId)) return state;
   const players = getActiveMatchPlayers(state);
   if (players.length < MIN_MATCH_SQUAD_SIZE || !isSafeInteger(now) || now < 0) return state;
-
-  const strength = calculateSquadStrength(players);
-  const baseline = calculateSquadStrength(selectMatchSquad(getTeamSquad(selectedClub)));
-  const opponentStrength = getBalancedOpponentStrength(fixture.opponentRating);
-  const userRating = getCalibratedMatchPerformanceRating(strength, baseline, selectedClub.baseRating, fixture.isHome);
-  const opponentRating = getMatchPerformanceRating(opponentStrength, !fixture.isHome);
-  const bonus = getTrainingMatchBonus(state.trainingFacilityLevel) + getMedicalMatchBonus(state.medicalFacilityLevel)
-    + getCoachMatchBonus(getMatchPerformanceRating(strength, false), state.coachLevel);
-  const drawBonus = getMedicalMatchBonus(state.medicalFacilityLevel) / 100;
+  const setup=getMatchTacticalSetup(state,fixture);
+  if (!setup) return state;
   const result = simulateDetailedMatch(
-    fixture.isHome ? userRating : opponentRating,
-    fixture.isHome ? opponentRating : userRating,
+    setup.homeRating,setup.awayRating,
     fixture.isHome ? selectedClub.name : fixture.opponent,
     fixture.isHome ? fixture.opponent : selectedClub.name,
-    undefined,
-    fixture.isHome ? { homeRatingBonus: bonus, homeDrawBonus: drawBonus } : { awayRatingBonus: bonus, awayDrawBonus: drawBonus },
+    undefined,setup.modifiers,
   );
   const records = buildRoundMatchRecords(getLeagueSeasonSchedule(selectedClub, state.leagueMembership), state.season, selectedClub.id,
-    fixtureId, { ...result, development: getMatchDevelopmentContext(state) }, state.leagueMatches);
+    fixtureId, { ...result, development: getMatchDevelopmentContext(state), tactics:setup.snapshot }, state.leagueMatches);
   if (!records.some(record => record.isUserMatch)) return state;
   return { ...state, pendingMatch: { season: state.season, week: state.week, fixtureId, startedAt: now, records } };
 };
@@ -557,6 +592,7 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
       trainingFacilityLevel: clampFacilityLevel(parsed.trainingFacilityLevel),
       medicalFacilityLevel: clampFacilityLevel(parsed.medicalFacilityLevel),
       coachLevel: selectedClub ? normalizeCoachLevel(parsed.coachLevel) : 0,
+      tactics: selectedClub ? normalizeTactics(parsed.tactics) : {...DEFAULT_TACTICS},
       fanMood: isFiniteNumber(parsed.fanMood) ? Math.max(0, Math.min(100, Math.round(parsed.fanMood))) : initialState.fanMood,
       season: normalizeSavedInteger(season, initialState.season, 1),
       week: normalizeSavedInteger(parsed.week, initialState.week, 1),
@@ -871,6 +907,16 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     return null;
   };
 
+  const setTactics = (tactics: Tactics): string | null => {
+    const prev=stateRef.current;
+    if (!isTactics(tactics)) return 'Vælg en gyldig mentalitet og spillestil.';
+    if (!canChangeTactics(prev)) return 'Taktikken er låst fra kampstart til ugeafregning.';
+    if (tactics.mentality!==prev.tactics.mentality || tactics.style!==prev.tactics.style) {
+      setGameState({...prev,tactics:normalizeTactics(tactics)});
+    }
+    return null;
+  };
+
   const takeLoan = (requestedAmount?: number): string | null => {
     const prev = stateRef.current;
     if (!prev.selectedClub) {
@@ -1129,7 +1175,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       const awayGoals = current.isHome ? opponentGoals : userGoals;
       return commitRoundRecords(prev, buildRoundMatchRecords(
         getLeagueSeasonSchedule(prev.selectedClub, prev.leagueMembership), prev.season, prev.selectedClub.id,
-        current.id, { homeGoals, awayGoals, details, development: getMatchDevelopmentContext(prev) }, prev.leagueMatches,
+        current.id, { homeGoals, awayGoals, details, development: getMatchDevelopmentContext(prev), tactics:getMatchTacticalSetup(prev,current)?.snapshot }, prev.leagueMatches,
       ));
     });
   };
@@ -1155,6 +1201,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         upgradeTrainingFacility,
         upgradeMedicalFacility,
         setCoachLevel,
+        setTactics,
         takeLoan,
         setWeeklyRepayment,
         handleNextWeek,

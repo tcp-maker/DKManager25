@@ -1,5 +1,6 @@
 import { Team } from '../types/teams';
 import { isFiniteNumber } from '../lib/numbers';
+import { applyMentality, normalizeMatchTactics, type MatchTactics, type Mentality } from '../lib/tactics';
 import { normalizeMatchDevelopment, type MatchDevelopmentContext } from '../lib/developmentRules';
 
 export type MatchDifficulty = 'Nem' | 'Moderat' | 'Svær';
@@ -42,6 +43,7 @@ export interface LeagueMatchRecord {
   isUserMatch: boolean;
   details?: MatchDetails;
   development?: MatchDevelopmentContext;
+  tactics?: MatchTactics;
 }
 
 export type MatchEventPhase = 'FIRST_HALF' | 'HALFTIME' | 'SECOND_HALF' | 'FULL_TIME';
@@ -396,7 +398,25 @@ export interface MatchFacilityModifiers {
   awayRatingBonus?: number;
   homeDrawBonus?: number;
   awayDrawBonus?: number;
+  tacticalMentality?: {team:'home'|'away';mentality:Mentality;attackDefenseBalance:number};
 }
+
+/** Shared by the simulator and the pre-match display; no tactical modifier
+ * reproduces the legacy engine including its home advantage and draw cap. */
+export const getMatchProbabilities = (
+  homeRating:number, awayRating:number, modifiers:MatchFacilityModifiers = {},
+): {homeWin:number;draw:number;awayWin:number} => {
+  const diff = (homeRating + (modifiers.homeRatingBonus ?? 0)) - (awayRating + (modifiers.awayRatingBonus ?? 0));
+  const homeWin = clamp(0.45+diff/200,0.15,0.75);
+  const draw = Math.min(1-homeWin, clamp(0.22+(modifiers.homeDrawBonus??0)+(modifiers.awayDrawBonus??0),0.22,0.34));
+  const awayWin = Math.max(0,1-homeWin-draw);
+  const tactical = modifiers.tacticalMentality;
+  if (!tactical || tactical.mentality==='normal') return {homeWin,draw,awayWin};
+  const isHome=tactical.team==='home';
+  const base={win:isHome?homeWin:awayWin,draw,loss:isHome?awayWin:homeWin};
+  const result=applyMentality(base,tactical.mentality,isHome?diff:-diff,tactical.attackDefenseBalance);
+  return {homeWin:isHome?result.win:result.loss,draw:result.draw,awayWin:isHome?result.loss:result.win};
+};
 
 const simulateScoreWithRng = (
   homeRating: number,
@@ -404,15 +424,7 @@ const simulateScoreWithRng = (
   rng: () => number,
   facilityModifiers: MatchFacilityModifiers = {},
 ) => {
-  const adjustedHomeRating = homeRating + (facilityModifiers.homeRatingBonus ?? 0);
-  const adjustedAwayRating = awayRating + (facilityModifiers.awayRatingBonus ?? 0);
-  const diff = adjustedHomeRating - adjustedAwayRating;
-  const winProb = Math.max(0.15, Math.min(0.75, 0.45 + diff / 200));
-  const drawProb = clamp(
-    0.22 + (facilityModifiers.homeDrawBonus ?? 0) + (facilityModifiers.awayDrawBonus ?? 0),
-    0.22,
-    0.34,
-  );
+  const {homeWin:winProb,draw:drawProb}=getMatchProbabilities(homeRating,awayRating,facilityModifiers);
   const roll = rng();
 
   if (roll < winProb) {
@@ -659,6 +671,7 @@ export const normalizeLeagueMatchRecord = (rawMatch: unknown): LeagueMatchRecord
   }
 
   const development = candidate.isUserMatch ? normalizeMatchDevelopment(candidate.development) : undefined;
+  const tactics = candidate.isUserMatch ? normalizeMatchTactics(candidate.tactics) : undefined;
   return {
     fixtureId: candidate.fixtureId,
     season: Math.max(1, Math.floor(candidate.season)),
@@ -672,6 +685,7 @@ export const normalizeLeagueMatchRecord = (rawMatch: unknown): LeagueMatchRecord
     isUserMatch: candidate.isUserMatch,
     details: normalizeMatchDetails(candidate.details),
     ...(development ? { development } : {}),
+    ...(tactics ? { tactics } : {}),
   };
 };
 
@@ -899,8 +913,8 @@ export const simulateDetailedMatch = (
   };
 };
 
-export const simulateScore = (homeRating: number, awayRating: number, rng: () => number = Math.random) =>
-  simulateScoreWithRng(homeRating, awayRating, rng);
+export const simulateScore = (homeRating: number, awayRating: number, rng: () => number = Math.random, modifiers:MatchFacilityModifiers = {}) =>
+  simulateScoreWithRng(homeRating, awayRating, rng, modifiers);
 
 export type MatchScoreSimulator = (homeTeamId: string, awayTeamId: string) => { homeGoals: number; awayGoals: number };
 
@@ -920,7 +934,7 @@ export const buildRoundMatchRecords = (
   season: number,
   userTeamId: string,
   userFixtureId: string,
-  userScore: { homeGoals: number; awayGoals: number; details?: MatchDetails; development?: MatchDevelopmentContext },
+  userScore: { homeGoals: number; awayGoals: number; details?: MatchDetails; development?: MatchDevelopmentContext; tactics?: MatchTactics },
   existingMatches: LeagueMatchRecord[],
   simulate: MatchScoreSimulator = simulateScoreByTeamRatings,
 ): LeagueMatchRecord[] => {
@@ -953,6 +967,7 @@ export const buildRoundMatchRecords = (
         isUserMatch,
         ...(isUserMatch && userScore.details ? { details: userScore.details } : {}),
         ...(isUserMatch && userScore.development ? { development: userScore.development } : {}),
+        ...(isUserMatch && userScore.tactics ? { tactics: userScore.tactics } : {}),
       };
     });
 };
