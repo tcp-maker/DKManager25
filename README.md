@@ -79,7 +79,11 @@ Gemte tal valideres som endelige værdier, så `NaN` og uendelighed ikke videref
 
 På Android bruges Capacitor Preferences, som indlæses før spillet starter. Ældre browserbaserede saves bruges som fallback ved migrering; webversionen bruger fortsat localStorage. Gemning og nulstilling udføres i rækkefølge, og Android-cloudbackup er deaktiveret. PWA-builds får en indholdshash-versioneret cache med de aktuelle JS-/CSS-filer; navigation hentes fra netværket først med offline-fallback.
 
-Den ejede trup har forrang over eventuelle markedskopier. Ældre saves uden marked får de fem oprindelige transfer-ID'er minus allerede ejede spillere; tidligere solgte poster kan ikke genskabes, da gamle saves ikke gemte dem. Nye salg bevarer spiller og progression på markedet med samme ID. Budget, sæson, gæld og historiske betalinger nulstilles ikke, og der gives ingen retroaktive refusioner. Migreringen er idempotent. Der er ingen gemte lineup-/spillerudvalgsreferencer at omskrive; spillerudvalg i UI er lokal, ikke-persistent state.
+Den ejede trup har forrang over eventuelle markedskopier. Ældre saves uden marked får de fem oprindelige transfer-ID'er minus allerede ejede spillere; tidligere solgte poster kan ikke genskabes, da gamle saves ikke gemte dem. Nye salg bevarer spiller og progression på markedet med samme ID. Budget, sæson, gæld og historiske betalinger nulstilles ikke, og der gives ingen retroaktive refusioner. Migreringen er idempotent. Startopstillingen gemmes som unikke ejede spiller-ID’er; uidentificerede eller ikke-ejede ID’er fjernes ved indlæsning.
+
+### Kampafvikling og ugeafslutning
+
+Når en kamp startes, gemmes hele rundens simulerede resultater, den aktuelle sæson og uge samt starttidspunktet. Kampen fortsætter efter navigation og genindlæsning; det samme resultat og de samme øvrige ligakampe registreres ved slutfløjt. Ugeafslutningen vises ud fra den gemte kamphistorik, indtil ugens økonomi er bogført. Kun den aktuelle rundes kamp kan startes, og ugens økonomi bogføres højst én gang, før ugen øges med én. Sæsonen arkiveres først efter sidste afregnede runde. På web gemmes ændringer synkront ved handlingen; på Android bevares den ordnede Preferences-kø. Matchuret følger væguret (kampen fortsætter også i baggrunden). Ældre saves med allerede spillede kommende runder afregnes enkeltvis, når deres uge nås; tidligere bogføringer ændres ikke.
 
 Kampresultater påvirker nu state sådan:
 

@@ -42,13 +42,18 @@ export const loadNativeStoredGameState = async (): Promise<unknown> => {
 
 export const saveStoredGameState = (state: unknown): Promise<void> => {
   const serializedState = JSON.stringify(state);
+  if (!isNativePlatform()) {
+    try {
+      localStorage.setItem(STORAGE_KEY, serializedState);
+      return Promise.resolve();
+    } catch (error) {
+      console.error('Fejl ved gemning af game state:', error);
+      return Promise.reject(error);
+    }
+  }
   pendingWrite = pendingWrite.catch(() => undefined).then(async () => {
     try {
-      if (isNativePlatform()) {
-        await Preferences.set({ key: STORAGE_KEY, value: serializedState });
-      } else {
-        localStorage.setItem(STORAGE_KEY, serializedState);
-      }
+      await Preferences.set({ key: STORAGE_KEY, value: serializedState });
     } catch (error) {
       console.error('Fejl ved gemning af game state:', error);
       throw error;
@@ -58,6 +63,15 @@ export const saveStoredGameState = (state: unknown): Promise<void> => {
 };
 
 export const deleteStoredGameState = (): Promise<void> => {
+  if (!isNativePlatform()) {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      return Promise.resolve();
+    } catch (error) {
+      console.error('Fejl ved sletning af game state:', error);
+      return Promise.reject(error);
+    }
+  }
   pendingWrite = pendingWrite.catch(() => undefined).then(async () => {
     let failure: unknown;
     try {

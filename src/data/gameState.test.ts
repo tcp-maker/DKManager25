@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { createNewClubGameState, GameProvider, loadGameState, purchasePlayer, sellOwnedPlayer, updateOwnedPlayer, useGame } from '../context/GameContext';
+import { createNewClubGameState, finishRoundMatch, GameProvider, getCurrentWeekMatch, loadGameState, MATCH_DURATION_MS, purchasePlayer, sellOwnedPlayer, startRoundMatch, updateOwnedPlayer, useGame } from '../context/GameContext';
 import { createDefaultEconomyState, createEconomyTransaction } from '../lib/economy';
-import { buildRoundMatchRecords, buildSeasonArchiveEntry, getLeagueSeasonSchedule, getSeasonFixtures, LEAGUES, normalizeLeagueMatchRecords } from './leagues';
+import { buildLeagueStandings, buildRoundMatchRecords, buildSeasonArchiveEntry, getLeagueSeasonSchedule, getSeasonFixtures, LEAGUES, normalizeLeagueMatchRecords } from './leagues';
 import { getCurrentTeamSquad, getTeamSquadRecord, normalizePlayerRecord, PLAYER_REGISTRY, TRANSFER_MARKET_PLAYERS } from './players';
+import MatchView from '../components/MatchView';
 import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE } from '../types/squads';
 
 const club = LEAGUES[0].teams[0];
@@ -17,7 +18,7 @@ beforeEach(() => {
   saved = null;
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
-    value: { getItem: () => saved },
+    value: { getItem: () => saved, setItem: (_key: string, value: string) => { saved = value; }, removeItem: () => { saved = null; } },
   });
 });
 
@@ -171,7 +172,7 @@ describe('club and squad save migration', () => {
     actions.recordMatchResult(fixtures[0], 2, 0);
     assert.notEqual(actions.handleNextWeek(), null);
     assert.equal(actions.handleNextWeek(), null);
-    for (const fixture of fixtures.slice(2)) {
+    for (const fixture of fixtures.slice(1)) {
       actions.recordMatchResult(fixture, 2, 0);
       assert.notEqual(actions.handleNextWeek(), null);
       assert.equal(actions.handleNextWeek(), null);
@@ -504,5 +505,127 @@ describe('club and squad save migration', () => {
 
   it('returns null when there is no saved game', () => {
     assert.equal(loadGameState(), null);
+  });
+});
+
+
+describe('resumable matchday progression', () => {
+  const withLineup = () => {
+    const players = getTeamSquadRecord(club);
+    return loadGameState({
+      selectedClub: club, budget: 100000000,
+      squad: { clubId: club.id, players }, startingLineup: Object.keys(players).slice(0, 11),
+    })!;
+  };
+  const captureActions = (initialState: unknown) => {
+    let actions!: ReturnType<typeof useGame>;
+    const Capture = () => { actions = useGame(); return null; };
+    renderToString(createElement(GameProvider, { initialState, children: createElement(Capture) }));
+    return actions;
+  };
+
+  it('saves the entire simulated round immediately and restores identical results after reload', () => {
+    const state = withLineup();
+    const fixture = getSeasonFixtures(club)[0];
+    const actions = captureActions(state);
+    assert.equal(actions.startMatch(fixture.id), true);
+    assert.equal(actions.startMatch(fixture.id), false);
+    assert.equal(actions.startMatch(getSeasonFixtures(club)[1].id), false);
+    assert.equal(actions.handleNextWeek(), null);
+    const reloaded = loadGameState()!;
+    const pending = reloaded.pendingMatch!;
+    assert.equal(pending.week, 1);
+    assert.equal(pending.records.length, 6);
+    assert.equal(reloaded.leagueMatches.length, 0);
+    assert.equal(reloaded.fanCount, state.fanCount);
+    assert.equal(finishRoundMatch(reloaded, pending, pending.startedAt + MATCH_DURATION_MS - 1), reloaded);
+    const finished = finishRoundMatch(reloaded, pending, pending.startedAt + MATCH_DURATION_MS);
+    assert.deepEqual(finished.leagueMatches, pending.records);
+    assert.equal(finished.pendingMatch, null);
+    assert.equal(finished.budget, state.budget);
+    assert.equal(finishRoundMatch(finished, pending, pending.startedAt + MATCH_DURATION_MS), finished);
+    assert.equal(startRoundMatch(finished, fixture.id), finished);
+    assert.equal(startRoundMatch(finished, getSeasonFixtures(club)[1].id), finished);
+
+    const markup = renderToString(createElement(GameProvider, {
+      initialState: JSON.parse(JSON.stringify(finished)), children: createElement(MatchView),
+    }));
+    assert.match(markup, /Kamp Resultat/);
+    assert.match(markup, /Gå til næste uge/);
+    assert.doesNotMatch(markup, /Start Kamp/);
+    const liveMarkup = renderToString(createElement(GameProvider, {
+      initialState: reloaded, children: createElement(MatchView),
+    }));
+    assert.match(liveMarkup, /Kamp i gang/);
+    assert.doesNotMatch(liveMarkup, /Start Kamp/);
+  });
+
+  it('rejects invalid lineups and stale or damaged pending records without changing the saved round', () => {
+    const state = withLineup();
+    const fixture = getSeasonFixtures(club)[0];
+    const underfilled = { ...state, startingLineup: state.startingLineup.slice(0, 7) };
+    assert.equal(startRoundMatch(underfilled, fixture.id), underfilled);
+    assert.equal(startRoundMatch(state, getSeasonFixtures(club)[1].id), state);
+    const live = startRoundMatch(state, fixture.id, 1000);
+    const pending = live.pendingMatch!;
+    assert.ok(pending);
+    const corrupted = loadGameState({ ...live, pendingMatch: { ...pending, records: pending.records.slice(1) } })!;
+    assert.equal(corrupted.pendingMatch, null);
+    assert.equal(corrupted.leagueMatches.length, 0);
+    const wrongWeek = loadGameState({ ...live, pendingMatch: { ...pending, week: 2 } })!;
+    assert.equal(wrongWeek.pendingMatch, null);
+    assert.equal(finishRoundMatch(live, { ...pending }, 1000 + MATCH_DURATION_MS), live);
+  });
+
+  it('settles consecutive pre-recorded legacy rounds separately instead of skipping their finances', () => {
+    const state = withLineup();
+    const schedule = getLeagueSeasonSchedule(club);
+    const fixtures = getSeasonFixtures(club);
+    const first = buildRoundMatchRecords(schedule, 1, club.id, fixtures[0].id, { homeGoals: 1, awayGoals: 0 }, []);
+    const second = buildRoundMatchRecords(schedule, 1, club.id, fixtures[1].id, { homeGoals: 0, awayGoals: 1 }, first);
+    const actions = captureActions({ ...state, leagueMatches: [...first, ...second] });
+    assert.notEqual(actions.handleNextWeek('1-1'), null);
+    assert.equal(actions.handleNextWeek('1-1'), null);
+    assert.equal(loadGameState()!.week, 2);
+    assert.notEqual(actions.handleNextWeek('1-2'), null);
+    const next = loadGameState()!;
+    assert.equal(next.week, 3);
+    assert.deepEqual(next.economy.transactions.filter(t => t.category === 'ticket_sales').map(t => t.week), [1, 2]);
+  });
+
+  it('completes 22 ordered rounds with reloads, one settlement per round and a correct season transition', () => {
+    let state = withLineup();
+    const fixtures = getSeasonFixtures(club);
+    for (const fixture of fixtures) {
+      const before = state;
+      assert.equal(state.week, fixture.week);
+      state = startRoundMatch(state, fixture.id, 1000);
+      assert.ok(state.pendingMatch);
+      state = loadGameState(JSON.parse(JSON.stringify(state)))!;
+      const pending = state.pendingMatch!;
+      state = finishRoundMatch(state, pending, 1000 + MATCH_DURATION_MS);
+      assert.equal(state.leagueMatches.length, fixture.week * 6);
+      assert.ok(getCurrentWeekMatch(state));
+      const actions = captureActions(JSON.parse(JSON.stringify(state)));
+      assert.notEqual(actions.handleNextWeek(`1-${fixture.week}`), null);
+      assert.equal(actions.handleNextWeek(`1-${fixture.week}`), null);
+      state = loadGameState()!;
+      assert.equal(state.economy.lastProcessedWeekKey, `1-${fixture.week}`);
+      const period = state.economy.transactions.filter(t => t.season === 1 && t.week === fixture.week);
+      assert.equal(period.filter(t => t.category === 'ticket_sales').length, 1);
+      assert.equal(period.filter(t => t.category === 'sponsor').length, 1);
+      assert.equal(period.filter(t => t.category === 'wages').length, 1);
+      assert.equal(period.filter(t => t.category === 'operations').length, 1);
+      assert.equal(state.budget, before.budget + period.reduce((sum, t) => sum + (t.type === 'income' ? t.amount : -t.amount), 0));
+    }
+    assert.equal(state.season, 2);
+    assert.equal(state.week, 1);
+    assert.equal(state.leagueMatches.length, 132);
+    assert.equal(new Set(state.leagueMatches.map(m => `${m.season}:${m.fixtureId}`)).size, 132);
+    assert.equal(state.seasonHistory.length, 1);
+    assert.equal(state.seasonHistory[0].season, 1);
+    assert.ok(buildLeagueStandings(club, 1, state.leagueMatches).every(team => team.played === 22));
+    assert.ok(buildLeagueStandings(club, 2, state.leagueMatches).every(team => team.played === 0));
+    assert.equal(state.economy.transactionSequence, 88);
   });
 });

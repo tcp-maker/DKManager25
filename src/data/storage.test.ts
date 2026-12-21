@@ -64,12 +64,23 @@ after(() => {
 describe('platform save storage', () => {
   it('uses localStorage on web without calling Preferences', async () => {
     native = false;
-    await storage.saveStoredGameState({ budget: 123 });
-    assert.deepEqual(storage.loadStoredGameState(), { budget: 123 });
+    const write = storage.saveStoredGameState({ budget: 123 });
+    assert.deepEqual(storage.loadStoredGameState(), { budget: 123 }, 'web save must exist before a reload or navigation');
+    await write;
     assert.equal(await storage.loadNativeStoredGameState(), null);
     await storage.deleteStoredGameState();
     assert.equal(browserValue, null);
     assert.deepEqual(calls, []);
+  });
+
+  it('does not let a reset erase a subsequent synchronous web save', async () => {
+    native = false;
+    const write = storage.saveStoredGameState({ budget: 1 });
+    const reset = storage.deleteStoredGameState();
+    const replacement = storage.saveStoredGameState({ budget: 2 });
+    assert.deepEqual(storage.loadStoredGameState(), { budget: 2 });
+    await Promise.all([write, reset, replacement]);
+    assert.deepEqual(storage.loadStoredGameState(), { budget: 2 });
   });
 
   it('loads native saves first and migrates legacy browser-only saves', async () => {

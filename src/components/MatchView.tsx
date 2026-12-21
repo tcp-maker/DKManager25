@@ -1,12 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useGame } from '../context/GameContext';
+import { getCurrentWeekMatch, MATCH_TICK_DURATION_MS, useGame } from '../context/GameContext';
 import { MIN_MATCH_SQUAD_SIZE } from '../types/squads';
 import {
   calculateSquadStrength,
-  getCalibratedMatchPerformanceRating,
-  getBalancedOpponentStrength,
-  getMatchPerformanceRating,
-  getTeamSquad,
   MATCH_FORMATION_POSITIONS,
   selectMatchSquad,
 } from '../data/players';
@@ -21,11 +17,8 @@ import {
   type MatchDetails,
   type MatchEvent,
   type LiveMatchPhase,
-  type ScheduledMatch,
-  simulateDetailedMatch,
 } from '../data/leagues';
 import TeamBadge from './TeamBadge';
-import { getMedicalMatchBonus, getTrainingMatchBonus } from '../lib/facilities';
 import type { Player } from '../types/player';
 
 interface PlayedMatchSummary {
@@ -39,18 +32,6 @@ interface PlayedMatchSummary {
   details?: MatchDetails;
 }
 
-interface LiveMatchState {
-  fixture: ScheduledMatch;
-  details: MatchDetails;
-  homeTeamName: string;
-  awayTeamName: string;
-  homeTeamId: string;
-  awayTeamId: string;
-  homeGoals: number;
-  awayGoals: number;
-}
-
-const TICK_DURATION_MS = 250;
 const FORMATION_POSITION_LABELS = {
   GK: 'Målmand',
   DF: 'Forsvar',
@@ -223,15 +204,11 @@ const MatchDetailsPanel = ({
 };
 
 const MatchView: React.FC = () => {
-  const { gameState, handleNextWeek, recordMatchResult, setStartingLineup } = useGame();
+  const { gameState, handleNextWeek, startMatch, setStartingLineup } = useGame();
   const [activeTab, setActiveTab] = useState<'upcoming' | 'history'>('upcoming');
-  const [currentMatch, setCurrentMatch] = useState<ScheduledMatch | null>(null);
-  const [matchResult, setMatchResult] = useState<PlayedMatchSummary | null>(null);
-  const [isMatchPlaying, setIsMatchPlaying] = useState(false);
   const [historySeason, setHistorySeason] = useState(gameState.season);
   const [historyScope, setHistoryScope] = useState<'mine' | 'all'>('mine');
-  const [liveMatch, setLiveMatch] = useState<LiveMatchState | null>(null);
-  const [liveTick, setLiveTick] = useState(0);
+  const [clock, setClock] = useState(() => Date.now());
   const [expandedHistoryMatchId, setExpandedHistoryMatchId] = useState<string | null>(null);
   const selectedClub = gameState.selectedClub ? (getTeamById(gameState.selectedClub.id) ?? gameState.selectedClub) : null;
   const fixtures = useMemo(() => getSeasonFixtures(selectedClub), [selectedClub]);
@@ -264,16 +241,28 @@ const MatchView: React.FC = () => {
     () => new Set(seasonMatches.filter(match => match.isUserMatch).map(match => match.fixtureId)),
     [seasonMatches],
   );
-  const nextPlayableWeek = useMemo(
-    () => fixtures.find(match => !playedFixtureIds.has(match.id))?.week ?? null,
-    [fixtures, playedFixtureIds],
-  );
-  const upcomingMatches = useMemo(
-    () => fixtures
-      .filter(match => !playedFixtureIds.has(match.id) && match.week === nextPlayableWeek)
-      .slice(0, 3),
-    [fixtures, playedFixtureIds, nextPlayableWeek],
-  );
+  const pending = gameState.pendingMatch;
+  const currentWeekRecord = getCurrentWeekMatch(gameState);
+  const currentMatch = fixtures.find(fixture => fixture.week === gameState.week) ?? null;
+  const pendingRecord = pending?.records.find(record => record.isUserMatch);
+  const liveMatch = pendingRecord?.details ? { ...pendingRecord, details: pendingRecord.details } : null;
+  const isMatchPlaying = Boolean(pending);
+  const weekProcessed = gameState.economy.lastProcessedWeekKey === `${gameState.season}-${gameState.week}`;
+  const matchResult: PlayedMatchSummary | null = currentWeekRecord && currentMatch && !weekProcessed
+    ? {
+      id: currentMatch.id,
+      opponentId: currentMatch.opponentId,
+      opponent: currentMatch.opponent,
+      userGoals: currentMatch.isHome ? currentWeekRecord.homeGoals : currentWeekRecord.awayGoals,
+      opponentGoals: currentMatch.isHome ? currentWeekRecord.awayGoals : currentWeekRecord.homeGoals,
+      week: gameState.week,
+      result: currentWeekRecord.homeGoals === currentWeekRecord.awayGoals ? 'DRAW'
+        : ((currentWeekRecord.homeGoals > currentWeekRecord.awayGoals) === currentMatch.isHome ? 'WIN' : 'LOSS'),
+      details: currentWeekRecord.details,
+    } : null;
+  const upcomingMatches = currentMatch && !playedFixtureIds.has(currentMatch.id) && !weekProcessed
+    ? [currentMatch] : [];
+
   const playedMatches = useMemo<PlayedMatchSummary[]>(
     () => historyMatches
       .filter(match => match.isUserMatch && selectedClub)
@@ -322,13 +311,6 @@ const MatchView: React.FC = () => {
       }));
   }, [historyMatches]);
   const isSeasonComplete = fixtures.length > 0 && playedFixtureIds.size >= fixtures.length;
-  const nextAdvanceStartsNewSeason = Boolean(
-    matchResult
-    && currentMatch
-    && fixtures.length > 0
-    && (playedFixtureIds.has(currentMatch.id) ? playedFixtureIds.size : playedFixtureIds.size + 1) >= fixtures.length
-  );
-
   const squadPlayers = Object.values(gameState.squad.players);
   const matchSquad = useMemo(
     () => gameState.startingLineup
@@ -341,61 +323,22 @@ const MatchView: React.FC = () => {
     () => calculateSquadStrength(matchSquad),
     [matchSquad],
   );
-  const baselineSquadStrength = useMemo(
-    () => selectedClub
-      ? calculateSquadStrength(selectMatchSquad(getTeamSquad(selectedClub)))
-      : null,
-    [selectedClub],
-  );
-
   useEffect(() => {
-    if (matchSquadSize === 0 && squadPlayers.length >= MIN_MATCH_SQUAD_SIZE) {
+    if (!isMatchPlaying && !matchResult && matchSquadSize === 0 && squadPlayers.length >= MIN_MATCH_SQUAD_SIZE) {
       setStartingLineup(getRecommendedLineup(squadPlayers));
     }
-  }, [matchSquadSize, setStartingLineup, squadPlayers]);
+  }, [isMatchPlaying, matchResult, matchSquadSize, setStartingLineup, squadPlayers]);
   const currentOpponent = currentMatch ? getTeamById(currentMatch.opponentId) : null;
   const leftSideIsUser = Boolean(currentMatch?.isHome);
   const rightSideIsUser = currentMatch ? !currentMatch.isHome : false;
 
   useEffect(() => {
-    if (!isMatchPlaying || !liveMatch) {
-      return undefined;
-    }
-
-    const totalTicks =
-      liveMatch.details.timeline.firstHalfMinutes
-      + liveMatch.details.timeline.halftimeMinutes
-      + liveMatch.details.timeline.secondHalfMinutes;
-
-    if (liveTick >= totalTicks) {
-      const timeout = window.setTimeout(() => {
-        const userGoals = liveMatch.fixture.isHome ? liveMatch.homeGoals : liveMatch.awayGoals;
-        const opponentGoals = liveMatch.fixture.isHome ? liveMatch.awayGoals : liveMatch.homeGoals;
-
-        recordMatchResult(liveMatch.fixture, userGoals, opponentGoals, liveMatch.details);
-        setMatchResult({
-          id: liveMatch.fixture.id,
-          opponentId: liveMatch.fixture.opponentId,
-          opponent: liveMatch.fixture.opponent,
-          result: userGoals > opponentGoals ? 'WIN' : userGoals < opponentGoals ? 'LOSS' : 'DRAW',
-          userGoals,
-          opponentGoals,
-          week: gameState.week,
-          details: liveMatch.fixture.isHome ? liveMatch.details : swapMatchDetailsPerspective(liveMatch.details),
-        });
-        setIsMatchPlaying(false);
-        setLiveMatch(null);
-      }, TICK_DURATION_MS);
-
-      return () => window.clearTimeout(timeout);
-    }
-
-    const interval = window.setInterval(() => {
-      setLiveTick(previous => Math.min(previous + 1, totalTicks));
-    }, TICK_DURATION_MS);
-
-    return () => window.clearInterval(interval);
-  }, [gameState.week, isMatchPlaying, liveMatch, liveTick, recordMatchResult]);
+    if (!pending) return undefined;
+    setClock(Date.now());
+    const timer = window.setInterval(() => setClock(Date.now()), MATCH_TICK_DURATION_MS);
+    return () => window.clearInterval(timer);
+  }, [pending]);
+  const liveTick = pending ? Math.max(0, Math.floor((clock - pending.startedAt) / MATCH_TICK_DURATION_MS)) : 0;
 
   const livePhase = liveMatch ? getLivePhase(liveTick, liveMatch.details.timeline) : null;
   const liveEvents = liveMatch && livePhase
@@ -419,61 +362,6 @@ const MatchView: React.FC = () => {
       possessionHome: Math.round(50 + (liveMatch.details.stats.possessionHome - 50) * liveProgress),
     }
     : null;
-
-  const simulateMatch = (match: ScheduledMatch) => {
-    if (isMatchPlaying || !selectedClub || !baselineSquadStrength || matchSquadSize < MIN_MATCH_SQUAD_SIZE) {
-      return;
-    }
-
-    const opponentStrength = getBalancedOpponentStrength(match.opponentRating);
-    const userHomeRating = getCalibratedMatchPerformanceRating(
-      squadStrength,
-      baselineSquadStrength,
-      selectedClub.baseRating,
-      true,
-    );
-    const userAwayRating = getCalibratedMatchPerformanceRating(
-      squadStrength,
-      baselineSquadStrength,
-      selectedClub.baseRating,
-      false,
-    );
-    const homeTeamName = match.isHome ? selectedClub.name : match.opponent;
-    const awayTeamName = match.isHome ? match.opponent : selectedClub.name;
-    const homeTeamId = match.isHome ? selectedClub.id : match.opponentId;
-    const awayTeamId = match.isHome ? match.opponentId : selectedClub.id;
-    const detailedResult = simulateDetailedMatch(
-      match.isHome ? userHomeRating : getMatchPerformanceRating(opponentStrength, true),
-      match.isHome ? getMatchPerformanceRating(opponentStrength, false) : userAwayRating,
-      homeTeamName,
-      awayTeamName,
-      undefined,
-      match.isHome
-        ? {
-            homeRatingBonus: getTrainingMatchBonus(gameState.trainingFacilityLevel) + getMedicalMatchBonus(gameState.medicalFacilityLevel),
-            homeDrawBonus: getMedicalMatchBonus(gameState.medicalFacilityLevel) / 100,
-          }
-        : {
-            awayRatingBonus: getTrainingMatchBonus(gameState.trainingFacilityLevel) + getMedicalMatchBonus(gameState.medicalFacilityLevel),
-            awayDrawBonus: getMedicalMatchBonus(gameState.medicalFacilityLevel) / 100,
-          },
-    );
-
-    setIsMatchPlaying(true);
-    setCurrentMatch(match);
-    setMatchResult(null);
-    setLiveTick(0);
-    setLiveMatch({
-      fixture: match,
-      details: detailedResult.details,
-      homeTeamName,
-      awayTeamName,
-      homeTeamId,
-      awayTeamId,
-      homeGoals: detailedResult.homeGoals,
-      awayGoals: detailedResult.awayGoals,
-    });
-  };
 
   const updateLineupSlot = (slotIndex: number, playerId: string) => {
     const nextLineup = [...gameState.startingLineup];
@@ -632,18 +520,10 @@ const MatchView: React.FC = () => {
                 />
 
                 <button
-                  onClick={event => {
-                    event.currentTarget.disabled = true;
-                    if (handleNextWeek() === null) {
-                      event.currentTarget.disabled = false;
-                      return;
-                    }
-                    setMatchResult(null);
-                    setCurrentMatch(null);
-                  }}
+                  onClick={() => handleNextWeek(`${gameState.season}-${gameState.week}`)}
                   className="mt-6 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition"
                 >
-                  {nextAdvanceStartsNewSeason || isSeasonComplete ? 'Start næste sæson' : 'Gå til næste uge'}
+                  {isSeasonComplete && currentMatch?.week === fixtures[fixtures.length - 1]?.week ? 'Start næste sæson' : 'Gå til næste uge'}
                 </button>
               </div>
             )}
@@ -653,7 +533,7 @@ const MatchView: React.FC = () => {
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div className="flex-1">
                     <h3 className="text-2xl font-bold">⚽ Kamp i gang</h3>
-                    <p className="text-sm text-gray-600">Tidslinjen følger {liveMatch.details.timeline.firstHalfMinutes} + {liveMatch.details.timeline.secondHalfMinutes} minutter med {liveMatch.details.timeline.halftimeMinutes} minutters pause.</p>
+                    <p className="text-sm text-gray-600">Kampen fortsætter også, hvis du skifter fane. Tidslinjen følger {liveMatch.details.timeline.firstHalfMinutes} + {liveMatch.details.timeline.secondHalfMinutes} minutter med {liveMatch.details.timeline.halftimeMinutes} minutters pause.</p>
                     <div className="mt-4 flex justify-between items-center rounded-xl border border-green-200 bg-white/80 p-4">
                       <div className="text-center flex-1">
                         <div className="mb-2 flex justify-center">
@@ -713,27 +593,9 @@ const MatchView: React.FC = () => {
               <>
                 {upcomingMatches.length === 0 ? (
                   <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-gray-600">
-                    <p>
-                      {isSeasonComplete
-                        ? 'Sæsonen er færdigspillet. Start næste sæson for at få en ny ligatabel og nye kampe.'
-                        : 'Ingen kommende kampe tilgængelige endnu.'}
-                    </p>
-                    {isSeasonComplete && (
-                      <button
-                        onClick={event => {
-                          event.currentTarget.disabled = true;
-                          if (handleNextWeek() === null) {
-                            event.currentTarget.disabled = false;
-                            return;
-                          }
-                          setMatchResult(null);
-                          setCurrentMatch(null);
-                        }}
-                        className="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition"
-                      >
-                        Start næste sæson
-                      </button>
-                    )}
+                    <p>{weekProcessed
+                      ? 'Denne uge er allerede bogført. Spiltilstanden kan ikke fortsætte fra denne uge.'
+                      : 'Ingen kommende kampe tilgængelige endnu.'}</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -783,7 +645,7 @@ const MatchView: React.FC = () => {
                         </div>
 
                         <button
-                          onClick={() => simulateMatch(match)}
+                          onClick={() => startMatch(match.id)}
                           disabled={isMatchPlaying || matchSquadSize < MIN_MATCH_SQUAD_SIZE}
                           className="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded transition disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed"
                         >
