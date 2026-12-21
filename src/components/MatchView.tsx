@@ -18,19 +18,32 @@ import {
   type MatchEvent,
   type LiveMatchPhase,
 } from '../data/leagues';
-import TeamBadge from './TeamBadge';
+import MatchScoreboard from './MatchScoreboard';
+import RoundOverview, { RoundResultsList } from './RoundOverview';
 import type { Player } from '../types/player';
 
 interface PlayedMatchSummary {
   id: string;
-  opponentId: string;
-  opponent: string;
   result: 'WIN' | 'DRAW' | 'LOSS';
   userGoals: number;
   opponentGoals: number;
   week: number;
+  record: LeagueMatchRecord;
   details?: MatchDetails;
 }
+
+// Keep the stored score, statistics and report in home/away order; use the
+// manager's perspective only to calculate win/draw/loss and totals.
+export const summarizeUserMatch = (record: LeagueMatchRecord, selectedTeamId: string): PlayedMatchSummary => {
+  const isHome = record.homeTeamId === selectedTeamId;
+  const userGoals = isHome ? record.homeGoals : record.awayGoals;
+  const opponentGoals = isHome ? record.awayGoals : record.homeGoals;
+  return {
+    id: record.fixtureId, week: record.week, record, details: record.details,
+    userGoals, opponentGoals,
+    result: userGoals > opponentGoals ? 'WIN' : userGoals < opponentGoals ? 'LOSS' : 'DRAW',
+  };
+};
 
 const FORMATION_POSITION_LABELS = {
   GK: 'Målmand',
@@ -115,28 +128,8 @@ const countEvents = (
   team: 'home' | 'away',
 ) => events.filter(event => event.team === team && event.type === type).length;
 
-const swapMatchDetailsPerspective = (details?: MatchDetails): MatchDetails | undefined => {
-  if (!details) {
-    return undefined;
-  }
-
-  return {
-    ...details,
-    stats: {
-      chancesHome: details.stats.chancesAway,
-      chancesAway: details.stats.chancesHome,
-      yellowCardsHome: details.stats.yellowCardsAway,
-      yellowCardsAway: details.stats.yellowCardsHome,
-      redCardsHome: details.stats.redCardsAway,
-      redCardsAway: details.stats.redCardsHome,
-      possessionHome: details.stats.possessionAway,
-      possessionAway: details.stats.possessionHome,
-    },
-  };
-};
-
 const StatCard = ({ label, homeValue, awayValue }: { label: string; homeValue: string | number; awayValue: string | number }) => (
-  <div className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-center">
+  <div aria-label={`${label}: hjemme ${homeValue}, ude ${awayValue}`} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-center">
     <p className="text-xs uppercase tracking-wide text-gray-500">{label}</p>
     <div className="mt-1 flex items-center justify-between gap-4">
       <span className="text-lg font-bold text-blue-700">{homeValue}</span>
@@ -146,7 +139,7 @@ const StatCard = ({ label, homeValue, awayValue }: { label: string; homeValue: s
   </div>
 );
 
-const MatchDetailsPanel = ({
+export const MatchDetailsPanel = ({
   details,
   homeLabel,
   awayLabel,
@@ -172,7 +165,10 @@ const MatchDetailsPanel = ({
         <p className="mt-1 text-sm text-gray-700">{details.report.summary}</p>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="flex items-start justify-between gap-4 text-xs font-semibold text-slate-600">
+        <span>Hjemme: {homeLabel}</span><span className="text-right">Ude: {awayLabel}</span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
         <StatCard label="Chancer" homeValue={details.stats.chancesHome} awayValue={details.stats.chancesAway} />
         <StatCard
           label="Boldbesiddelse"
@@ -183,8 +179,8 @@ const MatchDetailsPanel = ({
         <StatCard label="Røde kort" homeValue={details.stats.redCardsHome} awayValue={details.stats.redCardsAway} />
       </div>
 
-      <div>
-        <h5 className="font-semibold text-gray-900">Kronologi</h5>
+      <details>
+        <summary className="cursor-pointer rounded py-1 font-semibold text-purple-700 focus-visible:ring-2 focus-visible:ring-purple-500">Vis kronologi</summary>
         <ol className="mt-2 space-y-2 text-sm text-gray-700">
           {details.report.highlights.map((entry, index) => (
             <li key={`${entry}-${index}`} className="rounded border border-gray-200 bg-white px-3 py-2">
@@ -192,13 +188,7 @@ const MatchDetailsPanel = ({
             </li>
           ))}
         </ol>
-      </div>
-
-      {!compact && (
-        <p className="text-xs text-gray-500">
-          {homeLabel} er vist til venstre og {awayLabel} til højre i statistikfelterne ovenfor.
-        </p>
-      )}
+      </details>
     </div>
   );
 };
@@ -248,41 +238,17 @@ const MatchView: React.FC = () => {
   const liveMatch = pendingRecord?.details ? { ...pendingRecord, details: pendingRecord.details } : null;
   const isMatchPlaying = Boolean(pending);
   const weekProcessed = gameState.economy.lastProcessedWeekKey === `${gameState.season}-${gameState.week}`;
-  const matchResult: PlayedMatchSummary | null = currentWeekRecord && currentMatch && !weekProcessed
-    ? {
-      id: currentMatch.id,
-      opponentId: currentMatch.opponentId,
-      opponent: currentMatch.opponent,
-      userGoals: currentMatch.isHome ? currentWeekRecord.homeGoals : currentWeekRecord.awayGoals,
-      opponentGoals: currentMatch.isHome ? currentWeekRecord.awayGoals : currentWeekRecord.homeGoals,
-      week: gameState.week,
-      result: currentWeekRecord.homeGoals === currentWeekRecord.awayGoals ? 'DRAW'
-        : ((currentWeekRecord.homeGoals > currentWeekRecord.awayGoals) === currentMatch.isHome ? 'WIN' : 'LOSS'),
-      details: currentWeekRecord.details,
-    } : null;
+  const matchResult = currentWeekRecord && currentMatch && selectedClub && !weekProcessed
+    ? summarizeUserMatch(currentWeekRecord, selectedClub.id)
+    : null;
   const upcomingMatches = currentMatch && !playedFixtureIds.has(currentMatch.id) && !weekProcessed
     ? [currentMatch] : [];
 
   const playedMatches = useMemo<PlayedMatchSummary[]>(
-    () => historyMatches
-      .filter(match => match.isUserMatch && selectedClub)
-      .map(match => {
-        const isHome = match.homeTeamId === selectedClub?.id;
-        const userGoals = isHome ? match.homeGoals : match.awayGoals;
-        const opponentGoals = isHome ? match.awayGoals : match.homeGoals;
-        const result: PlayedMatchSummary['result'] = userGoals > opponentGoals ? 'WIN' : userGoals < opponentGoals ? 'LOSS' : 'DRAW';
-        return {
-          id: match.fixtureId,
-          opponentId: isHome ? match.awayTeamId : match.homeTeamId,
-          opponent: isHome ? match.awayTeamName : match.homeTeamName,
-          result,
-          userGoals,
-          opponentGoals,
-          week: match.week,
-          details: isHome ? match.details : swapMatchDetailsPerspective(match.details),
-        };
-      })
-      .sort((a, b) => b.week - a.week),
+    () => selectedClub ? historyMatches
+      .filter(match => match.isUserMatch)
+      .map(match => summarizeUserMatch(match, selectedClub.id))
+      .sort((a, b) => b.week - a.week) : [],
     [historyMatches, selectedClub],
   );
   const historyRecord = useMemo(
@@ -328,9 +294,6 @@ const MatchView: React.FC = () => {
       setStartingLineup(getRecommendedLineup(squadPlayers));
     }
   }, [isMatchPlaying, matchResult, matchSquadSize, setStartingLineup, squadPlayers]);
-  const currentOpponent = currentMatch ? getTeamById(currentMatch.opponentId) : null;
-  const leftSideIsUser = Boolean(currentMatch?.isHome);
-  const rightSideIsUser = currentMatch ? !currentMatch.isHome : false;
 
   useEffect(() => {
     if (!pending) return undefined;
@@ -370,7 +333,7 @@ const MatchView: React.FC = () => {
   };
 
   return (
-    <div className="p-4 max-w-6xl mx-auto">
+    <div className="max-w-6xl mx-auto sm:p-4">
       <h1 className="text-3xl font-bold mb-6">Kampe</h1>
 
       <div>
@@ -425,7 +388,7 @@ const MatchView: React.FC = () => {
 
         {activeTab === 'upcoming' && (
           <div role="tabpanel" id="matches-upcoming-panel" aria-labelledby="matches-upcoming-tab" tabIndex={0}>
-            <h2 className="text-2xl font-bold mb-4">Kommende Kampe</h2>
+            <h2 className="text-2xl font-bold mb-4">{isMatchPlaying ? `Runde ${gameState.week} · live` : matchResult ? `Runde ${gameState.week} · afsluttet` : `Runde ${gameState.week} · næste kamp`}</h2>
 
             {!isMatchPlaying && !matchResult && selectedClub && (
               <section aria-labelledby="starting-lineup-heading" className="mb-6 rounded-lg border border-gray-200 bg-white p-4">
@@ -469,45 +432,28 @@ const MatchView: React.FC = () => {
             )}
 
             {matchResult && !isMatchPlaying && (
-              <div className="bg-white border-2 border-green-500 rounded-lg p-6 mb-6">
+              <div className="bg-white border-2 border-green-500 rounded-lg p-3 sm:p-6 mb-6">
                 <h3 className="text-2xl font-bold mb-4">Kamp Resultat</h3>
-                <div className="flex justify-between items-center mb-4">
-                  <div className="text-center flex-1">
-                    <div className="mb-2 flex justify-center">
-                      <TeamBadge team={leftSideIsUser && selectedClub ? selectedClub : (currentOpponent ?? { name: matchResult.opponent, logo: '⚽' })} size="lg" />
-                    </div>
-                    <p className="text-sm text-gray-600">{leftSideIsUser ? 'Dit Hold' : matchResult.opponent}</p>
-                    <p className={`text-4xl font-bold ${leftSideIsUser ? 'text-green-600' : 'text-blue-600'}`}>
-                      {leftSideIsUser ? matchResult.userGoals : matchResult.opponentGoals}
-                    </p>
-                  </div>
-                  <div className="text-center">
-                    <p className="text-2xl font-bold">-</p>
-                  </div>
-                  <div className="text-center flex-1">
-                    <div className="mb-2 flex justify-center">
-                      <TeamBadge team={rightSideIsUser && selectedClub ? selectedClub : (currentOpponent ?? { name: matchResult.opponent, logo: '⚽' })} size="lg" />
-                    </div>
-                    <p className="text-sm text-gray-600">{rightSideIsUser ? 'Dit Hold' : matchResult.opponent}</p>
-                    <p className={`text-4xl font-bold ${rightSideIsUser ? 'text-green-600' : 'text-blue-600'}`}>
-                      {rightSideIsUser ? matchResult.userGoals : matchResult.opponentGoals}
-                    </p>
-                  </div>
-                </div>
+                <MatchScoreboard
+                  match={matchResult.record}
+                  selectedTeamId={selectedClub?.id ?? ''}
+                  score={matchResult.record}
+                  status="Slut"
+                />
 
-                <div className="text-center mb-4">
+                <div className="mt-4 mb-4 text-center">
                   {matchResult.result === 'WIN' && (
-                    <span className="bg-green-100 text-green-800 text-lg font-bold px-4 py-2 rounded">
+                    <span className="bg-green-100 text-green-800 inline-block text-sm font-bold px-3 py-2 rounded">
                       🏆 SEJR! +50 fans og bedre sponsorgrundlag
                     </span>
                   )}
                   {matchResult.result === 'DRAW' && (
-                    <span className="bg-yellow-100 text-yellow-800 text-lg font-bold px-4 py-2 rounded">
+                    <span className="bg-yellow-100 text-yellow-800 inline-block text-sm font-bold px-3 py-2 rounded">
                       ⚖️ UAFGJORT +10 fans og stabil sponsorværdi
                     </span>
                   )}
                   {matchResult.result === 'LOSS' && (
-                    <span className="bg-red-100 text-red-800 text-lg font-bold px-4 py-2 rounded">
+                    <span className="bg-red-100 text-red-800 inline-block text-sm font-bold px-3 py-2 rounded">
                       ❌ NEDERLAG -20 fans og lavere sponsorværdi
                     </span>
                   )}
@@ -515,9 +461,11 @@ const MatchView: React.FC = () => {
 
                 <MatchDetailsPanel
                   details={matchResult.details}
-                  homeLabel={leftSideIsUser ? 'dit hold' : matchResult.opponent}
-                  awayLabel={rightSideIsUser ? 'dit hold' : matchResult.opponent}
+                  homeLabel={matchResult.record.homeTeamName}
+                  awayLabel={matchResult.record.awayTeamName}
                 />
+
+                {selectedClub && <RoundOverview club={selectedClub} season={gameState.season} week={gameState.week} matches={gameState.leagueMatches} />}
 
                 <button
                   onClick={() => handleNextWeek(`${gameState.season}-${gameState.week}`)}
@@ -525,44 +473,37 @@ const MatchView: React.FC = () => {
                 >
                   {isSeasonComplete && currentMatch?.week === fixtures[fixtures.length - 1]?.week ? 'Start næste sæson' : 'Gå til næste uge'}
                 </button>
+
               </div>
             )}
 
             {isMatchPlaying && currentMatch && liveMatch && livePhase && liveStats && (
-              <div className="bg-gradient-to-b from-green-100 to-green-50 rounded-lg p-6 mb-6">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+              <div className="bg-gradient-to-b from-green-100 to-green-50 rounded-lg p-3 sm:p-6 mb-6">
+                <div className="flex flex-col gap-4">
                   <div className="flex-1">
                     <h3 className="text-2xl font-bold">⚽ Kamp i gang</h3>
                     <p className="text-sm text-gray-600">Kampen fortsætter også, hvis du skifter fane. Tidslinjen følger {liveMatch.details.timeline.firstHalfMinutes} + {liveMatch.details.timeline.secondHalfMinutes} minutter med {liveMatch.details.timeline.halftimeMinutes} minutters pause.</p>
-                    <div className="mt-4 flex justify-between items-center rounded-xl border border-green-200 bg-white/80 p-4">
-                      <div className="text-center flex-1">
-                        <div className="mb-2 flex justify-center">
-                          <TeamBadge team={getTeamById(liveMatch.homeTeamId) ?? { name: liveMatch.homeTeamName, logo: '⚽' }} size="md" />
-                        </div>
-                        <p className="font-semibold">{liveMatch.homeTeamName}</p>
-                        <p className="text-4xl font-bold text-blue-700">{liveScore.homeGoals}</p>
-                      </div>
-                      <div className="px-4 text-center">
-                        <p className="text-3xl font-bold text-green-800">{livePhase.minute}'</p>
-                        <p className="text-sm font-semibold text-gray-600">
-                          {getPhaseLabel(livePhase.phase, livePhase.pauseMinute, liveMatch.details.timeline.halftimeMinutes)}
-                        </p>
-                      </div>
-                      <div className="text-center flex-1">
-                        <div className="mb-2 flex justify-center">
-                          <TeamBadge team={getTeamById(liveMatch.awayTeamId) ?? { name: liveMatch.awayTeamName, logo: '⚽' }} size="md" />
-                        </div>
-                        <p className="font-semibold">{liveMatch.awayTeamName}</p>
-                        <p className="text-4xl font-bold text-green-700">{liveScore.awayGoals}</p>
-                      </div>
+                    <div className="mt-4">
+                      <MatchScoreboard
+                        match={liveMatch}
+                        selectedTeamId={selectedClub?.id ?? ''}
+                        score={liveScore}
+                        status={getPhaseLabel(livePhase.phase, livePhase.pauseMinute, liveMatch.details.timeline.halftimeMinutes)}
+                        minute={livePhase.minute}
+                      />
                     </div>
                   </div>
 
-                  <div className="w-full lg:w-[22rem] space-y-3">
-                    <StatCard label="Chancer" homeValue={liveStats.chancesHome} awayValue={liveStats.chancesAway} />
-                    <StatCard label="Boldbesiddelse" homeValue={`${liveStats.possessionHome}%`} awayValue={`${100 - liveStats.possessionHome}%`} />
-                    <StatCard label="Gule kort" homeValue={liveStats.yellowCardsHome} awayValue={liveStats.yellowCardsAway} />
-                    <StatCard label="Røde kort" homeValue={liveStats.redCardsHome} awayValue={liveStats.redCardsAway} />
+                  <div className="w-full space-y-3">
+                    <div className="flex items-start justify-between gap-2 text-xs font-semibold text-slate-600">
+                      <span>Hjemme: {liveMatch.homeTeamName}</span><span className="text-right">Ude: {liveMatch.awayTeamName}</span>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <StatCard label="Chancer" homeValue={liveStats.chancesHome} awayValue={liveStats.chancesAway} />
+                      <StatCard label="Boldbesiddelse" homeValue={`${liveStats.possessionHome}%`} awayValue={`${100 - liveStats.possessionHome}%`} />
+                      <StatCard label="Gule kort" homeValue={liveStats.yellowCardsHome} awayValue={liveStats.yellowCardsAway} />
+                      <StatCard label="Røde kort" homeValue={liveStats.redCardsHome} awayValue={liveStats.redCardsAway} />
+                    </div>
                   </div>
                 </div>
 
@@ -604,45 +545,14 @@ const MatchView: React.FC = () => {
                         key={match.id}
                         className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition"
                       >
-                        <div className="flex justify-between items-start mb-3 gap-4">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-1 flex-wrap">
-                              <span className="text-sm font-semibold text-gray-600">Uge {match.week}</span>
-                              <span className={`text-xs font-bold px-2 py-1 rounded ${
-                                match.isHome
-                                  ? 'bg-blue-100 text-blue-800'
-                                  : 'bg-gray-100 text-gray-800'
-                              }`}>
-                                {match.isHome ? '🏠 Hjemme' : '✈️ Ude'}
-                              </span>
-                              <span className="text-xs font-bold px-2 py-1 rounded bg-purple-100 text-purple-800">
-                                2 x {MATCH_TIMELINE.firstHalfMinutes} min + {MATCH_TIMELINE.halftimeMinutes} min pause
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-3">
-                              <TeamBadge
-                                team={getTeamById(match.opponentId) ?? { name: match.opponent, logo: '⚽' }}
-                                size="md"
-                              />
-                              <h3 className="text-xl font-bold">{match.opponent}</h3>
-                            </div>
-                            <p className="text-sm text-gray-600">
-                              Modstanders Rating: {match.opponentRating.toFixed(1)} • Sværhedsgrad: {match.difficulty}
-                            </p>
-                          </div>
-
-                          <div className="text-right">
-                            <p className={`text-xs font-bold px-3 py-1 rounded ${
-                              match.difficulty === 'Nem'
-                                ? 'bg-green-100 text-green-800'
-                                : match.difficulty === 'Moderat'
-                                  ? 'bg-yellow-100 text-yellow-800'
-                                  : 'bg-red-100 text-red-800'
-                            }`}>
-                              {match.difficulty}
-                            </p>
-                          </div>
-                        </div>
+                        {selectedClub && <MatchScoreboard
+                          match={match.isHome
+                            ? { homeTeamId: selectedClub.id, homeTeamName: selectedClub.name, awayTeamId: match.opponentId, awayTeamName: match.opponent }
+                            : { homeTeamId: match.opponentId, homeTeamName: match.opponent, awayTeamId: selectedClub.id, awayTeamName: selectedClub.name }}
+                          selectedTeamId={selectedClub.id}
+                          status="Kommende"
+                        />}
+                        <p className="my-3 text-sm text-gray-600">Modstanderrating: {match.opponentRating.toFixed(1)} · {match.difficulty}</p>
 
                         <button
                           onClick={() => startMatch(match.id)}
@@ -720,18 +630,7 @@ const MatchView: React.FC = () => {
                   {historyRounds.map(round => (
                     <div key={round.week} className="bg-white border border-gray-200 rounded-lg overflow-hidden">
                       <p className="bg-gray-50 px-4 py-2 text-sm font-semibold text-gray-600">Sæson {historySeason} • Uge {round.week}</p>
-                      <ul className="divide-y">
-                        {round.matches.map(match => (
-                          <li
-                            key={match.fixtureId}
-                            className={`grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-2 text-sm ${match.isUserMatch ? 'bg-blue-50 font-semibold' : ''}`}
-                          >
-                            <span className="text-right">{match.homeTeamName}</span>
-                            <span className="font-bold tabular-nums">{match.homeGoals} - {match.awayGoals}</span>
-                            <span>{match.awayTeamName}</span>
-                          </li>
-                        ))}
-                      </ul>
+                      <RoundResultsList matches={round.matches} selectedTeamId={selectedClub?.id ?? ''} />
                     </div>
                   ))}
                 </div>
@@ -751,53 +650,27 @@ const MatchView: React.FC = () => {
                           : 'border-yellow-500 bg-yellow-50'
                     }`}
                   >
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                      <div className="flex-1">
-                        <p className="text-sm text-gray-600">Sæson {historySeason} • Uge {match.week}</p>
-                        <div className="mt-1 flex items-center gap-3">
-                          <TeamBadge
-                            team={getTeamById(match.opponentId) ?? { name: match.opponent, logo: '⚽' }}
-                            size="md"
-                          />
-                          <div>
-                            <h3 className="text-lg font-bold">{match.opponent}</h3>
-                            {match.details && (
-                              <p className="text-sm text-gray-600">
-                                Chancer {match.details.stats.chancesHome}-{match.details.stats.chancesAway} • Boldbesiddelse {match.details.stats.possessionHome}% / {match.details.stats.possessionAway}%
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="text-center">
-                        <p className="text-3xl font-bold">
-                          {match.userGoals} - {match.opponentGoals}
-                        </p>
-                        <p className={`text-sm font-bold ${
-                          match.result === 'WIN'
-                            ? 'text-green-700'
-                            : match.result === 'LOSS'
-                              ? 'text-red-700'
-                              : 'text-yellow-700'
-                        }`}>
-                          {match.result === 'WIN' ? '✓ Sejr' : match.result === 'LOSS' ? '✗ Nederlag' : '⚖️ Uafgjort'}
-                        </p>
-                      </div>
-
-                      <button
-                        onClick={() => setExpandedHistoryMatchId(previous => previous === match.id ? null : match.id)}
-                        className="rounded bg-white px-4 py-2 text-sm font-bold text-purple-700 shadow-sm ring-1 ring-purple-200 transition hover:bg-purple-50"
-                      >
-                        {expandedHistoryMatchId === match.id ? 'Skjul referat' : 'Vis referat'}
-                      </button>
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm text-gray-600">Sæson {historySeason} • Uge {match.week}</p>
+                      <p className={`text-sm font-bold ${match.result === 'WIN' ? 'text-green-700' : match.result === 'LOSS' ? 'text-red-700' : 'text-yellow-700'}`}>
+                        {match.result === 'WIN' ? 'Sejr' : match.result === 'LOSS' ? 'Nederlag' : 'Uafgjort'}
+                      </p>
                     </div>
+                    <MatchScoreboard match={match.record} selectedTeamId={selectedClub?.id ?? ''} score={match.record} status="Slut" compact />
+                    <button
+                      type="button"
+                      aria-expanded={expandedHistoryMatchId === match.id}
+                      onClick={() => setExpandedHistoryMatchId(previous => previous === match.id ? null : match.id)}
+                      className="mt-3 rounded bg-white px-4 py-2 text-sm font-bold text-purple-700 shadow-sm ring-1 ring-purple-200 transition hover:bg-purple-50"
+                    >
+                      {expandedHistoryMatchId === match.id ? 'Skjul referat' : 'Vis referat'}
+                    </button>
 
                     {expandedHistoryMatchId === match.id && (
                       <MatchDetailsPanel
                         details={match.details}
-                        homeLabel="dit hold"
-                        awayLabel={match.opponent}
+                        homeLabel={match.record.homeTeamName}
+                        awayLabel={match.record.awayTeamName}
                         compact
                       />
                     )}
