@@ -177,7 +177,10 @@ describe('club and squad save migration', () => {
       assert.notEqual(actions.handleNextWeek(), null);
       assert.equal(actions.handleNextWeek(), null);
     }
-    actions.recordMatchResult(fixtures[0], 2, 0);
+    const nextSeason = loadGameState()!;
+    assert.equal(nextSeason.season, 2);
+    const nextFixture = getSeasonFixtures(nextSeason.selectedClub, nextSeason.leagueMembership)[0];
+    actions.recordMatchResult(nextFixture, 2, 0);
     assert.notEqual(actions.handleNextWeek(), null);
     assert.equal(actions.handleNextWeek(), null);
   });

@@ -259,26 +259,53 @@ const getDifficulty = (rating: number): MatchDifficulty => {
   return 'Nem';
 };
 
-export const getTeamById = (teamId?: string | null): Team | null => {
+/** Ordered club IDs per division for a single season. Order is part of the fixture schedule. */
+export type LeagueMembership = Record<string, string[]>;
+
+export const createInitialLeagueMembership = (): LeagueMembership =>
+  Object.fromEntries(LEAGUES.map(league => [league.name, league.teams.map(team => team.id)]));
+
+/** Never restore partial or duplicate memberships: every known club belongs to exactly one division. */
+export const normalizeLeagueMembership = (raw: unknown): LeagueMembership => {
+  const fallback = createInitialLeagueMembership();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fallback;
+  const candidate = raw as Record<string, unknown>;
+  if (Object.keys(candidate).length !== LEAGUES.length) return fallback;
+  const allIds = new Set(LEAGUES.flatMap(league => league.teams.map(team => team.id)));
+  const seen = new Set<string>();
+  const result: LeagueMembership = {};
+  for (const league of LEAGUES) {
+    const ids = candidate[league.name];
+    if (!Array.isArray(ids) || ids.length !== league.teams.length) return fallback;
+    for (const id of ids) {
+      if (typeof id !== 'string' || !allIds.has(id) || seen.has(id)) return fallback;
+      seen.add(id);
+    }
+    result[league.name] = [...ids];
+  }
+  return seen.size === allIds.size ? result : fallback;
+};
+
+export const getTeamById = (teamId?: string | null, membership?: LeagueMembership): Team | null => {
   if (!teamId) return null;
-
   const resolvedTeamId = LEGACY_TEAM_ID_ALIASES[teamId] ?? teamId;
-
   for (const league of LEAGUES) {
     const team = league.teams.find(candidate => candidate.id === resolvedTeamId);
     if (team) {
-      return team;
+      const currentLeague = membership && LEAGUES.find(candidate => membership[candidate.name]?.includes(team.id));
+      return currentLeague && currentLeague.name !== team.league ? { ...team, league: currentLeague.name } : team;
     }
   }
-
   return null;
 };
 
-export const getLeagueByTeamId = (teamId?: string | null): LeagueDefinition | null => {
+export const getLeagueByTeamId = (teamId?: string | null, membership?: LeagueMembership): LeagueDefinition | null => {
   if (!teamId) return null;
-
   const resolvedTeamId = LEGACY_TEAM_ID_ALIASES[teamId] ?? teamId;
-  return LEAGUES.find(league => league.teams.some(team => team.id === resolvedTeamId)) ?? null;
+  if (!membership) return LEAGUES.find(league => league.teams.some(team => team.id === resolvedTeamId)) ?? null;
+  const league = LEAGUES.find(candidate => membership[candidate.name]?.includes(resolvedTeamId));
+  if (!league) return null;
+  return { ...league, teams: membership[league.name].map(id => getTeamById(id, membership)!).filter(Boolean) };
 };
 
 const buildRoundRobinFixtures = (teams: Team[]): LeagueFixture[] => {
@@ -324,21 +351,21 @@ const buildRoundRobinFixtures = (teams: Team[]): LeagueFixture[] => {
   return [...firstHalf, ...secondHalf];
 };
 
-export const getLeagueSeasonSchedule = (selectedTeam: Team | null): LeagueFixture[] => {
+export const getLeagueSeasonSchedule = (selectedTeam: Team | null, membership?: LeagueMembership): LeagueFixture[] => {
   if (!selectedTeam) return [];
 
-  const league = getLeagueByTeamId(selectedTeam.id);
+  const league = getLeagueByTeamId(selectedTeam.id, membership);
   if (!league) return [];
 
   return buildRoundRobinFixtures(league.teams).sort((a, b) => a.week - b.week);
 };
 
-export const getSeasonFixtures = (selectedTeam: Team | null): ScheduledMatch[] => {
+export const getSeasonFixtures = (selectedTeam: Team | null, membership?: LeagueMembership): ScheduledMatch[] => {
   if (!selectedTeam) return [];
 
-  const currentTeam = getTeamById(selectedTeam.id) ?? selectedTeam;
+  const currentTeam = getTeamById(selectedTeam.id, membership) ?? selectedTeam;
 
-  return getLeagueSeasonSchedule(currentTeam)
+  return getLeagueSeasonSchedule(currentTeam, membership)
     .filter(fixture => fixture.homeTeamId === currentTeam.id || fixture.awayTeamId === currentTeam.id)
     .map(fixture => {
       const isHome = fixture.homeTeamId === currentTeam.id;
@@ -868,8 +895,8 @@ export const simulateDetailedMatch = (
   };
 };
 
-export const simulateScore = (homeRating: number, awayRating: number) =>
-  simulateScoreWithRng(homeRating, awayRating, Math.random);
+export const simulateScore = (homeRating: number, awayRating: number, rng: () => number = Math.random) =>
+  simulateScoreWithRng(homeRating, awayRating, rng);
 
 export type MatchScoreSimulator = (homeTeamId: string, awayTeamId: string) => { homeGoals: number; awayGoals: number };
 
@@ -929,10 +956,11 @@ export const buildLeagueStandings = (
   selectedTeam: Team | null,
   season: number,
   matches: LeagueMatchRecord[],
+  membership?: LeagueMembership,
 ): LeagueStanding[] => {
   if (!selectedTeam) return [];
 
-  const league = getLeagueByTeamId(selectedTeam.id);
+  const league = getLeagueByTeamId(selectedTeam.id, membership);
   if (!league) return [];
 
   const standings = new Map<string, LeagueStanding>(
@@ -1011,6 +1039,8 @@ export interface SeasonArchiveEntry {
   standings: LeagueStanding[];
   finalPosition: number | null;
   matchesPlayed: number;
+  /** Present only for seasons completed with the promotion rules. */
+  nextLeagueName?: string;
 }
 
 const STANDING_NUMBER_KEYS = [
@@ -1032,14 +1062,15 @@ export const buildSeasonArchiveEntry = (
   selectedTeam: Team | null,
   season: number,
   matches: LeagueMatchRecord[],
+  membership?: LeagueMembership,
 ): SeasonArchiveEntry | null => {
   if (!selectedTeam) return null;
 
-  const currentTeam = getTeamById(selectedTeam.id) ?? selectedTeam;
-  const league = getLeagueByTeamId(currentTeam.id);
+  const currentTeam = getTeamById(selectedTeam.id, membership) ?? selectedTeam;
+  const league = getLeagueByTeamId(currentTeam.id, membership);
   if (!league) return null;
 
-  const standings = buildLeagueStandings(currentTeam, season, matches);
+  const standings = buildLeagueStandings(currentTeam, season, matches, membership);
   const positionIndex = standings.findIndex(standing => standing.teamId === currentTeam.id);
 
   return {
@@ -1112,6 +1143,8 @@ const normalizeArchiveEntry = (rawEntry: unknown): SeasonArchiveEntry | null => 
     standings,
     finalPosition: positionIndex >= 0 ? positionIndex + 1 : null,
     matchesPlayed: positionIndex >= 0 ? standings[positionIndex].played : 0,
+    ...(typeof candidate.nextLeagueName === 'string' && LEAGUES.some(league => league.name === candidate.nextLeagueName)
+      ? { nextLeagueName: candidate.nextLeagueName } : {}),
   };
 };
 

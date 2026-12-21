@@ -14,7 +14,8 @@ import TeamBadge from './components/TeamBadge';
 import SquadReadiness from './components/SquadReadiness';
 import { calculateClubSolvency, calculateSquadValue, formatCurrency } from './lib/economy';
 import { MIN_MATCH_SQUAD_SIZE } from './types/squads';
-import { buildLeagueStandings, getTeamById } from './data/leagues';
+import { buildLeagueStandings } from './data/leagues';
+import { getMovementLabel } from './data/promotion';
 import { resolveAppView, type AppView } from './lib/navigation';
 
 const resolveViewFromLocation = (): AppView => {
@@ -32,8 +33,10 @@ const App: React.FC = () => {
   const [isRestartConfirmationOpen, setIsRestartConfirmationOpen] = useState(false);
   const startNewGameButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  const selectedClub = gameState.selectedClub ? (getTeamById(gameState.selectedClub.id) ?? gameState.selectedClub) : null;
+  const selectedClub = gameState.selectedClub;
   const isBankrupt = gameState.economy.isBankrupt;
+  const previousSeason = gameState.seasonHistory.find(entry => entry.season === gameState.season - 1);
+  const divisionChanged = previousSeason?.nextLeagueName && previousSeason.leagueName !== previousSeason.nextLeagueName;
   const solvency = calculateClubSolvency(gameState.budget, calculateSquadValue(gameState.squad.players), gameState.economy.stadiumBookValue, gameState.economy.debt);
   const squadSize = Object.keys(gameState.squad.players).length;
   const isFirstMatch = gameState.season === 1 && gameState.week === 1;
@@ -41,8 +44,8 @@ const App: React.FC = () => {
     && !gameState.pendingMatch && !getCurrentWeekMatch(gameState)
     && (isFirstMatch || squadSize < MIN_MATCH_SQUAD_SIZE);
   const leagueTable = useMemo(
-    () => buildLeagueStandings(selectedClub, gameState.season, gameState.leagueMatches),
-    [selectedClub, gameState.season, gameState.leagueMatches],
+    () => buildLeagueStandings(selectedClub, gameState.season, gameState.leagueMatches, gameState.leagueMembership),
+    [selectedClub, gameState.season, gameState.leagueMatches, gameState.leagueMembership],
   );
 
   useEffect(() => {
@@ -269,6 +272,12 @@ const App: React.FC = () => {
           </nav>
 
           <main className="max-w-7xl mx-auto px-4 py-8">
+            {gameState.week === 1 && divisionChanged && previousSeason && !isBankrupt && (
+              <section role="status" className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-blue-900">
+                <h2 className="font-bold">{getMovementLabel(previousSeason.leagueName, previousSeason.nextLeagueName!)}!</h2>
+                <p className="text-sm">Efter {previousSeason.finalPosition}. plads i {previousSeason.leagueName} spiller din klub nu i {selectedClub.league}. Trup, kasse, gæld og faciliteter følger med.</p>
+              </section>
+            )}
             {showSquadReadiness && (
               <SquadReadiness
                 squadSize={squadSize}
