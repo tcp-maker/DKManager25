@@ -66,13 +66,17 @@ Ved hver uge bogføres:
 
 - billetsalg ud fra `min(fans, stadionkapacitet) * 150`
 - deterministisk sponsorindtægt baseret på klubniveau, fans, fan mood og kampresultat
-- ugentlige lønninger ud fra truppens spillerlønninger
+- ugentlige lønninger ud fra truppens spillerlønninger; cheftrænerens løn vises og bogføres separat
 - klub-/stadiondrift og renter på gæld (fast nominel sæsonrente 20% fordelt over 22 uger, dvs. 20% / 22 pr. uge på restgælden før afdrag)
 - afdrag på hvert aktivt lån: mindst 5% af lånets oprindelige hovedstol (oprundet til hele kroner og højst restgælden). Det svarer til højst 20 ugeafregninger pr. lån. Vælg et højere samlet ugentligt afdrag eller fuld indfrielse under Økonomi; indstillingen gemmes og anvendes ved næste ugeafregning. Ekstra afdrag efter alle minimumsbetalinger går til ældste lån først. Afdrag og renter føres som separate transaktioner.
 - Samlet gældsramme: højst 50% af egenkapitalen i alle divisioner (afrundet ned til hele kroner, mindst 0). Der kan optages ét nyt lån pr. uge med valgfrit beløb fra 1 kr. til hele den ledige ramme. Lån ændrer kasse og gæld lige meget og kan derfor ikke i sig selv øge gældsrammen. Faldende egenkapital kan blokere nye lån, men tvinger ikke ekstra afdrag ud over den valgte plan.
 - Ældre saves med gæld uden låneplan får den nuværende restgæld som amortiseringsgrundlag; ingen tidligere uger genafregnes. Minimumsbetaling = minimumsafdrag + ugens rente og er obligatorisk selv ved negativ kasse.
 - Klubværdi er positiv kasse + trupværdi + stadionværdi. Egenkapital er kasse (inkl. evt. negativ kasse) + trupværdi + stadionværdi − gæld. Konkurs indtræder straks, når egenkapitalen er højst −50% af klubværdien, også ved indlæsning. Kriseuger er herefter kun en advarsel. Tidligere konkursramte saves forbliver afsluttet.
 - Økonomi viser adskilt aktuel uges bogføringer, sidste afsluttede uge og estimat for næste ugeafregning. Prognosen genbruger afregningens beregninger og bruger kun kendt kampresultat, ikke gemte live-resultater. Stadion- og facilitetsvisninger viser økonomiske konsekvenser ved investering under uændrede forudsætninger.
+
+### Cheftræner
+- Ansæt, udskift eller afskedig én cheftræner under Klub → Træner. Niveau 1–5 stjerner giver henholdsvis 2, 4, 6, 8 og 10% af den neutrale kampstyrke for den aktive startopstilling (højst 11 spillere) i ekstra ratingpoint til kampmotoren. Ingen træner = ingen bonus. Bonus ændrer ikke færdigheder, ASI, værdi eller reserver; hjemmebanefordel og faciliteter beregnes uafhængigt som før.
+- Ugelønnen er 10.000 kr pr. stjerne. Ingen engangsgebyrer eller kontraktbinding; træneren forbliver ansat på tværs af uger og sæsoner. Træneren kan ændres før kampstart og er låst indtil ugeafregning for at undgå gratis kampboost. Økonomiprognose og bestyrelsens lønandel omfatter trænerløn; den bogføres én gang pr. afsluttet uge, også ved negativ kasse. Eksisterende gemte spil starter uden træner, og restart nulstiller ansættelsen.
 
 ### Spilleridentitet og migrering af saves
 

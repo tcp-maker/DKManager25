@@ -52,6 +52,7 @@ import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE, type SquadState } from '../types/
 import { isFiniteNumber } from '../lib/numbers';
 import { clampFacilityLevel, getFacilityUpgradeCost, getMedicalMatchBonus, getTrainingMatchBonus, MEDICAL_FACILITY_COSTS, TRAINING_FACILITY_COSTS } from '../lib/facilities';
 import { applyLoanRepayment, getRepaymentPlan, normalizeLoanBalances } from '../lib/loans';
+import { getCoachMatchBonus, isCoachLevel, normalizeCoachLevel, type CoachLevel } from '../lib/coaches';
 import { loadStoredGameState, saveStoredGameState, deleteStoredGameState } from '../platform/storage';
 
 export interface PendingMatch {
@@ -77,6 +78,7 @@ export interface GameState {
   stadiumCapacity: number;
   trainingFacilityLevel: number;
   medicalFacilityLevel: number;
+  coachLevel: CoachLevel;
   fanMood: number;
   season: number;
   week: number;
@@ -98,6 +100,7 @@ interface GameContextType {
   upgradeStadium: () => void;
   upgradeTrainingFacility: () => string | null;
   upgradeMedicalFacility: () => string | null;
+  setCoachLevel: (level: number) => string | null;
   takeLoan: (amount?: number) => string | null;
   setWeeklyRepayment: (amount: number) => void;
   handleNextWeek: (expectedWeekKey?: string) => number | null;
@@ -115,6 +118,7 @@ const VALID_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>([
   'player_sale',
   'player_purchase',
   'wages',
+  'coach_wages',
   'stadium_upgrade',
   'facility_upgrade',
   'operations',
@@ -158,6 +162,7 @@ const createInitialGameState = (): GameState => ({
   stadiumCapacity: 3000,
   trainingFacilityLevel: 1,
   medicalFacilityLevel: 1,
+  coachLevel: 0,
   fanMood: 50,
   season: 1,
   week: 1,
@@ -206,6 +211,15 @@ export const getCurrentWeekMatch = (state: GameState): LeagueMatchRecord | undef
       : match.awayTeamId === state.selectedClub?.id && match.homeTeamId === fixture.opponentId));
 };
 
+/** Lock the trainer once the match starts and until settlement, so the boost and salary cannot be separated. */
+export const canChangeCoach = (state: GameState): boolean =>
+  Boolean(state.selectedClub && !state.economy.isBankrupt && !state.pendingMatch && !getCurrentWeekMatch(state)
+    && state.economy.lastProcessedWeekKey !== buildWeekKey(state.season, state.week));
+
+export const getActiveMatchPlayers = (state: GameState): Player[] =>
+  normalizeStartingLineup(state.startingLineup, state.squad.players)
+    .filter(Boolean).map(id => state.squad.players[id]);
+
 const canStartCurrentFixture = (state: GameState, fixtureId: string) =>
   Boolean(state.selectedClub && !state.economy.isBankrupt && !state.pendingMatch
     && getCurrentFixture(state)?.id === fixtureId
@@ -238,6 +252,7 @@ const OPERATING_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>
   'ticket_sales',
   'sponsor',
   'wages',
+  'coach_wages',
   'operations',
   'interest',
   'loan_repayment',
@@ -330,10 +345,10 @@ const reconcileGameState = (state: GameState): GameState => {
     calculateStadiumBookValue(state.selectedClub, state.stadiumCapacity),
   );
   const repayment = getRepaymentPlan(state.economy);
-  const { equity, solvency, interestRate: weeklyInterestRate, income: projectedIncome, wageBill, expenses: projectedExpenses } =
+  const { equity, solvency, interestRate: weeklyInterestRate, income: projectedIncome, totalWageBill, expenses: projectedExpenses } =
     calculateOperatingForecast({
       selectedClub: state.selectedClub, fanCount: state.fanCount, fanMood: state.fanMood,
-      stadiumCapacity: state.stadiumCapacity, players: state.squad.players, cash: state.budget,
+      stadiumCapacity: state.stadiumCapacity, players: state.squad.players, cash: state.budget, coachLevel: state.coachLevel,
       debt: state.economy.debt, stadiumBookValue, matchResult: getWeeklyMatchResult(state), principalRepayment: repayment.amount,
     });
   const currentWeekOperatingTransactions = getCurrentWeekOperatingTransactions(trimmedTransactions, state.season, state.week);
@@ -359,7 +374,7 @@ const reconcileGameState = (state: GameState): GameState => {
         cash: state.budget,
         debt: state.economy.debt,
         equity,
-        wageBill,
+        wageBill: totalWageBill,
         projectedIncome,
         weeklyCashflow,
       }),
@@ -439,8 +454,7 @@ export const startRoundMatch = (state: GameState, fixtureId: string, now = Date.
   const selectedClub = state.selectedClub;
   const fixture = getCurrentFixture(state);
   if (!selectedClub || !fixture || !canStartCurrentFixture(state, fixtureId)) return state;
-  const players = normalizeStartingLineup(state.startingLineup, state.squad.players)
-    .filter(Boolean).map(id => state.squad.players[id]);
+  const players = getActiveMatchPlayers(state);
   if (players.length < MIN_MATCH_SQUAD_SIZE || !isSafeInteger(now) || now < 0) return state;
 
   const strength = calculateSquadStrength(players);
@@ -448,7 +462,8 @@ export const startRoundMatch = (state: GameState, fixtureId: string, now = Date.
   const opponentStrength = getBalancedOpponentStrength(fixture.opponentRating);
   const userRating = getCalibratedMatchPerformanceRating(strength, baseline, selectedClub.baseRating, fixture.isHome);
   const opponentRating = getMatchPerformanceRating(opponentStrength, !fixture.isHome);
-  const bonus = getTrainingMatchBonus(state.trainingFacilityLevel) + getMedicalMatchBonus(state.medicalFacilityLevel);
+  const bonus = getTrainingMatchBonus(state.trainingFacilityLevel) + getMedicalMatchBonus(state.medicalFacilityLevel)
+    + getCoachMatchBonus(getMatchPerformanceRating(strength, false), state.coachLevel);
   const drawBonus = getMedicalMatchBonus(state.medicalFacilityLevel) / 100;
   const result = simulateDetailedMatch(
     fixture.isHome ? userRating : opponentRating,
@@ -524,6 +539,7 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
       stadiumCapacity: normalizeSavedInteger(parsed.stadiumCapacity, initialState.stadiumCapacity, 1),
       trainingFacilityLevel: clampFacilityLevel(parsed.trainingFacilityLevel),
       medicalFacilityLevel: clampFacilityLevel(parsed.medicalFacilityLevel),
+      coachLevel: selectedClub ? normalizeCoachLevel(parsed.coachLevel) : 0,
       fanMood: isFiniteNumber(parsed.fanMood) ? Math.max(0, Math.min(100, Math.round(parsed.fanMood))) : initialState.fanMood,
       season: normalizeSavedInteger(season, initialState.season, 1),
       week: normalizeSavedInteger(parsed.week, initialState.week, 1),
@@ -824,6 +840,14 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     return null;
   };
 
+  const setCoachLevel = (level: number): string | null => {
+    const prev = stateRef.current;
+    if (!isCoachLevel(level)) return 'Vælg en træner med 1–5 stjerner, eller 0 for ingen træner.';
+    if (!canChangeCoach(prev)) return 'Træneren kan kun ændres før kampstart. Afslut ugens afregning for at skifte træner.';
+    if (level !== prev.coachLevel) setGameState(reconcileGameState({ ...prev, coachLevel: level }));
+    return null;
+  };
+
   const takeLoan = (requestedAmount?: number): string | null => {
     const prev = stateRef.current;
     if (!prev.selectedClub) {
@@ -918,10 +942,10 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       }
 
       const repayment = applyLoanRepayment(prev.economy);
-      const { ticketRevenue, sponsorIncome, wageBill, operationsCost, squadValue, interestCost } =
+      const { ticketRevenue, sponsorIncome, wageBill, coachSalary, totalWageBill, operationsCost, squadValue, interestCost } =
         calculateOperatingForecast({
           selectedClub: prev.selectedClub, fanCount: prev.fanCount, fanMood: prev.fanMood,
-          stadiumCapacity: prev.stadiumCapacity, players: prev.squad.players, cash: prev.budget,
+          stadiumCapacity: prev.stadiumCapacity, players: prev.squad.players, cash: prev.budget, coachLevel: prev.coachLevel,
           debt: prev.economy.debt, stadiumBookValue: prev.economy.stadiumBookValue, matchResult, principalRepayment: repayment.amount,
         });
 
@@ -990,6 +1014,12 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         ] : []),
       ];
 
+      if (coachSalary > 0) newTransactions.push(createEconomyTransaction(
+        prev.economy.transactionSequence + newTransactions.length + 1,
+        prev.season, prev.week, 'expense', 'coach_wages', coachSalary,
+        `Ugentlig løn til cheftræner (${prev.coachLevel} stjerner)`,
+      ));
+
       const totalIncome = newTransactions
         .filter(transaction => transaction.type === 'income')
         .reduce((sum, transaction) => sum + transaction.amount, 0);
@@ -1012,7 +1042,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         cash: updatedBudget,
         debt: repayment.debt,
         equity: completedWeekEquity,
-        wageBill,
+        wageBill: totalWageBill,
         projectedIncome: ticketRevenue + sponsorIncome,
         weeklyCashflow: lastWeekSummary.net,
       });
@@ -1081,6 +1111,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         upgradeStadium,
         upgradeTrainingFacility,
         upgradeMedicalFacility,
+        setCoachLevel,
         takeLoan,
         setWeeklyRepayment,
         handleNextWeek,

@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { getCurrentWeekMatch, MATCH_TICK_DURATION_MS, useGame } from '../context/GameContext';
+import { getActiveMatchPlayers, getCurrentWeekMatch, MATCH_TICK_DURATION_MS, useGame } from '../context/GameContext';
 import { MIN_MATCH_SQUAD_SIZE } from '../types/squads';
 import {
   calculateSquadStrength,
+  getMatchPerformanceRating,
   MATCH_FORMATION_POSITIONS,
   selectMatchSquad,
 } from '../data/players';
@@ -21,6 +22,7 @@ import {
 import MatchScoreboard from './MatchScoreboard';
 import RoundOverview, { RoundResultsList } from './RoundOverview';
 import { formatCurrency } from '../lib/economy';
+import { getCoachBoostPercent, getCoachMatchBonus } from '../lib/coaches';
 import { getWeekForecast } from '../lib/economyPreview';
 import type { Player } from '../types/player';
 
@@ -282,9 +284,7 @@ const MatchView: React.FC = () => {
   const isSeasonComplete = fixtures.length > 0 && playedFixtureIds.size >= fixtures.length;
   const squadPlayers = Object.values(gameState.squad.players);
   const matchSquad = useMemo(
-    () => gameState.startingLineup
-      .map(playerId => gameState.squad.players[playerId])
-      .filter((player): player is NonNullable<typeof player> => Boolean(player)),
+    () => getActiveMatchPlayers(gameState),
     [gameState.startingLineup, gameState.squad.players],
   );
   const matchSquadSize = matchSquad.length;
@@ -292,6 +292,7 @@ const MatchView: React.FC = () => {
     () => calculateSquadStrength(matchSquad),
     [matchSquad],
   );
+  const coachBonus = getCoachMatchBonus(getMatchPerformanceRating(squadStrength, false), gameState.coachLevel);
   useEffect(() => {
     if (!isMatchPlaying && !matchResult && matchSquadSize === 0 && squadPlayers.length >= MIN_MATCH_SQUAD_SIZE) {
       setStartingLineup(getRecommendedLineup(squadPlayers));
@@ -347,6 +348,13 @@ const MatchView: React.FC = () => {
             Kamptrup: {matchSquad.length} spillere
             {matchSquadSize < MIN_MATCH_SQUAD_SIZE ? ` • Mindst ${MIN_MATCH_SQUAD_SIZE} spillere kræves for at spille kamp` : ''}
           </p>
+          {!isMatchPlaying && !matchResult && (
+            <p className="mt-2 text-sm font-semibold text-purple-800">
+              {gameState.coachLevel > 0
+                ? `Cheftræner: ${'★'.repeat(gameState.coachLevel)} · +${getCoachBoostPercent(gameState.coachLevel)}% kampboost (+${coachBonus.toLocaleString('da-DK', { maximumFractionDigits: 2 })} ratingpoint for nuværende opstilling)`
+                : 'Ingen cheftræner · ansæt en under Klub.'}
+            </p>
+          )}
           <p className="mt-2 text-sm text-gray-700">Kampformat: 1. halvleg 0–{MATCH_TIMELINE.firstHalfMinutes} min • {MATCH_TIMELINE.halftimeMinutes} minutters pause • 2. halvleg {MATCH_TIMELINE.firstHalfMinutes}–{MATCH_TIMELINE.firstHalfMinutes + MATCH_TIMELINE.secondHalfMinutes} min.</p>
           <div className="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
             <div className="rounded bg-white/70 px-3 py-2">Målmand: <span className="font-bold">{squadStrength.goalkeeping}</span></div>
@@ -477,6 +485,7 @@ const MatchView: React.FC = () => {
                       <div><dt className="text-slate-600">Ugens netto</dt><dd className="font-bold">{formatCurrency(weekForecast.net, true)}</dd></div>
                       <div><dt className="text-slate-600">Kasse efter afregning</dt><dd className="font-bold">{formatCurrency(weekForecast.cashAfterSettlement)}</dd></div>
                       {weekForecast.principalRepayment > 0 && <div><dt className="text-slate-600">Afdrag</dt><dd className="font-semibold">{formatCurrency(weekForecast.principalRepayment)}</dd></div>}
+                      {weekForecast.coachSalary > 0 && <div><dt className="text-slate-600">Trænerløn</dt><dd className="font-semibold">{formatCurrency(weekForecast.coachSalary)}</dd></div>}
                       {weekForecast.interestCost > 0 && <div><dt className="text-slate-600">Renter</dt><dd className="font-semibold">{formatCurrency(weekForecast.interestCost)}</dd></div>}
                     </dl>
                     {weekForecast.cashAfterSettlement < 0 && <p className="mt-2 font-semibold text-red-800">Prognosen viser negativ kasse. Se Økonomi inden afregning.</p>}
