@@ -4,6 +4,7 @@ import type { Player, PlayerRole } from '../types/player';
 import type { Club } from '../types/clubs';
 import { getCoachSalary, type CoachLevel } from './coaches';
 import { getAcademyWeeklyCost, type AcademyLevel } from './academyRules';
+import { getTrainingWeeklyMaintenance, getMedicalWeeklyMaintenance } from './facilities';
 
 export type MatchEconomyResult = 'win' | 'draw' | 'loss' | 'none';
 
@@ -287,11 +288,13 @@ interface OperatingForecastInput {
   principalRepayment?: number;
   coachLevel?: CoachLevel;
   academyLevel?: AcademyLevel;
+  trainingFacilityLevel?: number;
+  medicalFacilityLevel?: number;
 }
 
 /** The same operating figures for the next settlement, the board and UI previews. */
 export const calculateOperatingForecast = ({
-  selectedClub, fanCount, fanMood, stadiumCapacity, players, cash, debt, stadiumBookValue, matchResult, isHome, principalRepayment = 0, coachLevel = 0, academyLevel = 0,
+  selectedClub, fanCount, fanMood, stadiumCapacity, players, cash, debt, stadiumBookValue, matchResult, isHome, principalRepayment = 0, coachLevel = 0, academyLevel = 0, trainingFacilityLevel = 1, medicalFacilityLevel = 1,
 }: OperatingForecastInput) => {
   const homeTicketRevenue = selectedClub ? calculateTicketRevenue(fanCount, stadiumCapacity) : 0;
   const ticketRevenue = isHome ? homeTicketRevenue : 0;
@@ -303,6 +306,9 @@ export const calculateOperatingForecast = ({
   const totalWageBill = wageBill + coachSalary;
   const academyCost = getAcademyWeeklyCost(academyLevel);
   const operationsCost = calculateWeeklyOperationsCost(selectedClub, fanCount, stadiumCapacity);
+  const trainingMaintenance = getTrainingWeeklyMaintenance(trainingFacilityLevel);
+  const medicalMaintenance = getMedicalWeeklyMaintenance(medicalFacilityLevel);
+  const facilityMaintenance = trainingMaintenance + medicalMaintenance;
   const squadValue = calculateSquadValue(players);
   const solvency = calculateClubSolvency(cash, squadValue, stadiumBookValue, debt);
   const interestRate = WEEKLY_INTEREST_RATE;
@@ -311,10 +317,10 @@ export const calculateOperatingForecast = ({
   // A single away week has no gate receipts. The underlying operating trend uses
   // a half-season share of gate receipts, while actual cash and insolvency use exact venue.
   const averageWeekIncome = averageTicketRevenue + sponsorIncome + mediaIncome;
-  const expenses = totalWageBill + operationsCost + academyCost + interestCost + principalRepayment;
+  const expenses = totalWageBill + operationsCost + facilityMaintenance + academyCost + interestCost + principalRepayment;
   const cashAfterSettlement = cash + income - expenses;
   const projectedSolvency = calculateClubSolvency(cashAfterSettlement, squadValue, stadiumBookValue, Math.max(0, debt - principalRepayment));
-  return { principalRepayment, ticketRevenue, homeTicketRevenue, averageTicketRevenue, sponsorIncome, mediaIncome, isHome, averageWeekIncome, averageWeekNet:averageWeekIncome-expenses, wageBill, coachSalary, totalWageBill, operationsCost, academyCost, squadValue, equity: solvency.equity,
+  return { principalRepayment, ticketRevenue, homeTicketRevenue, averageTicketRevenue, sponsorIncome, mediaIncome, isHome, averageWeekIncome, averageWeekNet:averageWeekIncome-expenses, wageBill, coachSalary, totalWageBill, operationsCost, trainingMaintenance, medicalMaintenance, facilityMaintenance, academyCost, squadValue, equity: solvency.equity,
     solvency, projectedSolvency, interestRate, interestCost, income, expenses, net: income - expenses, cashAfterSettlement, matchResult };
 };
 

@@ -154,6 +154,7 @@ const VALID_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>([
   'academy',
   'stadium_upgrade',
   'facility_upgrade',
+  'facility_maintenance',
   'operations',
   'loan',
   'interest',
@@ -313,6 +314,7 @@ const OPERATING_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>
   'wages',
   'coach_wages',
   'academy',
+  'facility_maintenance',
   'operations',
   'interest',
   'loan_repayment',
@@ -410,6 +412,7 @@ const reconcileGameState = (state: GameState): GameState => {
     calculateOperatingForecast({
       selectedClub: state.selectedClub, fanCount: state.fanCount, fanMood: state.fanMood,
       stadiumCapacity: state.stadiumCapacity, players: state.squad.players, cash: state.budget, coachLevel: state.coachLevel, academyLevel:state.academy.level,
+      trainingFacilityLevel:state.trainingFacilityLevel, medicalFacilityLevel:state.medicalFacilityLevel,
       debt: state.economy.debt, stadiumBookValue, matchResult: getWeeklyMatchResult(state), isHome: getCurrentFixture(state)?.isHome ?? false, principalRepayment: repayment.amount,
     });
   const currentWeekOperatingTransactions = getCurrentWeekOperatingTransactions(trimmedTransactions, state.season, state.week);
@@ -1176,10 +1179,11 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       if (isSeasonFinished && !transition) return prev;
 
       const repayment = applyLoanRepayment(prev.economy);
-      const { ticketRevenue, sponsorIncome, mediaIncome, wageBill, coachSalary, totalWageBill, operationsCost, academyCost, squadValue, interestCost, averageWeekIncome, averageWeekNet } =
+      const { ticketRevenue, sponsorIncome, mediaIncome, wageBill, coachSalary, totalWageBill, operationsCost, trainingMaintenance, medicalMaintenance, facilityMaintenance, academyCost, squadValue, interestCost, averageWeekIncome, averageWeekNet } =
         calculateOperatingForecast({
           selectedClub: prev.selectedClub, fanCount: prev.fanCount, fanMood: prev.fanMood,
           stadiumCapacity: prev.stadiumCapacity, players: prev.squad.players, cash: prev.budget, coachLevel: prev.coachLevel, academyLevel:prev.academy.level,
+          trainingFacilityLevel:prev.trainingFacilityLevel, medicalFacilityLevel:prev.medicalFacilityLevel,
           debt: prev.economy.debt, stadiumBookValue: prev.economy.stadiumBookValue, matchResult, isHome:currentFixture.isHome, principalRepayment: repayment.amount,
         });
 
@@ -1196,6 +1200,8 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       addOperatingTransaction('income','media_income',mediaIncome,`Medie- og TV-indtægter · ${prev.selectedClub.league}`);
       addOperatingTransaction('expense','wages',wageBill,'Ugentlig lønudbetaling');
       addOperatingTransaction('expense','operations',operationsCost,'Drift af stadion og klub');
+      if(facilityMaintenance>0)addOperatingTransaction('expense','facility_maintenance',facilityMaintenance,
+        `Ugentlig vedligeholdelse: træningsanlæg ${trainingMaintenance.toLocaleString('da-DK')} kr., medicinsk anlæg ${medicalMaintenance.toLocaleString('da-DK')} kr.`);
       if(interestCost>0)addOperatingTransaction('expense','interest',interestCost,'Ugentlig rente på gæld');
       if(repayment.amount>0)addOperatingTransaction('expense','loan_repayment',repayment.amount,'Ugentligt afdrag på gæld');
       if(coachSalary>0)addOperatingTransaction('expense','coach_wages',coachSalary,`Ugentlig løn til cheftræner (${prev.coachLevel} stjerner)`);

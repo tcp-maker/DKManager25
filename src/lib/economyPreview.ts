@@ -12,6 +12,8 @@ export const getWeekForecast = (state: GameState, overrides: Partial<Parameters<
     players: state.squad.players,
     coachLevel: state.coachLevel,
     academyLevel: state.academy.level,
+    trainingFacilityLevel: state.trainingFacilityLevel,
+    medicalFacilityLevel: state.medicalFacilityLevel,
     cash: state.budget,
     debt: state.economy.debt,
     stadiumBookValue: state.economy.stadiumBookValue,

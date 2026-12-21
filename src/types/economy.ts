@@ -11,6 +11,7 @@ export type EconomyTransactionCategory =
   | 'academy'
   | 'stadium_upgrade'
   | 'facility_upgrade'
+  | 'facility_maintenance'
   | 'operations'
   | 'loan'
   | 'interest'
@@ -77,6 +78,7 @@ export const ECONOMY_CATEGORY_LABELS: Record<EconomyTransactionCategory, string>
   academy: 'Ungdomsakademi',
   stadium_upgrade: 'Stadionudvidelse',
   facility_upgrade: 'Sportsfaciliteter',
+  facility_maintenance: 'Vedligeholdelse af sportsfaciliteter',
   operations: 'Drift',
   loan: 'Lån',
   interest: 'Renter',
