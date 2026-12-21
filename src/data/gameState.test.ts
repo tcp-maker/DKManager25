@@ -1,3 +1,4 @@
+import { playRequiredCupMatch } from './cupTestHelper';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createElement } from 'react';
@@ -174,6 +175,7 @@ describe('club and squad save migration', () => {
     assert.equal(actions.handleNextWeek(), null);
     for (const fixture of fixtures.slice(1)) {
       actions.recordMatchResult(fixture, 2, 0);
+      playRequiredCupMatch(actions);
       assert.notEqual(actions.handleNextWeek(), null);
       assert.equal(actions.handleNextWeek(), null);
     }
@@ -610,6 +612,7 @@ describe('resumable matchday progression', () => {
       assert.equal(state.leagueMatches.length, fixture.week * 6);
       assert.ok(getCurrentWeekMatch(state));
       const actions = captureActions(JSON.parse(JSON.stringify(state)));
+      playRequiredCupMatch(actions,state);
       assert.notEqual(actions.handleNextWeek(`1-${fixture.week}`), null);
       assert.equal(actions.handleNextWeek(`1-${fixture.week}`), null);
       state = loadGameState()!;

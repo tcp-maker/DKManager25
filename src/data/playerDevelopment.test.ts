@@ -1,3 +1,4 @@
+import { playRequiredCupMatch } from './cupTestHelper';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createElement } from 'react';
@@ -170,6 +171,7 @@ describe('weekly ASI development and season aging', () => {
         const fixtures = getSeasonFixtures(current.selectedClub,current.leagueMembership);
         for (const fixture of fixtures) {
           actions.recordMatchResult(fixture,4,0);
+        playRequiredCupMatch(actions);
           assert.notEqual(actions.handleNextWeek(`${season}-${fixture.week}`),null);
           assert.equal(actions.handleNextWeek(`${season}-${fixture.week}`),null);
         }

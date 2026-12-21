@@ -15,6 +15,7 @@ import type { BoardStatusLevel } from '../types/economy';
 import ConfirmAction from './ConfirmAction';
 import TeamBadge from './TeamBadge';
 import CoachPanel from './CoachPanel';
+import { getCareerSummary } from '../lib/career';
 import AcademyPanel from './AcademyPanel';
 
 const boardToneClasses: Record<BoardStatusLevel, string> = {
@@ -63,6 +64,7 @@ const ClubView: React.FC = () => {
           <p className="text-sm text-gray-600">
             {selectedClub?.name} • {selectedClub?.league} • Sæson {gameState.season} • Uge {gameState.week}
           </p>
+          <p className="mt-2 text-sm font-semibold text-amber-800">Pokaltitler · Klub: {getCareerSummary(gameState).cupTitles} · Manager: {getCareerSummary(gameState).cupTitles}</p>
           <p className="mt-2 text-sm text-gray-600">Fans: {formatAttendance(gameState.fanCount)}</p>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import type { GameState } from '../context/GameContext';
+import { getCupChampion } from '../data/cup';
 import { getMovementLabel } from '../data/promotion';
 
 export const MAX_CAREER_SEASONS = 20;
@@ -32,6 +33,7 @@ export const getCareerSummary = (state: GameState) => {
     completedSeasons: state.season > MAX_CAREER_SEASONS ? state.season - 1
       : isCareerComplete(state) ? MAX_CAREER_SEASONS : Math.max(0, state.season - 1),
     matches: seen.size, wins, draws, losses,
+    cupTitles: id ? state.cupSeasons.filter(cup=>getCupChampion(cup)===id).length : 0,
     championships: finishedSeasons.filter(entry => entry.leagueName === 'Superliga' && entry.finalPosition === 1).length,
     promotions: finishedSeasons.filter(entry => entry.nextLeagueName && getMovementLabel(entry.leagueName, entry.nextLeagueName) === 'Oprykning').length,
   };

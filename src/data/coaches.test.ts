@@ -1,3 +1,4 @@
+import { playRequiredCupMatch } from './cupTestHelper';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createElement } from 'react';
@@ -178,6 +179,7 @@ describe('cheftræner – match bonus, persistence and weekly salary', () => {
     const actions = capture(state);
     for (const fixture of fixtures) {
       actions.recordMatchResult(fixture,1,1);
+      playRequiredCupMatch(actions);
       assert.notEqual(actions.handleNextWeek(`1-${fixture.week}`),null);
     }
     const after = loadGameState()!;

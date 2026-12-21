@@ -318,3 +318,11 @@ Talenter er tilgængelige i 22 spilleuger efter optagelsen, hvorefter usignerede
 Efter sæsonens sidste løn og øvrige afregning, samt den eksisterende spillerudvikling/aldring, pensioneres alle gemte senior- og markedsspillere, som er fyldt 40 år. Hvert pensioneret individ erstattes med én ny 16–20-årig fiktiv spiller med samme hovedrolle og ASI 43–62 på det åbne marked, ikke i seniortruppen. Identiteter er stabile og unikke, og manageren adviseres om pensionering. Gamle saves, der allerede har spillere over 40 år, fortsætter frem til næste ordinære sæsonafslutning uden retroaktiv pensionering. AI-klubbernes uændrede statiske ratings består, og spillerpuljen fornyes ikke efter ansættelsens sidste sæson eller konkurs.
 
 Startbudgetterne 15/12/9/6 mio. kr. og hidtidige løn-, sponsor-, låne- og billetmodeller bevares til punkt 6. Forslag til punkt 6: 6A økonomisk balance, 6B sportslig balance, 6C langsigtet 20-sæsoners balance og 6D teknisk kvalitet/brugeroplevelse.
+
+### Pokalturnering og straffespil (udvidelse 5)
+
+- 48 klubber, 47 knockoutkampe, 6 runder i uge 3, 6, 9, 12, 16 og 20. De 16 højest rangerede klubber træder ind i anden runde: første sæson efter division og klubrating, efterfølgende sæsoner efter de afsluttede ligaplaceringer.
+- Managerens ligakamp spilles først. Pokalkampen spilles derefter med samme kampmotor, aktive spillere, cheftrænerboost, faciliteter, taktik og hastighed. Taktikken kan ændres mellem kampene; økonomi og spillerudvikling afregnes fortsat kun én gang pr. uge.
+- Ved uafgjort afsluttes den ordinære kamp og et separat interaktivt straffespil åbnes. Vælg et af syv felter i målet, skiftevis som skytte og målmand. Fem spark pr. hold, tidlig afgørelse eller sudden death efter lige mange spark. Sandsynligheden for scoring er 25 % ved samme felt og 87 % ellers (ca. 78 % ved tilfældigt feltvalg). Begge hold bruger samme model. Spillet gemmer hvert valg og kan fortsættes efter genindlæsning.
+- Pokalresultater, mesteren og titlerne gemmes særskilt fra ligaen. AI-klubbernes kampe simuleres også efter managerens eliminering. Der er ingen ekstra pokalindtægter, træningsafregning eller ændring i fans i denne version; balancen behandles i punkt 6.
+- Ved opgradering midt i en gammel sæson uden pokalhistorik starter pokalen fra næste sæson. Nye karrierer deltager fra første sæson.
