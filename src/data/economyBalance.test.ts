@@ -76,8 +76,8 @@ it('settles every real league week exactly once in all four divisions, with 11 h
       actions.recordMatchResult(fixture,user,opponent);
       const played=loadGameState()!;
       assert.equal(played.week,fixture.week);
-      const forecast=getWeekForecast(played);
       playRequiredCupMatch(actions,played);
+      const forecast=getWeekForecast(loadGameState()!);
       assert.equal(actions.handleNextWeek(`1-${fixture.week}`),fixture.isHome?forecast.ticketRevenue:0);
       assert.equal(actions.handleNextWeek(`1-${fixture.week}`),null);
       const settled=loadGameState()!;
@@ -97,7 +97,8 @@ it('settles every real league week exactly once in all four divisions, with 11 h
     assert.equal(final.season,2);
     assert.equal(final.economy.transactions.filter(t=>t.season===1&&t.category==='ticket_sales').length,11);
     assert.equal(final.economy.transactions.filter(t=>t.season===1&&t.category==='media_income').reduce((n,t)=>n+t.amount,0),22*media[i]);
-    assert.equal(final.economy.transactionSequence,11+99);
+    const completedCupMatches=final.cupSeasons[0].matches.filter(m=>m.isUserMatch);
+    assert.equal(final.economy.transactionSequence,11+99+completedCupMatches.length+completedCupMatches.filter(m=>m.homeTeamId===club.id).length);
     assert.equal(final.budget,initial.budget+operatingNet);
     assert.ok(final.cupSeasons[0].matches.length===47);
   }
