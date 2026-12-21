@@ -8,6 +8,7 @@ export const RecordedTactics = ({ tactics }: { tactics?: MatchTactics }) => tact
   <p className="my-3 rounded bg-slate-50 px-3 py-2 text-sm text-slate-700">
     <span className="font-semibold">Taktik: </span>{MENTALITY_LABELS[tactics.mentality]} · {STYLE_LABELS[tactics.style]}
     {' · '}{tactics.styleRatingBonus>0?'+':''}{tactics.styleRatingBonus.toLocaleString('da-DK',{maximumFractionDigits:2})} ratingpoint
+    {tactics.formation&&<> · Formation: {tactics.formation}{tactics.formationRatingBonus!==undefined&&` (${tactics.formationRatingBonus>0?'+':''}${tactics.formationRatingBonus.toLocaleString('da-DK',{maximumFractionDigits:2})} ratingpoint)`}</>}
   </p>
 ) : null;
 
@@ -18,6 +19,7 @@ const TacticsPanel = ({ fixture, lineupSize }: { fixture:ScheduledMatch; lineupS
   const setup=getMatchTacticalSetup(gameState,fixture);
   const enabled=canChangeTactics(gameState);
   const bonus=setup?.snapshot.styleRatingBonus??0;
+  const formationBonus=setup?.snapshot.formationRatingBonus??0;
   const showPreview=setup && lineupSize>=MIN_MATCH_SQUAD_SIZE;
   const win=setup?Math.round(setup.probabilities.win*100):0;
   const draw=setup?Math.min(100-win,Math.round(setup.probabilities.draw*100)):0;
@@ -53,6 +55,12 @@ const TacticsPanel = ({ fixture, lineupSize }: { fixture:ScheduledMatch; lineupS
             <p className="font-semibold text-sm text-gray-800">Spillestilens ratingeffekt</p>
             <p className={`font-bold text-sm ${bonus>0?'text-green-700':bonus<0?'text-red-700':'text-gray-700'}`}>
               {bonus>0?'+':''}{bonus.toLocaleString('da-DK',{maximumFractionDigits:2})} ratingpoint
+            </p>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
+            <p className="font-semibold text-sm text-gray-800">Formationens ratingeffekt</p>
+            <p className={`font-bold text-sm ${formationBonus>0?'text-green-700':formationBonus<0?'text-red-700':'text-gray-700'}`}>
+              {formationBonus>0?'+':''}{formationBonus.toLocaleString('da-DK',{maximumFractionDigits:2})} ratingpoint
             </p>
           </div>
           <p className="mt-1 text-xs text-gray-600">Beregnet ud fra de valgte spillere på deres pladser og modstanderens styrke.</p>

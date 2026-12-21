@@ -1,3 +1,4 @@
+import { getFormationRatingEffect } from '../lib/formations';
 import { playRequiredCupMatch } from './cupTestHelper';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -117,7 +118,9 @@ describe('cheftræner – match bonus, persistence and weekly salary', () => {
       const baselineStrength = calculateSquadStrength(selectMatchSquad(getTeamSquad(club)));
       const user = getCalibratedMatchPerformanceRating(activeStrength, baselineStrength, club.baseRating, fixture.isHome);
       const opponent = getMatchPerformanceRating(getBalancedOpponentStrength(fixture.opponentRating), !fixture.isHome);
-      const delta = fixture.isHome ? user-opponent : opponent-user;
+      const neutralDifference=user-(fixture.isHome?3:0)-opponent+(!fixture.isHome?3:0);
+      const formationEffect=getFormationRatingEffect(state.formation,state.startingLineup.map(id=>state.squad.players[id]),activeStrength,neutralDifference);
+      const delta = fixture.isHome ? user-opponent+formationEffect : opponent-user-formationEffect;
       const bonus = getCoachMatchBonus(neutralRating(state),5);
       const win = (d: number) => Math.max(0.15, Math.min(0.75,0.45+d/200));
       const uncoachedBoundary = win(delta) + (fixture.isHome ? 0 : 0.22);
