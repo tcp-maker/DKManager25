@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { canChangeTactics, getMatchTacticalSetup, useGame } from '../context/GameContext';
 import type { ScheduledMatch } from '../data/leagues';
-import { MENTALITIES, MENTALITY_DESCRIPTIONS, MENTALITY_LABELS, PLAY_STYLES, STYLE_DESCRIPTIONS, STYLE_LABELS, type Mentality, type PlayStyle, type MatchTactics } from '../lib/tactics';
+import { MENTALITIES, MENTALITY_DESCRIPTIONS, MENTALITY_LABELS, PLAY_STYLES, STYLE_DESCRIPTIONS, STYLE_LABELS, normalizeTacticalInstructions, type Mentality, type PlayStyle, type MatchTactics, type PressLevel, type CounterLevel, type CreativityLevel } from '../lib/tactics';
 import { MIN_MATCH_SQUAD_SIZE } from '../types/squads';
 
 export const RecordedTactics = ({ tactics }: { tactics?: MatchTactics }) => tactics ? (
@@ -16,6 +16,7 @@ const TacticsPanel = ({ fixture, lineupSize }: { fixture:ScheduledMatch; lineupS
   const {gameState,setTactics}=useGame();
   const [error,setError]=useState<string|null>(null);
   const tactics=gameState.tactics;
+  const instructions=normalizeTacticalInstructions(tactics);
   const setup=getMatchTacticalSetup(gameState,fixture);
   const enabled=canChangeTactics(gameState);
   const bonus=setup?.snapshot.styleRatingBonus??0;
@@ -46,6 +47,23 @@ const TacticsPanel = ({ fixture, lineupSize }: { fixture:ScheduledMatch; lineupS
             {PLAY_STYLES.map(style=><option key={style} value={style}>{STYLE_LABELS[style]}</option>)}
           </select>
           <span className="mt-2 block text-sm font-normal text-gray-600">{STYLE_DESCRIPTIONS[tactics.style]}</span>
+        </label>
+      </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        <label className="text-sm font-semibold text-gray-700">Presspil
+          <select value={instructions.press} disabled={!enabled} onChange={event=>setError(setTactics({...tactics,press:event.target.value as PressLevel}))} className="mt-1 block min-h-11 w-full rounded border border-gray-300 bg-white px-3 py-2 text-base">
+            <option value="low">Lavt</option><option value="normal">Normalt</option><option value="high">Højt</option>
+          </select>
+        </label>
+        <label className="text-sm font-semibold text-gray-700">Kontraspil
+          <select value={instructions.counter} disabled={!enabled} onChange={event=>setError(setTactics({...tactics,counter:event.target.value as CounterLevel}))} className="mt-1 block min-h-11 w-full rounded border border-gray-300 bg-white px-3 py-2 text-base">
+            <option value="off">Fra</option><option value="balanced">Balanceret</option><option value="active">Aktivt</option>
+          </select>
+        </label>
+        <label className="text-sm font-semibold text-gray-700">Kreativitet
+          <select value={instructions.creativity} disabled={!enabled} onChange={event=>setError(setTactics({...tactics,creativity:event.target.value as CreativityLevel}))} className="mt-1 block min-h-11 w-full rounded border border-gray-300 bg-white px-3 py-2 text-base">
+            <option value="disciplined">Disciplineret</option><option value="normal">Normalt</option><option value="creative">Spil kreativt</option>
+          </select>
         </label>
       </div>
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
