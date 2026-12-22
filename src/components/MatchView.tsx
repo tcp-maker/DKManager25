@@ -206,7 +206,7 @@ const MatchView: React.FC = () => {
     const cup = gameState.cupSeasons.filter(entry => entry.season === historySeason)
       .flatMap(entry => entry.matches.filter(match => match.isUserMatch)
         .map(match => ({...match, competition: 'Pokal' as const, roundName: CUP_ROUND_NAMES[match.round] ?? 'Pokalrunde'})));
-    return [...league, ...cup].sort((a,b) => a.week-b.week || (a.competition==='Liga'?-1:1) || a.fixtureId.localeCompare(b.fixtureId));
+    return [...league, ...cup].sort((a,b) => a.week-b.week || (a.competition===b.competition?0:a.competition==='Liga'?-1:1) || a.fixtureId.localeCompare(b.fixtureId));
   }, [historyMatches, historySeason, gameState.cupSeasons]);
   const historyArchive = gameState.seasonHistory.find(entry => entry.season === historySeason) ?? null;
   const currentSeasonPlayedCount = useMemo(
