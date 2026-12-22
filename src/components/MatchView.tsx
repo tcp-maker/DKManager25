@@ -797,7 +797,24 @@ const MatchView: React.FC = () => {
               </div>
             )}
 
-            {historyScope === 'all' ? (
+            {historyScope === 'timeline' ? (
+              chronologicalMatches.length === 0 ? (
+                <p className="text-gray-500 text-center py-8">Ingen liga- eller pokalkampe i sæson {historySeason} endnu</p>
+              ) : (
+                <ol aria-label="Kronologisk kampoversigt" className="space-y-3">
+                  {chronologicalMatches.map(match => (
+                    <li key={match.fixtureId} className="rounded-lg border border-gray-200 bg-white p-4">
+                      <p className="mb-2 text-sm font-semibold text-gray-600">Sæson {historySeason} · Uge {match.week} · {match.competition}{match.roundName ? ` · ${match.roundName}` : ''}</p>
+                      <MatchScoreboard match={match} selectedTeamId={selectedClub?.id ?? ''} score={match} status="Slut" compact />
+                      {'penalties' in match && match.penalties && <p className="mt-2 text-sm text-gray-600">Straffespark: {match.penalties.home}–{match.penalties.away}</p>}
+                      <details className="mt-3"><summary className="cursor-pointer font-semibold text-purple-700">Vis kampreferat</summary>
+                        <MatchDetailsPanel details={match.details} homeLabel={match.homeTeamName} awayLabel={match.awayTeamName} compact />
+                      </details>
+                    </li>
+                  ))}
+                </ol>
+              )
+            ) : historyScope === 'all' ? (
               historyRounds.length === 0 ? (
                 <p className="text-gray-500 text-center py-8">Ingen kampe spillet i sæson {historySeason} endnu</p>
               ) : (
