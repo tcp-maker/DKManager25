@@ -184,7 +184,7 @@ const MatchView: React.FC = () => {
   const { gameState, handleNextWeek, startMatch, setStartingLineup, setFormation, choosePenaltyZone } = useGame();
   const [activeTab, setActiveTab] = useState<'upcoming' | 'history' | 'cup'>('upcoming');
   const [historySeason, setHistorySeason] = useState(gameState.season);
-  const [historyScope, setHistoryScope] = useState<'mine' | 'all'>('mine');
+  const [historyScope, setHistoryScope] = useState<'mine' | 'all' | 'timeline'>('timeline');
   const [clock, setClock] = useState(() => Date.now());
   const [expandedHistoryMatchId, setExpandedHistoryMatchId] = useState<string | null>(null);
   const selectedClub = gameState.selectedClub;
@@ -201,6 +201,13 @@ const MatchView: React.FC = () => {
     () => getSeasonMatches(gameState.leagueMatches, historySeason),
     [gameState.leagueMatches, historySeason],
   );
+  const chronologicalMatches = useMemo(() => {
+    const league = historyMatches.filter(match => match.isUserMatch).map(match => ({...match, competition: 'Liga' as const, roundName: ''}));
+    const cup = gameState.cupSeasons.filter(entry => entry.season === historySeason)
+      .flatMap(entry => entry.matches.filter(match => match.isUserMatch)
+        .map(match => ({...match, competition: 'Pokal' as const, roundName: CUP_ROUND_NAMES[match.round] ?? 'Pokalrunde'})));
+    return [...league, ...cup].sort((a,b) => a.week-b.week || (a.competition==='Liga'?-1:1) || a.fixtureId.localeCompare(b.fixtureId));
+  }, [historyMatches, historySeason, gameState.cupSeasons]);
   const historyArchive = gameState.seasonHistory.find(entry => entry.season === historySeason) ?? null;
   const currentSeasonPlayedCount = useMemo(
     () => seasonMatches.filter(match => match.isUserMatch).length,
@@ -753,6 +760,11 @@ const MatchView: React.FC = () => {
                   </select>
                 </label>
                 <div className="flex rounded border border-gray-300 overflow-hidden text-sm">
+                  <button type="button" onClick={() => setHistoryScope('timeline')}
+                    aria-pressed={historyScope === 'timeline'}
+                    className={`px-3 py-1 ${historyScope === 'timeline' ? 'bg-purple-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>
+                    Kronologi
+                  </button>
                   <button
                     type="button"
                     onClick={() => setHistoryScope('mine')}
