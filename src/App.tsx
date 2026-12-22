@@ -182,7 +182,7 @@ const App: React.FC = () => {
           <ManagerArchiveView entries={gameState.managerArchive} />
           <details className="mt-6 rounded-lg border border-gray-200 bg-white p-4">
             <summary className="cursor-pointer rounded py-2 font-semibold text-gray-700 focus-visible:ring-2 focus-visible:ring-blue-600">Spilindstillinger</summary>
-            <p className="mb-3 text-sm text-gray-600">Disse handlinger starter en ny karriere og sletter din aktuelle fremgang.</p>
+            <p className="mb-3 text-sm text-gray-600">Disse handlinger starter forfra. Afsluttede karrierer bevares i managerarkivet, mens en igangværende karriere ikke arkiveres.</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <ConfirmAction
                 label="Genstart klub" confirmLabel="Bekræft genstart"
@@ -192,7 +192,7 @@ const App: React.FC = () => {
               />
               <ConfirmAction
                 label="Nulstil spil" confirmLabel="Bekræft nulstilling"
-                confirmMessage="Dette sletter din nuværende klub, sæson, ligastilling og gemte spiltilstand. Er du sikker på, at du vil starte forfra?"
+                confirmMessage="Dette nulstiller den aktuelle klub og karriere. Tidligere arkiverede karrierer bevares. Fortsæt?"
                 onConfirm={handleResetGame} isOpen={isResetConfirmationOpen} onOpenChange={setIsResetConfirmationOpen}
                 buttonClassName="bg-red-700 hover:bg-red-800 text-white" confirmButtonClassName="bg-red-800 hover:bg-red-900 text-white"
               />
@@ -253,6 +253,7 @@ const App: React.FC = () => {
             </div>
 
             <SeasonAccountsTable state={gameState}/>
+            <ManagerArchiveView entries={gameState.managerArchive} />
             <div className="mt-6 flex flex-col gap-3 rounded-xl bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
                 <TeamBadge team={selectedClub} size="lg" />
