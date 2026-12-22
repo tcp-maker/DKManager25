@@ -283,6 +283,8 @@ const MatchView: React.FC = () => {
   const [focusSlot,setFocusSlot]=useState<number|null>(null);
   const [startError,setStartError]=useState<string|null>(null);
   const roundHeadingRef=useRef<HTMLHeadingElement>(null);
+  const liveMatchHeadingRef=useRef<HTMLHeadingElement>(null);
+  const scrollToLiveOnStartRef=useRef(false);
   const stage=useMemo(()=>getMatchDayStage(gameState),[gameState]);
   const phaseKey=`${gameState.season}-${gameState.week}-${pending ? pending.shootout ? 'penalties' : 'live' : cupReady ? 'cup' : matchResult ? 'result' : 'league'}`;
   const previousPhase=useRef(phaseKey);
@@ -308,8 +310,18 @@ const MatchView: React.FC = () => {
     target?.scrollIntoView({block:'start',behavior:'instant'});
   };
   const handleStart=(fixtureId:string)=>{
-    setStartError(startMatch(fixtureId)?null:'Kampen kunne ikke startes. Kontrollér startopstillingen og den aktuelle uge.');
+    const started=startMatch(fixtureId);
+    scrollToLiveOnStartRef.current=started;
+    setStartError(started?null:'Kampen kunne ikke startes. Kontrollér startopstillingen og den aktuelle uge.');
   };
+  useEffect(()=>{
+    if(!isMatchPlaying || pending?.shootout || !scrollToLiveOnStartRef.current) return;
+    scrollToLiveOnStartRef.current=false;
+    requestAnimationFrame(()=>{
+      liveMatchHeadingRef.current?.focus({preventScroll:true});
+      liveMatchHeadingRef.current?.scrollIntoView({block:'start',behavior:'smooth'});
+    });
+  },[isMatchPlaying,pending?.shootout]);
   const squadStrength = useMemo(
     () => calculateSquadStrength(matchSquad),
     [matchSquad],
@@ -627,7 +639,7 @@ const MatchView: React.FC = () => {
               <div className="bg-gradient-to-b from-green-100 to-green-50 rounded-lg p-3 sm:p-6 mb-6">
                 <div className="flex flex-col gap-4">
                   <div className="flex-1">
-                    <h3 className="text-2xl font-bold">⚽ Kamp i gang{pending?.competition==='cup'?' · Pokal (del 1)':''}</h3>
+                    <h3 ref={liveMatchHeadingRef} tabIndex={-1} className="text-2xl font-bold scroll-mt-3 focus:outline-none">⚽ Kamp i gang{pending?.competition==='cup'?' · Pokal (del 1)':''}</h3>
                     <RecordedTactics tactics={liveMatch.tactics} />
                     <MatchSpeedControl />
                     <p className="text-sm text-gray-600">Kampen fortsætter også, hvis du skifter fane. Tidslinjen følger {liveMatch.details.timeline.firstHalfMinutes} + {liveMatch.details.timeline.secondHalfMinutes} minutter med {liveMatch.details.timeline.halftimeMinutes} minutters pause.</p>
