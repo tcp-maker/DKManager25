@@ -96,6 +96,18 @@ it('settles all 440 rounds, archives the final season, freezes actions and start
     assert.equal(restarted.seasonHistory.length,0);
     assert.equal(restarted.leagueMatches.length,0);
     assert.equal(isGameOver(restarted),false);
+    assert.equal(restarted.managerArchive.length,1);
+    assert.equal(restarted.managerArchive[0].matches,440);
+    assert.equal(restarted.managerArchive[0].championships,17);
+    assert.equal(restarted.managerArchive[0].reason,'completed');
+    capture(restarted);
+    actions.resetGame();
+    const reset = loadGameState()!;
+    assert.equal(reset.selectedClub,null);
+    assert.equal(reset.managerArchive.length,1);
+    capture(reset);
+    actions.selectClub(club);
+    assert.equal(loadGameState()!.managerArchive.length,1);
   } finally {
     if(oldStorage) Object.defineProperty(globalThis,'localStorage',oldStorage);
     else Reflect.deleteProperty(globalThis,'localStorage');

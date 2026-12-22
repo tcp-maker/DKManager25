@@ -63,6 +63,7 @@ import { completeLeagueSeason } from '../data/promotion';
 import { CUP_ROUND_NAMES, buildCupRoundRecords, createCupSeason, getCupFixture, normalizeCupRound, normalizeCupSeasons, roundForWeek, type CupRecord, type CupSeason } from '../data/cup';
 import { getShootoutScore, isPenaltyZone, isLegacyPenaltyZone, penaltyKey, replayShootout, type PenaltyZone } from '../lib/penalties';
 import { isCareerComplete, isGameOver, MAX_CAREER_SEASONS } from '../lib/career';
+import { makeManagerArchiveEntry, addManagerArchiveEntry, normalizeManagerArchive, type ManagerArchiveEntry } from '../lib/managerArchive';
 import { DEFAULT_FORMATION, getFormationSlots, getFormationRatingEffect, getFormationAttackDefenseShift, isFormation, normalizeFormation, recommendLineup, type Formation } from '../lib/formations';
 import { DEFAULT_TACTICS, getStyleRatingBonus, getInstructionRatingBonus, isTactics, normalizeTactics, type Tactics, type MatchTactics } from '../lib/tactics';
 import { changePlaybackSpeed, DEFAULT_MATCH_SPEED, getElapsedMatchMs, isMatchSpeed,
@@ -72,7 +73,7 @@ import { ACADEMY_CYCLE_WEEKS, getCareerWeekIndex, isAcademyLevel, type AcademyLe
 import { createAcademyState, normalizeAcademyState, getAcademySaleWeeksRemaining, settleAcademyWeek, retireAndRenewPlayers, type AcademyState } from '../lib/academy';
 import { developPlayerPool } from '../lib/playerDevelopment';
 import type { MatchDevelopmentContext } from '../lib/developmentRules';
-import { loadStoredGameState, saveStoredGameState, deleteStoredGameState } from '../platform/storage';
+import { loadStoredGameState, saveStoredGameState } from '../platform/storage';
 
 export interface PendingMatch {
   season: number;
@@ -114,6 +115,7 @@ export interface GameState {
   cupSeasons: CupSeason[];
   pendingMatch: PendingMatch | null;
   seasonHistory: SeasonArchiveEntry[];
+  managerArchive: ManagerArchiveEntry[];
   economy: EconomyState;
 }
 
@@ -215,6 +217,7 @@ const createInitialGameState = (): GameState => ({
   cupSeasons: [],
   pendingMatch: null,
   seasonHistory: [],
+  managerArchive: [],
   economy: createDefaultEconomyState(null, 3000),
 });
 
@@ -735,6 +738,7 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
       leagueMembership,
       leagueMatches,
       seasonHistory: [],
+      managerArchive: normalizeManagerArchive(parsed.managerArchive),
       economy: initialState.economy,
     };
 
@@ -884,16 +888,14 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
   };
 
   const selectClub = (club: Club) => {
-    setGameState(createNewClubGameState(club));
+    setGameState(prev => ({ ...createNewClubGameState(club), managerArchive: prev.managerArchive }));
   };
 
   const restartCurrentClub = () => {
     setGameState(prev => {
-      if (!prev.selectedClub) {
-        return reconcileGameState(createInitialGameState());
-      }
-
-      return createNewClubGameState(prev.selectedClub);
+      if (!prev.selectedClub) return { ...createInitialGameState(), managerArchive: prev.managerArchive };
+      const entry = makeManagerArchiveEntry(prev, new Date().toISOString(), `${Date.now()}-${prev.selectedClub.id}`);
+      return { ...createNewClubGameState(prev.selectedClub), managerArchive: entry ? addManagerArchiveEntry(prev.managerArchive, entry) : prev.managerArchive };
     });
   };
 
@@ -1347,9 +1349,10 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
   };
 
   const resetGame = () => {
-    void deleteStoredGameState().catch(() =>
-      setStorageError('Det gemte spil kunne ikke slettes fra lageret.'));
-    setGameState(reconcileGameState(createInitialGameState()));
+    setGameState(prev => {
+      const entry = makeManagerArchiveEntry(prev, new Date().toISOString(), `${Date.now()}-${prev.selectedClub?.id ?? 'club'}`);
+      return { ...reconcileGameState(createInitialGameState()), managerArchive: entry ? addManagerArchiveEntry(prev.managerArchive, entry) : prev.managerArchive };
+    });
   };
 
   return (

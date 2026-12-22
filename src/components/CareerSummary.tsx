@@ -5,6 +5,7 @@ import { calculateClubSolvency, calculateSquadValue, formatCurrency } from '../l
 import ConfirmAction from './ConfirmAction';
 import TeamBadge from './TeamBadge';
 import SeasonAccountsTable from './SeasonAccountsTable';
+import ManagerArchiveView from './ManagerArchiveView';
 
 interface CareerSummaryProps {
   state: GameState;
@@ -59,9 +60,10 @@ const CareerSummary: React.FC<CareerSummaryProps> = ({ state, onRestart, onReset
         </dl>
         <p className="mt-3 text-xs text-gray-600">Sportslige resultater er baseret på den gemte kamp- og sæsonhistorik.</p>
         <SeasonAccountsTable state={state}/>
+        <ManagerArchiveView entries={state.managerArchive} />
         <div className="mt-6 space-y-3">
-          <ConfirmAction label="Ny karriere i samme klub" confirmLabel="Bekræft ny karriere" confirmMessage="Din afsluttede karriere erstattes af en ny ansættelse fra sæson 1. Fortsæt?" onConfirm={onRestart} />
-          <ConfirmAction label="Vælg en anden klub" confirmLabel="Bekræft klubvalg" confirmMessage="Din afsluttede karriere slettes, så du kan begynde en ny. Fortsæt?" onConfirm={onReset} buttonClassName="bg-gray-700 hover:bg-gray-800 text-white" />
+          <ConfirmAction label="Ny karriere i samme klub" confirmLabel="Bekræft ny karriere" confirmMessage="Din afsluttede karriere gemmes i managerarkivet, og du starter fra sæson 1. Fortsæt?" onConfirm={onRestart} />
+          <ConfirmAction label="Vælg en anden klub" confirmLabel="Bekræft klubvalg" confirmMessage="Din afsluttede karriere gemmes i managerarkivet, og du kan vælge en ny klub. Fortsæt?" onConfirm={onReset} buttonClassName="bg-gray-700 hover:bg-gray-800 text-white" />
         </div>
       </section>
     </main>
