@@ -3,6 +3,7 @@ import { getCurrentWeekMatch, useGame } from './context/GameContext';
 import { getCareerWeekIndex } from './lib/academyRules';
 import CareerSummary from './components/CareerSummary';
 import ManagerArchiveView from './components/ManagerArchiveView';
+import SaveBackup from './components/SaveBackup';
 import SeasonAccountsTable from './components/SeasonAccountsTable';
 import { isCareerComplete, MAX_CAREER_SEASONS } from './lib/career';
 import SelectTeamView from './components/SelectTeamView';
@@ -183,6 +184,7 @@ const App: React.FC = () => {
           <details className="mt-6 rounded-lg border border-gray-200 bg-white p-4">
             <summary className="cursor-pointer rounded py-2 font-semibold text-gray-700 focus-visible:ring-2 focus-visible:ring-blue-600">Spilindstillinger</summary>
             <p className="mb-3 text-sm text-gray-600">Disse handlinger starter forfra. Afsluttede karrierer bevares i managerarkivet, mens en igangværende karriere ikke arkiveres.</p>
+            <SaveBackup />
             <div className="grid gap-3 sm:grid-cols-2">
               <ConfirmAction
                 label="Genstart klub" confirmLabel="Bekræft genstart"
