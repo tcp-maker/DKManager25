@@ -61,7 +61,7 @@ import { applyLoanRepayment, getRepaymentPlan, normalizeLoanBalances } from '../
 import { getCoachMatchBonus, isCoachLevel, normalizeCoachLevel, type CoachLevel } from '../lib/coaches';
 import { completeLeagueSeason } from '../data/promotion';
 import { CUP_ROUND_NAMES, buildCupRoundRecords, createCupSeason, getCupFixture, normalizeCupRound, normalizeCupSeasons, roundForWeek, type CupRecord, type CupSeason } from '../data/cup';
-import { getShootoutScore, isPenaltyZone, penaltyKey, replayShootout, type PenaltyZone } from '../lib/penalties';
+import { getShootoutScore, isPenaltyZone, isLegacyPenaltyZone, penaltyKey, replayShootout, type PenaltyZone } from '../lib/penalties';
 import { isCareerComplete, isGameOver, MAX_CAREER_SEASONS } from '../lib/career';
 import { DEFAULT_FORMATION, getFormationSlots, getFormationRatingEffect, getFormationAttackDefenseShift, isFormation, normalizeFormation, recommendLineup, type Formation } from '../lib/formations';
 import { DEFAULT_TACTICS, getStyleRatingBonus, getInstructionRatingBonus, isTactics, normalizeTactics, type Tactics, type MatchTactics } from '../lib/tactics';
@@ -83,6 +83,7 @@ export interface PendingMatch {
   records: LeagueMatchRecord[];
   competition?: 'cup';
   shootout?: PenaltyZone[];
+  penaltyZoneCount?:5;
 }
 
 export { MATCH_TICK_DURATION_MS } from '../lib/matchClock';
@@ -522,13 +523,13 @@ const normalizePendingMatch = (state: GameState, raw: unknown): PendingMatch | n
     const playback=normalizeMatchPlayback(candidate.playback,candidate.startedAt,MATCH_DURATION_MS);
     let shootout:PenaltyZone[]|undefined;
     if(candidate.shootout!==undefined){
-      if(userRecord.homeGoals!==userRecord.awayGoals||!Array.isArray(candidate.shootout)||!candidate.shootout.every(isPenaltyZone))return null;
-      const kicks=replayShootout(penaltyKey(candidate.fixtureId,candidate.startedAt),candidate.shootout);
+      if(userRecord.homeGoals!==userRecord.awayGoals||!Array.isArray(candidate.shootout)||!(candidate.penaltyZoneCount===5?candidate.shootout.every(isPenaltyZone):candidate.penaltyZoneCount===undefined&&candidate.shootout.every(isLegacyPenaltyZone)))return null;
+      const kicks=replayShootout(penaltyKey(candidate.fixtureId,candidate.startedAt),candidate.shootout,candidate.penaltyZoneCount===5?5:7);
       if(kicks.length!==candidate.shootout.length||getShootoutScore(kicks).done)return null;
       shootout=[...candidate.shootout];
     }
     return {season:state.season,week:state.week,fixtureId:candidate.fixtureId,startedAt:candidate.startedAt,
-      competition:'cup',records,...(playback?{playback}:{}),...(shootout?{shootout}:{})};
+      competition:'cup',records,...(playback?{playback}:{}),...(shootout?{shootout, ...(candidate.penaltyZoneCount===5?{penaltyZoneCount:5 as const}:{})}:{})};
   }
   const alreadyRecorded = new Set(state.leagueMatches.filter(match => match.season === state.season).map(match => match.fixtureId));
   const expected = getLeagueSeasonSchedule(state.selectedClub, state.leagueMembership).filter(fixture =>
@@ -640,7 +641,7 @@ const commitCupRecords=(state:GameState,records:CupRecord[]):GameState=>{
   return {...state,pendingMatch:null,cupSeasons:state.cupSeasons.map(entry=>entry===cup?{...cup,matches:[...cup.matches,...records]}:entry)};
 };
 export const getPendingPenaltyKicks=(pending:PendingMatch) =>
-  replayShootout(penaltyKey(pending.fixtureId,pending.startedAt),pending.shootout??[]);
+  replayShootout(penaltyKey(pending.fixtureId,pending.startedAt),pending.shootout??[],pending.penaltyZoneCount===5?5:7);
 
 /** Submit one action, never accepting duplicate or stale taps. */
 export const choosePenaltyZone=(state:GameState,zone:PenaltyZone,expectedTurn:number,fixtureId:string):GameState=>{
@@ -655,7 +656,7 @@ export const choosePenaltyZone=(state:GameState,zone:PenaltyZone,expectedTurn:nu
     if(!record.isUserMatch)return record;
     const home=record.homeTeamId===clubId;
     const penalties=home?{home:score.user,away:score.opponent}:{home:score.opponent,away:score.user};
-    return {...record,penalties,penaltyReport:{startedAt:p.startedAt,choices:shootout},winnerId:penalties.home>penalties.away?record.homeTeamId:record.awayTeamId};
+    return {...record,penalties,penaltyReport:{startedAt:p.startedAt,choices:shootout,...(p.penaltyZoneCount===5?{zoneCount:5 as const}:{})},winnerId:penalties.home>penalties.away?record.homeTeamId:record.awayTeamId};
   });
   return commitCupRecords(state,records);
 };
