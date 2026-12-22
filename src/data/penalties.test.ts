@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PenaltyShootout } from '../components/PenaltyShootout';
-import { getShootoutScore, isPenaltyZone, PENALTY_ZONES, replayShootout, type PenaltyKick, type PenaltyZone } from '../lib/penalties';
+import { getShootoutScore, isPenaltyZone, PENALTY_ZONES, replayShootout, type LegacyPenaltyZone, type PenaltyKick, type PenaltyZone } from '../lib/penalties';
+
+import { seededRandom } from '../lib/seededRandom';
 
 const kick=(userShoots:boolean,goal:boolean):PenaltyKick=>({userShoots,goal,shot:1,dive:2});
 it('supports exactly five zones and renders all five accessible target buttons',()=>{
@@ -52,4 +54,22 @@ it('never accepts a kick after the result is decided',()=>{
   assert.ok(getShootoutScore(kicks).done);
   assert.ok(kicks.length<100);
   assert.equal(replayShootout('fixture',choices.slice(0,kicks.length+1)).length,kicks.length);
+});
+
+// Regression: seven-zone saves must reproduce the pre-migration engine exactly.
+it('preserves historical seven-zone shootout replay after migration',()=>{
+  const choices:LegacyPenaltyZone[]=[7,6,5,4,3,2,1,7,6,5,4,3,2,1];
+  for(const key of ['old-fixture:123','cup-final:987','season-2:1']){
+    const expected:PenaltyKick[]=[];
+    for(const [index,choice] of choices.entries()){
+      if(getShootoutScore(expected).done)break;
+      const rng=seededRandom(key+':kick:'+index);
+      const other=(1+Math.floor(rng()*7)) as LegacyPenaltyZone;
+      const userShoots=index%2===0;
+      const shot=userShoots?choice:other;
+      const dive=userShoots?other:choice;
+      expected.push({userShoots,shot,dive,goal:rng()<(shot===dive?.25:.87)});
+    }
+    assert.deepEqual(replayShootout(key,choices,7),expected);
+  }
 });
