@@ -82,7 +82,7 @@ export interface PendingMatch {
   playback?: MatchPlayback;
   records: LeagueMatchRecord[];
   competition?: 'cup';
-  shootout?: PenaltyZone[];
+  shootout?: import('../lib/penalties').LegacyPenaltyZone[];
   penaltyZoneCount?:5;
 }
 
@@ -521,7 +521,7 @@ const normalizePendingMatch = (state: GameState, raw: unknown): PendingMatch | n
     const finalEvent=userRecord?.details?.events.find(event=>event.type==='full_time');
     if(!userRecord||!finalEvent||(userRecord.homeGoals===userRecord.awayGoals&&userRecord.winnerId!=='')||finalEvent.homeGoals!==userRecord.homeGoals||finalEvent.awayGoals!==userRecord.awayGoals)return null;
     const playback=normalizeMatchPlayback(candidate.playback,candidate.startedAt,MATCH_DURATION_MS);
-    let shootout:PenaltyZone[]|undefined;
+    let shootout:import('../lib/penalties').LegacyPenaltyZone[]|undefined;
     if(candidate.shootout!==undefined){
       if(userRecord.homeGoals!==userRecord.awayGoals||!Array.isArray(candidate.shootout)||!(candidate.penaltyZoneCount===5?candidate.shootout.every(isPenaltyZone):candidate.penaltyZoneCount===undefined&&candidate.shootout.every(isLegacyPenaltyZone)))return null;
       const kicks=replayShootout(penaltyKey(candidate.fixtureId,candidate.startedAt),candidate.shootout,candidate.penaltyZoneCount===5?5:7);
@@ -670,7 +670,7 @@ export const finishRoundMatch = (state: GameState, pending: PendingMatch, now = 
   if(!validated)return {...state,pendingMatch:null};
   if(validated.competition==='cup'){
     const record=validated.records.find(match=>match.isUserMatch)!;
-    if(record.homeGoals===record.awayGoals)return {...state,pendingMatch:{...validated,shootout:[]}};
+    if(record.homeGoals===record.awayGoals)return {...state,pendingMatch:{...validated,shootout:[],penaltyZoneCount:5 as const}};
     return commitCupRecords(state,validated.records as CupRecord[]);
   }
   return commitRoundRecords(state,validated.records);
