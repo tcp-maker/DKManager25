@@ -73,7 +73,7 @@ import { ACADEMY_CYCLE_WEEKS, getCareerWeekIndex, isAcademyLevel, type AcademyLe
 import { createAcademyState, normalizeAcademyState, getAcademySaleWeeksRemaining, settleAcademyWeek, retireAndRenewPlayers, type AcademyState } from '../lib/academy';
 import { developPlayerPool } from '../lib/playerDevelopment';
 import type { MatchDevelopmentContext } from '../lib/developmentRules';
-import { loadStoredGameState, saveStoredGameState, deleteStoredGameState } from '../platform/storage';
+import { loadStoredGameState, saveStoredGameState } from '../platform/storage';
 
 export interface PendingMatch {
   season: number;
@@ -1349,8 +1349,6 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
   };
 
   const resetGame = () => {
-    void deleteStoredGameState().catch(() =>
-      setStorageError('Det gemte spil kunne ikke slettes fra lageret.'));
     setGameState(prev => {
       const entry = makeManagerArchiveEntry(prev, new Date().toISOString(), `${Date.now()}-${prev.selectedClub?.id ?? 'club'}`);
       return { ...reconcileGameState(createInitialGameState()), managerArchive: entry ? addManagerArchiveEntry(prev.managerArchive, entry) : prev.managerArchive };
