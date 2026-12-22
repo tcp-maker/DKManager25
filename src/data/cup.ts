@@ -1,4 +1,4 @@
-import { getShootoutScore, isPenaltyZone, penaltyKey, replayShootout, type PenaltyReport } from '../lib/penalties';
+import { getShootoutScore, isPenaltyZone, isLegacyPenaltyZone, penaltyKey, replayShootout, type PenaltyReport } from '../lib/penalties';
 import { seededRandom as cupRng } from '../lib/seededRandom';
 import { LEAGUES, getTeamById, normalizeLeagueMatchRecord, simulateScore, type LeagueFixture, type LeagueMatchRecord, type LeagueMembership, type ScheduledMatch } from './leagues';
 
@@ -103,11 +103,11 @@ export const normalizeCupRound=(cup:CupSeason,round:number,raw:unknown,clubId:st
     if(candidate.penaltyReport!==undefined){
       const report=candidate.penaltyReport;
       if(!m.isUserMatch||!p||!report||!Number.isSafeInteger(report.startedAt)||report.startedAt<0||
-        !Array.isArray(report.choices)||!report.choices.every(isPenaltyZone))return null;
-      const kicks=replayShootout(penaltyKey(f.id,report.startedAt),report.choices);
+        !Array.isArray(report.choices)||!(report.zoneCount===5?report.choices.every(isPenaltyZone):report.zoneCount===undefined&&report.choices.every(isLegacyPenaltyZone)))return null;
+      const kicks=replayShootout(penaltyKey(f.id,report.startedAt),report.choices,report.zoneCount===5?5:7);
       const score=getShootoutScore(kicks),home=m.homeTeamId===clubId;
       if(kicks.length!==report.choices.length||!score.done||p.home!==(home?score.user:score.opponent)||p.away!==(home?score.opponent:score.user))return null;
-      penaltyReport={startedAt:report.startedAt,choices:[...report.choices]};
+      penaltyReport={startedAt:report.startedAt,choices:[...report.choices],...(report.zoneCount===5?{zoneCount:5 as const}:{})};
     }
     const {development:_,...record}=m;
     result.push({...record,round,winnerId,...(p?{penalties:{home:p.home,away:p.away}}:{}),...(penaltyReport?{penaltyReport}:{})});

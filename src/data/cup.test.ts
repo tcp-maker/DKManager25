@@ -118,10 +118,10 @@ it('starts actual cup playback, resumes interactive penalties on a draw and comm
   const html=renderToStaticMarkup(createElement(GameProvider,{initialState:progress,children:createElement(MatchView)}));
   assert.match(html,/Del 1 · Pokalkamp afsluttet/);
   assert.match(html,/Del 2 · Straffesparkskonkurrence/);
-  assert.equal(choosePenaltyZone(progress,7,0,'wrong-fixture'),progress);
+  assert.equal(choosePenaltyZone(progress,5,0,'wrong-fixture'),progress);
   while(progress.pendingMatch&&kicks<100){
     const previous=progress;
-    const zone=(kicks%7+1) as PenaltyZone;
+    const zone=(kicks%5+1) as PenaltyZone;
     const expected=[...previous.pendingMatch!.shootout!,zone];
     const expectedScore=getShootoutScore(getPendingPenaltyKicks({...previous.pendingMatch!,shootout:expected}));
     progress=choosePenaltyZone(previous,zone,kicks,fixture.id);

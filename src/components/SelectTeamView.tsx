@@ -15,8 +15,8 @@ const SelectTeamView: React.FC<SelectTeamViewProps> = ({ onSelectClub }) => {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50 py-8 px-4">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
-        <div className="text-center mb-12">
-          <h1 className="text-5xl font-bold text-blue-600 mb-2">DKManager25</h1>
+        <div className="text-center mb-6 sm:mb-12">
+          <h1 className="text-3xl sm:text-5xl font-bold text-blue-600 mb-2">DKManager25</h1>
           <p className="text-xl text-gray-600 mb-4">Dansk Fodbold Management Spil</p>
           <div className="mt-6 grid gap-3 text-left sm:grid-cols-3">
             <div className="rounded-xl bg-white/80 p-4 shadow-sm">

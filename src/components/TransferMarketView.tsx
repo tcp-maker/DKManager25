@@ -85,7 +85,7 @@ const TransferMarketView: React.FC = () => {
   };
 
   return (
-    <div className="p-4 max-w-2xl mx-auto">
+    <div className="max-w-2xl mx-auto sm:p-4">
       <h1 className="text-3xl font-bold mb-6">Transfermarked</h1>
 
       {/* Budget Info */}
@@ -101,7 +101,7 @@ const TransferMarketView: React.FC = () => {
       )}
 
       {/* Tabs */}
-      <div role="tablist" aria-label="Transfermarked" className="flex space-x-4 mb-6 border-b">
+      <div role="tablist" aria-label="Transfermarked" className="mb-6 flex flex-wrap gap-1 border-b">
         <button
           type="button"
           role="tab"
@@ -143,8 +143,8 @@ const TransferMarketView: React.FC = () => {
           ) : (
             <div className="space-y-3">
               {squadPlayers.map(player => (
-                <div key={player.id} className="bg-white border border-gray-200 rounded-lg p-4 flex justify-between items-center hover:shadow-md transition">
-                  <div className="flex-1">
+                <div key={player.id} className="bg-white border border-gray-200 rounded-lg p-4 flex flex-wrap gap-3 justify-between items-center hover:shadow-md transition">
+                  <div className="min-w-0 flex-1 break-words">
                     <h3 className="font-bold text-lg">{player.name}</h3>
                     <p className="text-sm text-gray-600">{ROLE_LABELS[player.primaryRole]} • {player.age} år • ASI: {player.asi}</p>
                     <p className="text-sm font-semibold text-green-600">Værdi: {player.value.toLocaleString('da-DK')} kr</p>
@@ -168,20 +168,20 @@ const TransferMarketView: React.FC = () => {
               <h3 className="text-xl font-bold mb-4 text-orange-600">Til Salg</h3>
               <div className="space-y-3">
                 {playersForSale.map(player => (
-                  <div key={player.id} className="bg-orange-50 border-2 border-orange-300 rounded-lg p-4 flex justify-between items-center">
-                    <div className="flex-1">
+                  <div key={player.id} className="bg-orange-50 border-2 border-orange-300 rounded-lg p-4 flex flex-wrap gap-3 justify-between items-center">
+                    <div className="min-w-0 flex-1 break-words">
                       <h3 className="font-bold text-lg">{player.name}</h3>
                       <p className="text-sm text-gray-600">{ROLE_LABELS[player.primaryRole]} • ASI: {player.asi}</p>
                       <p className="text-sm font-semibold text-orange-600">Prisønsker: {player.askingPrice?.toLocaleString('da-DK')} kr</p>
                     </div>
-                    <div className="space-x-2">
+                    <div className="min-w-0 w-full sm:w-auto">
                       <button
                         onClick={() => handleToggleSale(player.id)}
                         className="bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded transition"
                       >
                         Annuller
                       </button>
-                      <div className="mt-2 sm:mt-0 sm:inline-block">
+                      <div className="mt-2">
                         <ConfirmAction
                           label="Sælg Nu"
                           confirmLabel="Bekræft salg"
@@ -278,7 +278,7 @@ const TransferMarketView: React.FC = () => {
                     aria-controls={selectedBuyPlayer?.id === player.id ? `transfer-player-${player.id}` : undefined}
                     className="flex w-full items-start justify-between gap-3 text-left focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    <span className="flex-1">
+                    <span className="min-w-0 flex-1 break-words">
                       <span className="block font-bold text-lg">{player.name}</span>
                       <span className="block text-sm text-gray-600">{ROLE_LABELS[player.primaryRole]} • {player.age} år • ASI: {player.asi}</span>
                       <span className="mt-2 block text-lg font-bold text-blue-600">Pris: {getPurchasePrice(player).toLocaleString('da-DK')} kr</span>

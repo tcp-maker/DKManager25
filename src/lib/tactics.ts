@@ -6,7 +6,33 @@ export type Mentality = typeof MENTALITIES[number];
 export const PLAY_STYLES = ['varied', 'wings', 'central', 'press', 'counter'] as const;
 export type PlayStyle = typeof PLAY_STYLES[number];
 type SpecialistStyle = Exclude<PlayStyle, 'varied'>;
-export interface Tactics { mentality: Mentality; style: PlayStyle }
+export const PRESS_LEVELS = ['low','normal','high'] as const;
+export const COUNTER_LEVELS = ['off','balanced','active'] as const;
+export const CREATIVITY_LEVELS = ['disciplined','normal','creative'] as const;
+export type PressLevel = typeof PRESS_LEVELS[number];
+export type CounterLevel = typeof COUNTER_LEVELS[number];
+export type CreativityLevel = typeof CREATIVITY_LEVELS[number];
+export interface Tactics {
+  mentality: Mentality;
+  style: PlayStyle;
+  press?: PressLevel;
+  counter?: CounterLevel;
+  creativity?: CreativityLevel;
+}
+export const normalizeTacticalInstructions = (tactics:Tactics) => ({
+  press: PRESS_LEVELS.includes(tactics.press as PressLevel) ? tactics.press! : tactics.style==='press'?'high' as const:'normal' as const,
+  counter: COUNTER_LEVELS.includes(tactics.counter as CounterLevel) ? tactics.counter! : tactics.style==='counter'?'active' as const:'balanced' as const,
+  creativity: CREATIVITY_LEVELS.includes(tactics.creativity as CreativityLevel) ? tactics.creativity! : 'normal' as const,
+});
+/** Neutral instructions contribute zero; specializations trade rewards for risks.
+ * The bounded bonus uses lineup suitability and does not award free strength. */
+export const getInstructionRatingBonus = (tactics:Tactics,slots:readonly (Player|undefined)[],difference:number,positions:readonly TacticalPosition[]=TACTICAL_POSITIONS):number => {
+  const {press,counter,creativity}=normalizeTacticalInstructions(tactics);
+  const pressing=press==='normal'?0:getStyleRatingBonus('press',slots,difference,positions)*(press==='high'?1:-0.5);
+  const countering=counter==='balanced'?0:getStyleRatingBonus('counter',slots,difference,positions)*(counter==='active'?1:-0.5);
+  const creative=creativity==='normal'?0:getStyleRatingBonus('central',slots,difference,positions)*(creativity==='creative'?0.5:-0.25);
+  return Math.round(clamp(pressing*0.5+countering*0.5+creative,-MAX_STYLE_RATING_BONUS,MAX_STYLE_RATING_BONUS)*100)/100;
+};
 export interface MatchTactics extends Tactics {
   styleRatingBonus: number;
   formation?: Formation;
@@ -38,7 +64,12 @@ export const isTactics = (value:unknown): value is Tactics => {
 };
 export const normalizeTactics = (value:unknown): Tactics => {
   if (!isTactics(value)) return {...DEFAULT_TACTICS};
-  return {mentality:value.mentality,style:value.style};
+  const instructions=normalizeTacticalInstructions(value);
+  // Preserve the serialized shape of old saves and historic match snapshots.
+  if (value.press===undefined && value.counter===undefined && value.creativity===undefined) {
+    return {mentality:value.mentality,style:value.style};
+  }
+  return {mentality:value.mentality,style:value.style,...instructions};
 };
 export const normalizeMatchTactics = (value:unknown): MatchTactics|undefined => {
   if (!isTactics(value)) return undefined;
