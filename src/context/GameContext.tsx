@@ -64,7 +64,7 @@ import { CUP_ROUND_NAMES, buildCupRoundRecords, createCupSeason, getCupFixture, 
 import { getShootoutScore, isPenaltyZone, penaltyKey, replayShootout, type PenaltyZone } from '../lib/penalties';
 import { isCareerComplete, isGameOver, MAX_CAREER_SEASONS } from '../lib/career';
 import { DEFAULT_FORMATION, getFormationSlots, getFormationRatingEffect, getFormationAttackDefenseShift, isFormation, normalizeFormation, recommendLineup, type Formation } from '../lib/formations';
-import { DEFAULT_TACTICS, getStyleRatingBonus, isTactics, normalizeTactics, type Tactics, type MatchTactics } from '../lib/tactics';
+import { DEFAULT_TACTICS, getStyleRatingBonus, getInstructionRatingBonus, isTactics, normalizeTactics, type Tactics, type MatchTactics } from '../lib/tactics';
 import { changePlaybackSpeed, DEFAULT_MATCH_SPEED, getElapsedMatchMs, isMatchSpeed,
   MATCH_CLOCK_POLL_MS, MATCH_TICK_DURATION_MS, normalizeMatchPlayback, normalizeMatchSpeed,
   type MatchPlayback, type MatchSpeed } from '../lib/matchClock';
@@ -576,8 +576,9 @@ export const getMatchTacticalSetup = (state: GameState, fixture: ScheduledMatch)
   const neutralDifference=userRating-(fixture.isHome?3:0)-opponentRating+(!fixture.isHome?3:0);
   const formation=normalizeFormation(state.formation);
   const formationRatingBonus=getFormationRatingEffect(formation,slots,strength,neutralDifference);
-  const styleRatingBonus=getStyleRatingBonus(tactics.style,slots,neutralDifference,
-    getFormationSlots(formation).map(slot=>slot.tacticalPosition));
+  const positions=getFormationSlots(formation).map(slot=>slot.tacticalPosition);
+  const attackStyle=tactics.style==='press'||tactics.style==='counter'?'varied':tactics.style;
+  const styleRatingBonus=Math.max(-4,Math.min(4,getStyleRatingBonus(attackStyle,slots,neutralDifference,positions)+getInstructionRatingBonus(tactics,slots,neutralDifference,positions)));
   const snapshot:MatchTactics={...tactics,styleRatingBonus,formation,formationRatingBonus,lineup:ids};
   const homeRating=fixture.isHome?userRating:opponentRating;
   const awayRating=fixture.isHome?opponentRating:userRating;
@@ -1061,7 +1062,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     const prev=stateRef.current;
     if (!isTactics(tactics)) return 'Vælg en gyldig mentalitet og spillestil.';
     if (!canChangeTactics(prev)) return 'Taktikken kan ændres før kampstart, også før en pokalkamp.';
-    if (tactics.mentality!==prev.tactics.mentality || tactics.style!==prev.tactics.style) {
+    if (JSON.stringify(normalizeTactics(tactics))!==JSON.stringify(normalizeTactics(prev.tactics))) {
       setGameState({...prev,tactics:normalizeTactics(tactics)});
     }
     return null;
