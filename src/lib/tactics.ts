@@ -64,7 +64,12 @@ export const isTactics = (value:unknown): value is Tactics => {
 };
 export const normalizeTactics = (value:unknown): Tactics => {
   if (!isTactics(value)) return {...DEFAULT_TACTICS};
-  return {mentality:value.mentality,style:value.style,...normalizeTacticalInstructions(value)};
+  const instructions=normalizeTacticalInstructions(value);
+  // Preserve the serialized shape of old saves and historic match snapshots.
+  if (value.press===undefined && value.counter===undefined && value.creativity===undefined) {
+    return {mentality:value.mentality,style:value.style};
+  }
+  return {mentality:value.mentality,style:value.style,...instructions};
 };
 export const normalizeMatchTactics = (value:unknown): MatchTactics|undefined => {
   if (!isTactics(value)) return undefined;
