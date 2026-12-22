@@ -888,7 +888,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
   };
 
   const selectClub = (club: Club) => {
-    setGameState(createNewClubGameState(club));
+    setGameState(prev => ({ ...createNewClubGameState(club), managerArchive: prev.managerArchive }));
   };
 
   const restartCurrentClub = () => {
