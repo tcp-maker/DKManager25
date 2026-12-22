@@ -2,9 +2,9 @@ import React from 'react';
 import { getShootoutScore, PENALTY_ZONES, type PenaltyKick, type PenaltyZone } from '../lib/penalties';
 
 const zones = [
-  {id:4,x:16,y:20},{id:1,x:84,y:20},
-  {id:5,x:16,y:50},{id:7,x:50,y:50},{id:2,x:84,y:50},
-  {id:6,x:16,y:80},{id:3,x:84,y:80},
+  {id:1,x:16,y:22},{id:2,x:84,y:22},
+  {id:5,x:50,y:50},
+  {id:3,x:16,y:78},{id:4,x:84,y:78},
 ] as const;
 
 export const PenaltyShootout:React.FC<{
@@ -30,8 +30,8 @@ export const PenaltyShootout:React.FC<{
         </div>)}
       </div>
       <p role="status" aria-live="polite" className="mt-4 rounded-lg bg-emerald-50 p-3 text-lg font-bold text-emerald-950">{score.done?'Konkurrencen er afgjort':(suddenDeath?'Sudden death · ':'')+(shooting?'⚽ DIN TUR: Skyd på mål':'🧤 DIN TUR: Red skuddet')}</p>
-      <p className="mt-2 text-sm text-slate-700">{score.done?'Kampen er afgjort.':shooting?'Du er skytten. Tryk på én af de syv zoner i målet for at vælge, hvor du skyder.':'Du styrer målmanden. Tryk på én af de syv zoner i målet for at vælge, hvor du forsøger at redde.'}</p>
-      {!score.done&&<p className="mt-1 text-xs font-semibold text-slate-600">Zonerne er nummereret 1–7. Vælg én zone for at udføre turen.</p>}
+      <p className="mt-2 text-sm text-slate-700">{score.done?'Kampen er afgjort.':shooting?'Du er skytten. Tryk på én af de fem zoner i målet for at vælge, hvor du skyder.':'Du styrer målmanden. Tryk på én af de fem zoner i målet for at vælge, hvor du forsøger at redde.'}</p>
+      {!score.done&&<p className="mt-1 text-xs font-semibold text-slate-600">Zonerne er nummereret 1–5. Vælg én zone for at udføre turen.</p>}
       <div className="relative mt-3 overflow-hidden rounded-lg bg-emerald-700 px-5 pt-4 pb-6">
         <div className="relative mx-auto h-56 max-w-lg rounded-t-xl border-[5px] border-b-0 border-white bg-slate-800/80 sm:h-64" style={{backgroundImage:'linear-gradient(90deg, #ffffff26 1px, transparent 1px),linear-gradient(#ffffff26 1px,transparent 1px)',backgroundSize:'20px 20px'}}>
           {zones.map(({id,x,y})=><button type="button" key={id}
