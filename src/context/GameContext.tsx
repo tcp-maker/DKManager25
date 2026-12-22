@@ -145,6 +145,7 @@ interface GameContextType {
   choosePenaltyZone: (zone: PenaltyZone, expectedTurn: number, fixtureId: string) => void;
   recordMatchResult: (fixture: ScheduledMatch, userGoals: number, opponentGoals: number, details?: MatchDetails) => void;
   resetGame: () => void;
+  restoreGameState: (saved: unknown) => boolean;
 }
 
 const GameContext = createContext<GameContextType | undefined>(undefined);
@@ -1348,6 +1349,19 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     });
   };
 
+  const restoreGameState = (saved: unknown): boolean => {
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return false;
+    const candidate = saved as Partial<GameState>;
+    if (!candidate.selectedClub || typeof candidate.selectedClub.id !== 'string'
+      || !Number.isInteger(candidate.season) || !Number.isInteger(candidate.week)
+      || !candidate.squad || typeof candidate.squad !== 'object'
+      || !Array.isArray(candidate.leagueMatches)) return false;
+    const restored = loadGameState(saved);
+    if (!restored?.selectedClub || restored.selectedClub.id !== candidate.selectedClub.id) return false;
+    setGameState(restored);
+    return true;
+  };
+
   const resetGame = () => {
     setGameState(prev => {
       const entry = makeManagerArchiveEntry(prev, new Date().toISOString(), `${Date.now()}-${prev.selectedClub?.id ?? 'club'}`);
@@ -1382,7 +1396,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         startMatch,
         choosePenaltyZone:(zone,expectedTurn,fixtureId)=>setGameState(prev=>choosePenaltyZone(prev,zone,expectedTurn,fixtureId)),
         recordMatchResult,
-        resetGame,
+        resetGame, restoreGameState,
       }}
     >
       {children}
