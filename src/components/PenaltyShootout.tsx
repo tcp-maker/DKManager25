@@ -40,7 +40,7 @@ export const PenaltyShootout:React.FC<{
             onClick={()=>onChoose(id,kicks.length)}>{id}</button>)}
         </div>
       </div>
-      {last&&<p role="status" aria-live="polite" className="mt-3 rounded bg-slate-100 p-3 text-sm font-medium">{last.userShoots?'Dit spark':'Modstanderens spark'}: {last.goal?'MÅL':last.shot===last.dive?'REDDING':'FORBI'} · Spark: {PENALTY_ZONES[last.shot-1]} · Målmand: {PENALTY_ZONES[last.dive-1]}.</p>}
+      {last&&<p role="status" aria-live="polite" className="mt-3 rounded bg-slate-100 p-3 text-sm font-medium">{last.userShoots?'Dit spark':'Modstanderens spark'}: {last.goal?'MÅL':last.shot===last.dive?'REDDING':'FORBI'} · Spark: {(last.shot>5?'Ældre zone '+last.shot:PENALTY_ZONES[last.shot-1])} · Målmand: {(last.dive>5?'Ældre zone '+last.dive:PENALTY_ZONES[last.dive-1])}.</p>}
     </section>
   );
 };
