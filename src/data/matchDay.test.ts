@@ -81,7 +81,7 @@ describe('matchday navigation and polish',()=>{
     assert.match(markup(penalty,App),/Spil straffespark/);
     assert.match(markup(penalty),/Gå til straffespark/);
     assert.doesNotMatch(markup(penalty),/Gå til ugeafregning/);
-    for(let i=0;penalty.pendingMatch&&i<100;i++) penalty=reload(choosePenaltyZone(penalty,7,i,cup.id));
+    for(let i=0;penalty.pendingMatch&&i<100;i++) penalty=reload(choosePenaltyZone(penalty,5,i,cup.id));
     assert.equal(getMatchDayStage(penalty),'settlement');
     assert.match(markup(penalty),/Gå til ugeafregning/);
   });
