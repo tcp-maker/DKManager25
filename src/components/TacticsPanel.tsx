@@ -17,6 +17,7 @@ const TacticsPanel = ({ fixture, lineupSize }: { fixture:ScheduledMatch; lineupS
   const [error,setError]=useState<string|null>(null);
   const tactics=gameState.tactics;
   const instructions=normalizeTacticalInstructions(tactics);
+  const attackDirection=tactics.style==='press'||tactics.style==='counter'?'varied':tactics.style;
   const setup=getMatchTacticalSetup(gameState,fixture);
   const enabled=canChangeTactics(gameState);
   const bonus=setup?.snapshot.styleRatingBonus??0;
@@ -41,27 +42,27 @@ const TacticsPanel = ({ fixture, lineupSize }: { fixture:ScheduledMatch; lineupS
           <span className="mt-2 block text-sm font-normal text-gray-600">{MENTALITY_DESCRIPTIONS[tactics.mentality]}</span>
         </label>
         <label className="min-w-0 text-sm font-semibold text-gray-700">
-          Spillestil
-          <select value={tactics.style} onChange={event=>setError(setTactics({...tactics,style:event.target.value as PlayStyle}))}
+          Angrebsretning
+          <select value={attackDirection} onChange={event=>setError(setTactics({...tactics,...instructions,style:event.target.value as PlayStyle}))}
             disabled={!enabled} className="mt-1 block min-h-11 w-full min-w-0 rounded border border-gray-300 bg-white px-3 py-2 text-base">
-            {PLAY_STYLES.map(style=><option key={style} value={style}>{STYLE_LABELS[style]}</option>)}
+            {PLAY_STYLES.filter(style=>style!=='press'&&style!=='counter').map(style=><option key={style} value={style}>{STYLE_LABELS[style]}</option>)}
           </select>
-          <span className="mt-2 block text-sm font-normal text-gray-600">{STYLE_DESCRIPTIONS[tactics.style]}</span>
+          <span className="mt-2 block text-sm font-normal text-gray-600">{STYLE_DESCRIPTIONS[attackDirection]}</span>
         </label>
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
         <label className="text-sm font-semibold text-gray-700">Presspil
-          <select value={instructions.press} disabled={!enabled} onChange={event=>setError(setTactics({...tactics,press:event.target.value as PressLevel}))} className="mt-1 block min-h-11 w-full rounded border border-gray-300 bg-white px-3 py-2 text-base">
+          <select value={instructions.press} disabled={!enabled} onChange={event=>setError(setTactics({...tactics,...instructions,style:attackDirection,press:event.target.value as PressLevel}))} className="mt-1 block min-h-11 w-full rounded border border-gray-300 bg-white px-3 py-2 text-base">
             <option value="low">Lavt</option><option value="normal">Normalt</option><option value="high">Højt</option>
           </select>
         </label>
         <label className="text-sm font-semibold text-gray-700">Kontraspil
-          <select value={instructions.counter} disabled={!enabled} onChange={event=>setError(setTactics({...tactics,counter:event.target.value as CounterLevel}))} className="mt-1 block min-h-11 w-full rounded border border-gray-300 bg-white px-3 py-2 text-base">
+          <select value={instructions.counter} disabled={!enabled} onChange={event=>setError(setTactics({...tactics,...instructions,style:attackDirection,counter:event.target.value as CounterLevel}))} className="mt-1 block min-h-11 w-full rounded border border-gray-300 bg-white px-3 py-2 text-base">
             <option value="off">Fra</option><option value="balanced">Balanceret</option><option value="active">Aktivt</option>
           </select>
         </label>
         <label className="text-sm font-semibold text-gray-700">Kreativitet
-          <select value={instructions.creativity} disabled={!enabled} onChange={event=>setError(setTactics({...tactics,creativity:event.target.value as CreativityLevel}))} className="mt-1 block min-h-11 w-full rounded border border-gray-300 bg-white px-3 py-2 text-base">
+          <select value={instructions.creativity} disabled={!enabled} onChange={event=>setError(setTactics({...tactics,...instructions,style:attackDirection,creativity:event.target.value as CreativityLevel}))} className="mt-1 block min-h-11 w-full rounded border border-gray-300 bg-white px-3 py-2 text-base">
             <option value="disciplined">Disciplineret</option><option value="normal">Normalt</option><option value="creative">Spil kreativt</option>
           </select>
         </label>
