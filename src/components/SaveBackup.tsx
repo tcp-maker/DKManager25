@@ -1,7 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useGame } from '../context/GameContext';
 import { encodeGameSave } from '../platform/saveCodec';
-import { isUsingNativeStorage } from '../platform/storage';
+import { isUsingNativeStorage, listInternalSaves, type InternalSaveEntry } from '../platform/storage';
 
 const SaveBackup: React.FC = () => {
   const { gameState, restoreGameState, saveStatus, lastSavedAt } = useGame();
@@ -11,6 +11,26 @@ const SaveBackup: React.FC = () => {
   const lastSavedText = lastSavedAt ? new Date(lastSavedAt).toLocaleString('da-DK') : 'Endnu ikke bekræftet i denne session';
   const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState('');
+  const [entries, setEntries] = useState<InternalSaveEntry[]>([]);
+  const [registerError, setRegisterError] = useState('');
+  const refreshRegister = async () => {
+    try { setEntries(await listInternalSaves()); setRegisterError(''); }
+    catch { setRegisterError('Kunne ikke læse filregisteret.'); }
+  };
+  useEffect(() => { void refreshRegister(); }, [saveStatus, lastSavedAt]);
+  const restoreInternalBackup = async () => {
+    const backup = (await listInternalSaves()).find(entry => entry.kind === 'backup');
+    if (!backup || backup.status !== 'valid' || !backup.state) {
+      setMessage('Ingen gyldig intern reservekopi at gendanne.');
+      return;
+    }
+    if (!window.confirm('Gendannelse erstatter din aktive karriere. Eksportér først en JSON-sikkerhedskopi. Fortsæt?')) return;
+    if (!restoreGameState(backup.state)) {
+      setMessage('Reservekopien kunne ikke indlæses som en gyldig karriere.');
+      return;
+    }
+    setMessage('Reservekopien er indlæst. Vent på Gemt, før du lukker spillet.');
+  };
   const exportSave = () => {
     const blob = new Blob([JSON.stringify({ format: 'dkmanager25-backup', version: 1, gameState }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -51,7 +71,21 @@ const SaveBackup: React.FC = () => {
     </dl>
     <p className="mt-2 text-xs text-gray-600">Tidspunktet gælder den aktuelle åbne session. Størrelsen er et estimat af spildata, ikke en liste over filer på enheden. En JSON-eksport gemmes først eksternt, når du selv vælger at gemme filen.</p>
     <p className="mt-1 text-xs font-medium text-amber-800">Vigtigt: Lokale gemninger kan gå tabt ved afinstallation eller rydning af browserdata. Opbevar en eksporteret JSON-fil separat.</p>
-    <p className="mt-1 text-sm text-gray-600">Eksportér din aktuelle karriere og managerarkiv som en JSON-fil. Import erstatter det nuværende spil.</p>
+    <h4 className="mt-4 font-semibold">Internt filregister</h4>
+    <p className="mt-1 text-xs text-gray-600">Viser kun spillets egne interne gemninger, ikke filer i iPhones arkiv. Tidspunkter for de enkelte interne filer registreres ikke.</p>
+    <div className="mt-2 overflow-x-auto">
+      <table className="w-full text-left text-sm"><thead><tr><th className="py-2">Fil</th><th>Status</th><th>Størrelse</th><th>Handling</th></tr></thead><tbody>
+        {entries.map(entry => <tr key={entry.kind} className="border-t border-gray-200">
+          <td className="py-2">{entry.kind === 'active' ? 'Aktiv spilfil' : 'Intern reservekopi'}</td>
+          <td>{entry.status === 'valid' ? 'Gyldig' : entry.status === 'missing' ? 'Mangler' : entry.status === 'corrupt' ? 'Beskadiget' : 'Læsefejl'}</td>
+          <td>{entry.sizeBytes === null ? '—' : `${new Intl.NumberFormat('da-DK', { maximumFractionDigits: 1 }).format(entry.sizeBytes / 1024)} KB`}</td>
+          <td>{entry.kind === 'backup' && entry.status === 'valid' ? <button type="button" onClick={() => void restoreInternalBackup()} className="rounded bg-amber-700 px-2 py-1 font-semibold text-white">Gendan</button> : '—'}</td>
+        </tr>)}
+      </tbody></table>
+    </div>
+    <button type="button" onClick={() => void refreshRegister()} className="mt-2 rounded border border-gray-400 px-3 py-1 text-sm">Opdatér filregister</button>
+    {registerError && <p role="alert" className="mt-2 text-sm text-red-700">{registerError}</p>}
+    <p className="mt-3 text-sm text-gray-600">Eksportér din aktuelle karriere og managerarkiv som en JSON-fil. Import erstatter det nuværende spil.</p>
     <div className="mt-3 flex flex-wrap gap-2">
       <button type="button" onClick={exportSave} className="rounded bg-blue-700 px-3 py-2 font-semibold text-white">Eksportér spil</button>
       <button type="button" onClick={() => fileRef.current?.click()} className="rounded bg-gray-700 px-3 py-2 font-semibold text-white">Importér spil</button>

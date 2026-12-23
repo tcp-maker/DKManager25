@@ -184,4 +184,40 @@ export const deleteStoredGameState = (): Promise<void> => {
   return pendingWrite;
 };
 
+
+export type InternalSaveEntry = {
+  kind: 'active' | 'backup';
+  status: SaveLoadResult['status'];
+  sizeBytes: number | null;
+  state: unknown | null;
+};
+
+const readBrowserEntry = (key: string, kind: InternalSaveEntry['kind']): InternalSaveEntry => {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return { kind, status: 'missing', sizeBytes: null, state: null };
+    const result = decodeStoredSave(raw, 'browser');
+    return { kind, status: result.status, sizeBytes: new TextEncoder().encode(raw).byteLength, state: result.status === 'valid' ? result.state : null };
+  } catch {
+    return { kind, status: 'read-error', sizeBytes: null, state: null };
+  }
+};
+
+export const listInternalSaves = async (): Promise<InternalSaveEntry[]> => {
+  if (!isNativePlatform()) {
+    return [readBrowserEntry(STORAGE_KEY, 'active'), readBrowserEntry(BACKUP_KEY, 'backup')];
+  }
+  const readNative = async (key: string, kind: InternalSaveEntry['kind']): Promise<InternalSaveEntry> => {
+    try {
+      const { value } = await Preferences.get({ key });
+      if (value === null) return { kind, status: 'missing', sizeBytes: null, state: null };
+      const result = decodeStoredSave(value, 'native');
+      return { kind, status: result.status, sizeBytes: new TextEncoder().encode(value).byteLength, state: result.status === 'valid' ? result.state : null };
+    } catch {
+      return { kind, status: 'read-error', sizeBytes: null, state: null };
+    }
+  };
+  return [await readNative(STORAGE_KEY, 'active'), await readNative(BACKUP_KEY, 'backup')];
+};
+
 export const isUsingNativeStorage = () => isNativePlatform();
