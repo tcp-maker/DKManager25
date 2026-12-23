@@ -63,20 +63,6 @@ export const restoreStoredBackup = async (): Promise<boolean> => {
   return true;
 };
 
-// Temporary U6 branch-only manual test hook. Never call from normal gameplay.
-export const simulateCorruptPrimaryForU6Test = async (): Promise<void> => {
-  const backup = isNativePlatform() ? await loadNativeStoredBackupResult() : loadStoredBackupResult();
-  if (backup.status !== 'valid') throw new Error('Ingen gyldig reservekopi');
-  const corrupt = '{u6-test-corrupt-primary';
-  if (!isNativePlatform()) {
-    localStorage.setItem(STORAGE_KEY, corrupt);
-    return;
-  }
-  pendingWrite = pendingWrite.catch(() => undefined).then(() =>
-    Preferences.set({ key: STORAGE_KEY, value: corrupt }));
-  await pendingWrite;
-};
-
 export const loadStoredGameResult = (): SaveLoadResult => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
