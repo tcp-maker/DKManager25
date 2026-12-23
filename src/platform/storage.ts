@@ -21,6 +21,14 @@ const decodeStoredSave = (raw: string, source: 'browser' | 'native'): SaveLoadRe
       || !('selectedClub' in state || 'selectedTeam' in state)) {
       return { status: 'corrupt', raw, source };
     }
+    const candidate = state as Record<string, unknown>;
+    const club = candidate.selectedClub !== undefined ? candidate.selectedClub : candidate.selectedTeam;
+    // A selected club must be null (new game) or carry a usable identity.
+    if (club !== null && (typeof club !== 'object' || Array.isArray(club)
+      || typeof (club as Record<string, unknown>).id !== 'string'
+      || !(club as Record<string, unknown>).id)) {
+      return { status: 'corrupt', raw, source };
+    }
     return { status: 'valid', state };
   } catch {
     return { status: 'corrupt', raw, source };
