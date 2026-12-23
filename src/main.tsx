@@ -5,7 +5,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import { GameProvider } from './context/GameContext'
 import './index.css'
-import { loadNativeStoredGameState } from './platform/storage'
+import { loadNativeStoredGameResult, loadStoredGameResult } from './platform/storage'
 
 // Register service worker for PWA support
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -27,8 +27,26 @@ if (Capacitor.isNativePlatform()) {
 }
 
 const startApp = async () => {
-  const initialState = Capacitor.isNativePlatform() ? await loadNativeStoredGameState() : undefined;
-  ReactDOM.createRoot(document.getElementById('root')!).render(
+  const load = Capacitor.isNativePlatform() ? await loadNativeStoredGameResult() : loadStoredGameResult();
+  const root = ReactDOM.createRoot(document.getElementById('root')!);
+  if (load.status === 'corrupt' || load.status === 'read-error') {
+    // Fail closed: never mount GameProvider, which automatically persists on startup.
+    // Leave the original storage key untouched, even if the data cannot be decoded.
+    const message = load.status === 'corrupt'
+      ? 'Den gemte karriere kan ikke læses. Den er bevaret og er ikke blevet overskrevet.'
+      : 'Lageret kan ikke læses lige nu. Ingen gemte data er blevet ændret.';
+    root.render(
+      <main style={{maxWidth: 560, margin: '10vh auto', padding: 24, fontFamily: 'sans-serif'}}>
+        <h1>Gemning kræver gendannelse</h1>
+        <p>{message}</p>
+        <p>Prøv at genindlæse spillet. Start ikke en ny karriere, før gemningen er undersøgt.</p>
+        <button type="button" onClick={() => window.location.reload()}>Prøv igen</button>
+      </main>,
+    );
+    return;
+  }
+  const initialState = load.status === 'valid' ? load.state : null;
+  root.render(
   <StrictMode>
     <GameProvider initialState={initialState}>
       <App />
