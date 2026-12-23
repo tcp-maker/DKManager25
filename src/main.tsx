@@ -1,11 +1,11 @@
 import { Capacitor } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
-import { StrictMode } from 'react'
+import { StrictMode, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
 import { GameProvider, loadGameState } from './context/GameContext'
 import './index.css'
-import { loadNativeStoredGameResult, loadStoredGameResult } from './platform/storage'
+import { deleteStoredGameState, loadNativeStoredGameResult, loadStoredGameResult } from './platform/storage'
 
 // Register service worker for PWA support
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -35,8 +35,58 @@ const exportCorruptSave = (raw: string) => {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // Some mobile WebViews need time to start the download before the URL is released.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 };
+
+type RecoveryPanelProps = {
+  message: string;
+  raw?: string;
+  canReset: boolean;
+};
+
+function RecoveryPanel({ message, raw, canReset }: RecoveryPanelProps) {
+  const [confirmation, setConfirmation] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const reset = async () => {
+    if (confirmation !== 'SLET KARRIERE' || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await deleteStoredGameState();
+      window.location.reload();
+    } catch {
+      setError('Sletning mislykkedes. Genindlæs og undersøg lageret; gemningen er ikke bekræftet slettet.');
+      setBusy(false);
+    }
+  };
+  return (
+    <main style={{maxWidth: 560, margin: '10vh auto', padding: 24, fontFamily: 'sans-serif'}}>
+      <h1>Gemning kræver gendannelse</h1>
+      <p>{message}</p>
+      <p>Prøv at genindlæse spillet. Den eksisterende karriere bliver ikke automatisk overskrevet.</p>
+      {raw !== undefined && (
+        <p><button type="button" onClick={() => exportCorruptSave(raw)}>
+          Gem kopi af den oprindelige gemning
+        </button></p>
+      )}
+      <p><button type="button" onClick={() => window.location.reload()}>Prøv igen</button></p>
+      {canReset && (
+        <section style={{borderTop: '1px solid #999', marginTop: 24, paddingTop: 16}}>
+          <h2>Slet kun som sidste udvej</h2>
+          <p>Dette sletter den gemte karriere permanent fra spillets lager. Gem helst en kopi først. En download er ikke verificeret, før du selv har fundet filen.</p>
+          <label htmlFor="reset-confirm">Skriv SLET KARRIERE for at bekræfte:</label>
+          <input id="reset-confirm" style={{display:'block', margin:'8px 0', padding:8, width:'100%', boxSizing:'border-box'}} value={confirmation} onChange={event => setConfirmation(event.target.value)} />
+          <button type="button" disabled={busy || confirmation !== 'SLET KARRIERE'} onClick={() => void reset()}>
+            {busy ? 'Sletter…' : 'Slet gemt karriere og start forfra'}
+          </button>
+          {error && <p role="alert">{error}</p>}
+        </section>
+      )}
+    </main>
+  );
+}
 
 const startApp = async () => {
   const load = Capacitor.isNativePlatform() ? await loadNativeStoredGameResult() : loadStoredGameResult();
@@ -49,19 +99,7 @@ const startApp = async () => {
     const message = load.status === 'corrupt' || (load.status === 'valid' && !normalized)
       ? 'Den gemte karriere kan ikke læses. Den er bevaret og er ikke blevet overskrevet.'
       : 'Lageret kan ikke læses lige nu. Ingen gemte data er blevet ændret.';
-    root.render(
-      <main style={{maxWidth: 560, margin: '10vh auto', padding: 24, fontFamily: 'sans-serif'}}>
-        <h1>Gemning kræver gendannelse</h1>
-        <p>{message}</p>
-        <p>Prøv at genindlæse spillet. Start ikke en ny karriere, før gemningen er undersøgt.</p>
-        {load.status === 'corrupt' && (
-          <p><button type="button" onClick={() => exportCorruptSave(load.raw)}>
-            Gem kopi af den oprindelige gemning
-          </button></p>
-        )}
-        <button type="button" onClick={() => window.location.reload()}>Prøv igen</button>
-      </main>,
-    );
+    root.render(<RecoveryPanel message={message} raw={load.status === 'corrupt' ? load.raw : undefined} canReset={load.status !== 'read-error'} />);
     return;
   }
   const initialState = normalized;
