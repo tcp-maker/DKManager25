@@ -5,7 +5,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import { GameProvider, loadGameState } from './context/GameContext'
 import './index.css'
-import { deleteStoredGameState, loadNativeStoredBackupResult, loadNativeStoredGameResult, loadStoredBackupResult, loadStoredGameResult, restoreStoredBackup, simulateCorruptPrimaryForU6Test } from './platform/storage'
+import { deleteStoredGameState, loadNativeStoredBackupResult, loadNativeStoredGameResult, loadStoredBackupResult, loadStoredGameResult, restoreStoredBackup } from './platform/storage'
 
 // Register service worker for PWA support
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -104,42 +104,9 @@ function RecoveryPanel({ message, raw, canReset, canRestore }: RecoveryPanelProp
   );
 }
 
-function U6ManualTestPanel() {
-  const [confirmation, setConfirmation] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const simulate = async () => {
-    if (busy || confirmation !== 'TEST U6') return;
-    setBusy(true);
-    try {
-      await simulateCorruptPrimaryForU6Test();
-      window.location.replace(window.location.pathname);
-    } catch {
-      setError('Ingen gyldig reservekopi eller lagerfejl. Spil først nogle uger og prøv igen.');
-      setBusy(false);
-    }
-  };
-  return <main style={{maxWidth:560,margin:'10vh auto',padding:24,fontFamily:'sans-serif'}}>
-    <h1>U6 – manuel gendannelsestest</h1>
-    <p>Kun til udviklingsgrenens preview. Testen beskadiger bevidst den aktive gemning, men bevarer reservekopien.</p>
-    <p>Spil først mindst tre uger på denne adresse uden testparameteren. Åbn derefter denne testside igen.</p>
-    <label htmlFor="u6-confirm">Skriv TEST U6 for at bekræfte:</label>
-    <input id="u6-confirm" value={confirmation} onChange={event=>setConfirmation(event.target.value)} />
-    <p><button type="button" disabled={busy || confirmation !== 'TEST U6'} onClick={()=>void simulate()}>
-      {busy ? 'Forbereder…' : 'Simuler beskadiget gemning'}
-    </button></p>
-    <p><a href={window.location.pathname}>Tilbage til spillet</a></p>
-    {error && <p role="alert">{error}</p>}
-  </main>;
-}
-
 const startApp = async () => {
   const load = Capacitor.isNativePlatform() ? await loadNativeStoredGameResult() : loadStoredGameResult();
   const root = ReactDOM.createRoot(document.getElementById('root')!);
-  if (new URLSearchParams(window.location.search).get('u6test') === '1') {
-    root.render(<U6ManualTestPanel />);
-    return;
-  }
   // A decoded document can still fail game-state normalization. Do not mount the autosaving provider.
   const normalized = load.status === 'valid' ? loadGameState(load.state) : null;
   const backup = Capacitor.isNativePlatform() ? await loadNativeStoredBackupResult() : loadStoredBackupResult();
