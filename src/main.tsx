@@ -26,6 +26,18 @@ if (Capacitor.isNativePlatform()) {
   StatusBar.setStyle({ style: Style.Light }).catch(() => undefined)
 }
 
+const exportCorruptSave = (raw: string) => {
+  const blob = new Blob([raw], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'dkmanager25-gemning-backup.txt';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+};
+
 const startApp = async () => {
   const load = Capacitor.isNativePlatform() ? await loadNativeStoredGameResult() : loadStoredGameResult();
   const root = ReactDOM.createRoot(document.getElementById('root')!);
@@ -42,6 +54,11 @@ const startApp = async () => {
         <h1>Gemning kræver gendannelse</h1>
         <p>{message}</p>
         <p>Prøv at genindlæse spillet. Start ikke en ny karriere, før gemningen er undersøgt.</p>
+        {load.status === 'corrupt' && (
+          <p><button type="button" onClick={() => exportCorruptSave(load.raw)}>
+            Gem kopi af den oprindelige gemning
+          </button></p>
+        )}
         <button type="button" onClick={() => window.location.reload()}>Prøv igen</button>
       </main>,
     );
