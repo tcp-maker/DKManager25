@@ -13,10 +13,14 @@ const originalNativePromise = runtime.nativePromise;
 let native = false;
 let browserValue: string | null = null;
 let nativeValue: string | null = null;
+let browserBackup: string | null = null;
+let nativeBackup: string | null = null;
 const calls: string[] = [];
 let storage: typeof import('../platform/storage');
 let releaseWrite: (() => void) | undefined;
 let failBrowserWrite = false;
+let failBrowserRead = false;
+let failNativeRead = false;
 
 before(async () => {
   Capacitor.isNativePlatform = () => native;
@@ -26,28 +30,43 @@ before(async () => {
   }];
   runtime.nativePromise = async (plugin, method, options) => {
     assert.equal(plugin, 'Preferences');
-    assert.equal(options.key, 'dkmanager25_gamestate');
-    calls.push(method);
-    if (method === 'get') return { value: nativeValue };
+    assert.ok(['dkmanager25_gamestate', 'dkmanager25_gamestate_backup'].includes(options.key));
+    const backup = options.key.endsWith('_backup');
+    if (!backup && method !== 'get') calls.push(method);
+    if (method === 'get') {
+      if (failNativeRead) throw new Error('Native storage unavailable');
+      return { value: backup ? nativeBackup : nativeValue };
+    }
     if (method === 'set') {
       if (releaseWrite) await new Promise<void>(resolve => { releaseWrite = resolve; });
-      nativeValue = options.value!;
+      if (backup) nativeBackup = options.value!;
+      else nativeValue = options.value!;
     }
-    if (method === 'remove') nativeValue = null;
+    if (method === 'remove') {
+      if (backup) nativeBackup = null;
+      else nativeValue = null;
+    }
     return {};
   };
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
-      getItem: () => browserValue,
-      setItem: (_key: string, value: string) => {
+      getItem: (key: string) => {
+        if (failBrowserRead) throw new Error('Browser storage unavailable');
+        return key.endsWith('_backup') ? browserBackup : browserValue;
+      },
+      setItem: (key: string, value: string) => {
         if (failBrowserWrite) {
           failBrowserWrite = false;
           throw new Error('Storage full');
         }
-        browserValue = value;
+        if (key.endsWith('_backup')) browserBackup = value;
+        else browserValue = value;
       },
-      removeItem: () => { browserValue = null; },
+      removeItem: (key: string) => {
+        if (key.endsWith('_backup')) browserBackup = null;
+        else browserValue = null;
+      },
     },
   });
   storage = await import('../platform/storage');
@@ -120,5 +139,154 @@ describe('platform save storage', () => {
     await assert.rejects(storage.saveStoredGameState({ budget: 1 }), /Storage full/);
     await storage.saveStoredGameState({ budget: 2 });
     assert.equal(browserValue, JSON.stringify({ budget: 2 }));
+  });
+});
+
+describe('U5 startup read guard', () => {
+  it('distinguishes a missing browser save from a valid career', () => {
+    native = false;
+    browserValue = null;
+    assert.deepEqual(storage.loadStoredGameResult(), { status: 'missing' });
+    const career = { selectedClub: null, season: 1, week: 1 };
+    browserValue = JSON.stringify(career);
+    assert.deepEqual(storage.loadStoredGameResult(), { status: 'valid', state: career });
+  });
+
+  it('preserves invalid JSON and unrelated JSON without writing', () => {
+    native = false;
+    for (const raw of ['{broken', '{"budget":123}', 'null']) {
+      browserValue = raw;
+      assert.deepEqual(storage.loadStoredGameResult(), { status: 'corrupt', raw, source: 'browser' });
+      assert.equal(browserValue, raw);
+    }
+  });
+
+  it('preserves an invalid compressed save', () => {
+    native = false;
+    const raw = JSON.stringify({format:'dkm-dictionary-1',dictionary:['key'],data:{0:'99'}});
+    browserValue = raw;
+    assert.deepEqual(storage.loadStoredGameResult(), { status: 'corrupt', raw, source: 'browser' });
+    assert.equal(browserValue, raw);
+  });
+
+  it('does not silently use stale browser data when native data is corrupt', async () => {
+    native = true;
+    browserValue = JSON.stringify({ selectedClub: null, season: 1, week: 1 });
+    nativeValue = '{invalid native';
+    assert.deepEqual(await storage.loadNativeStoredGameResult(),
+      { status: 'corrupt', raw: nativeValue, source: 'native' });
+    assert.equal(nativeValue, '{invalid native');
+    nativeValue = null;
+    assert.deepEqual(await storage.loadNativeStoredGameResult(),
+      { status: 'valid', state: { selectedClub: null, season: 1, week: 1 } });
+  });
+});
+
+describe('U5 legacy compatibility', () => {
+  it('accepts a legacy save without explicit season and week', () => {
+    native = false;
+    const legacy = { selectedClub: { id: 'legacy-club' }, budget: 456789 };
+    browserValue = JSON.stringify(legacy);
+    assert.deepEqual(storage.loadStoredGameResult(), { status: 'valid', state: legacy });
+  });
+});
+
+describe('U5 malformed club identity', () => {
+  it('blocks malformed club identities without changing the original bytes', () => {
+    native = false;
+    for (const club of [42, {}, { id: 123 }, [], { id: '' }]) {
+      const raw = JSON.stringify({ selectedClub: club, season: 2, week: 4 });
+      browserValue = raw;
+      assert.deepEqual(storage.loadStoredGameResult(), { status: 'corrupt', raw, source: 'browser' });
+      assert.equal(browserValue, raw);
+    }
+  });
+});
+
+describe('U5 storage read failures', () => {
+  it('treats a browser read failure as an error, never a new career', () => {
+    native = false;
+    const raw = '{existing save that must not be overwritten';
+    browserValue = raw;
+    failBrowserRead = true;
+    try {
+      assert.deepEqual(storage.loadStoredGameResult(), { status: 'read-error', source: 'browser' });
+      assert.equal(browserValue, raw);
+    } finally {
+      failBrowserRead = false;
+    }
+  });
+
+  it('does not fall back to a stale browser career on native read failure', async () => {
+    native = true;
+    const raw = JSON.stringify({ selectedClub: { id: 'native-club' } });
+    nativeValue = raw;
+    browserValue = JSON.stringify({ selectedClub: { id: 'old-browser-club' } });
+    failNativeRead = true;
+    try {
+      assert.deepEqual(await storage.loadNativeStoredGameResult(), { status: 'read-error', source: 'native' });
+      assert.equal(nativeValue, raw);
+    } finally {
+      failNativeRead = false;
+    }
+  });
+});
+
+describe('U6 recovery backup', () => {
+  it('keeps the previous valid browser career and restores it after corruption', async () => {
+    native = false;
+    browserValue = null;
+    browserBackup = null;
+    const first = { selectedClub: { id: 'club-1' }, season: 2, week: 3 };
+    const second = { selectedClub: { id: 'club-1' }, season: 2, week: 4 };
+    await storage.saveStoredGameState(first);
+    assert.deepEqual(storage.loadStoredBackupResult(), { status: 'missing' });
+    await storage.saveStoredGameState(second);
+    assert.deepEqual(storage.loadStoredBackupResult(), { status: 'valid', state: first });
+    browserValue = '{broken';
+    assert.equal(await storage.restoreStoredBackup(), true);
+    assert.deepEqual(storage.loadStoredGameResult(), { status: 'valid', state: first });
+  });
+
+  it('never promotes a corrupt current save to backup', async () => {
+    native = false;
+    browserValue = '{corrupt';
+    browserBackup = JSON.stringify({ selectedClub: null, season: 1, week: 3 });
+    await storage.saveStoredGameState({ selectedClub: null, season: 1, week: 4 });
+    assert.deepEqual(storage.loadStoredBackupResult(),
+      { status: 'valid', state: { selectedClub: null, season: 1, week: 3 } });
+  });
+
+  it('clears both browser saves when resetting a career', async () => {
+    native = false;
+    await storage.saveStoredGameState({ selectedClub: null, season: 1, week: 5 });
+    await storage.saveStoredGameState({ selectedClub: null, season: 1, week: 6 });
+    await storage.deleteStoredGameState();
+    assert.deepEqual(storage.loadStoredGameResult(), { status: 'missing' });
+    assert.deepEqual(storage.loadStoredBackupResult(), { status: 'missing' });
+  });
+
+  it('stores and restores native backup separately from browser storage', async () => {
+    native = true;
+    nativeValue = null;
+    nativeBackup = null;
+    const first = { selectedClub: { id: 'native-club' }, season: 4, week: 1 };
+    const second = { selectedClub: { id: 'native-club' }, season: 4, week: 2 };
+    await storage.saveStoredGameState(first);
+    await storage.saveStoredGameState(second);
+    assert.deepEqual(await storage.loadNativeStoredBackupResult(), { status: 'valid', state: first });
+    nativeValue = '{bad native';
+    assert.equal(await storage.restoreStoredBackup(), true);
+    assert.deepEqual(await storage.loadNativeStoredGameResult(), { status: 'valid', state: first });
+    await storage.deleteStoredGameState();
+    assert.deepEqual(await storage.loadNativeStoredBackupResult(), { status: 'missing' });
+  });
+
+  it('refuses restoration when the backup is invalid or missing', async () => {
+    native = false;
+    browserBackup = '{invalid';
+    assert.equal(await storage.restoreStoredBackup(), false);
+    browserBackup = null;
+    assert.equal(await storage.restoreStoredBackup(), false);
   });
 });
