@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useGame } from '../context/GameContext';
 import { encodeGameSave } from '../platform/saveCodec';
-import { isUsingNativeStorage, listInternalSaves, type InternalSaveEntry } from '../platform/storage';
+import { isUsingNativeStorage, listInternalSaves, listVersionedSaves, createInternalSnapshot, type VersionedSaveEntry, type InternalSaveEntry } from '../platform/storage';
 
 const SaveBackup: React.FC = () => {
   const { gameState, restoreGameState, saveStatus, lastSavedAt } = useGame();
@@ -12,12 +12,26 @@ const SaveBackup: React.FC = () => {
   const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState('');
   const [entries, setEntries] = useState<InternalSaveEntry[]>([]);
+  const [history, setHistory] = useState<VersionedSaveEntry[]>([]);
   const [registerError, setRegisterError] = useState('');
   const refreshRegister = async () => {
-    try { setEntries(await listInternalSaves()); setRegisterError(''); }
+    try { setEntries(await listInternalSaves()); setHistory(await listVersionedSaves()); setRegisterError(''); }
     catch { setRegisterError('Kunne ikke læse filregisteret.'); }
   };
   useEffect(() => { void refreshRegister(); }, [saveStatus, lastSavedAt]);
+  const snapshotNow = async () => {
+    try { await createInternalSnapshot(); await refreshRegister(); setMessage('Intern sikkerhedskopi oprettet.'); }
+    catch { setMessage('Kunne ikke oprette intern sikkerhedskopi. Eksportér en JSON-fil i stedet.'); }
+  };
+  const restoreVersion = async (id: string) => {
+    try {
+      const version = (await listVersionedSaves()).find(item => item.id === id);
+      if (!version || version.status !== 'valid' || !version.state) throw new Error('Versionen er ikke gyldig.');
+      if (!window.confirm('Denne handling erstatter den aktive karriere. Gem først en ekstern JSON-sikkerhedskopi. Fortsæt?')) return;
+      if (!restoreGameState(version.state)) throw new Error('Versionen kunne ikke gendannes.');
+      setMessage('Version indlæst. Vent på Gemt, før du lukker appen.');
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Gendannelse mislykkedes.'); }
+  };
   const restoreInternalBackup = async () => {
     const backup = (await listInternalSaves()).find(entry => entry.kind === 'backup');
     if (!backup || backup.status !== 'valid' || !backup.state) {
@@ -82,6 +96,20 @@ const SaveBackup: React.FC = () => {
           <td>{entry.kind === 'backup' && entry.status === 'valid' ? <button type="button" onClick={() => void restoreInternalBackup()} className="rounded bg-amber-700 px-2 py-1 font-semibold text-white">Gendan</button> : '—'}</td>
         </tr>)}
       </tbody></table>
+    </div>
+    <div className="mt-4">
+      <h4 className="font-semibold">Versionshistorik (maks. 10)</h4>
+      <p className="mt-1 text-xs text-gray-600">En automatisk historikkopi højst én gang i døgnet ved gemning. Du kan også oprette en kopi manuelt. Gamle kopier fjernes, når der er mere end 10. Kopierne er lokale på denne enhed/browser.</p>
+      <button type="button" onClick={() => void snapshotNow()} className="mt-2 rounded bg-blue-700 px-3 py-2 text-sm font-semibold text-white">Opret intern sikkerhedskopi</button>
+      <div className="mt-2 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Oprettet</th><th>Status</th><th>Størrelse</th><th>Handling</th></tr></thead><tbody>
+        {history.map(item => <tr key={item.id} className="border-t border-gray-200">
+          <td className="py-2">{new Date(item.createdAt).toLocaleString('da-DK')}</td>
+          <td>{item.status === 'valid' ? 'Gyldig' : 'Beskadiget'}</td>
+          <td>{new Intl.NumberFormat('da-DK', { maximumFractionDigits: 1 }).format(item.sizeBytes / 1024)} KB</td>
+          <td>{item.status === 'valid' ? <button type="button" onClick={() => void restoreVersion(item.id)} className="rounded bg-amber-700 px-2 py-1 text-white">Gendan</button> : '—'}</td>
+        </tr>)}
+      </tbody></table></div>
+      {history.length === 0 && <p className="mt-2 text-sm">Ingen historikkopier endnu.</p>}
     </div>
     <button type="button" onClick={() => void refreshRegister()} className="mt-2 rounded border border-gray-400 px-3 py-1 text-sm">Opdatér filregister</button>
     {registerError && <p role="alert" className="mt-2 text-sm text-red-700">{registerError}</p>}

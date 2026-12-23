@@ -15,6 +15,8 @@ let browserValue: string | null = null;
 let nativeValue: string | null = null;
 let browserBackup: string | null = null;
 let nativeBackup: string | null = null;
+let nativeHistory: string | null = null;
+let browserHistory: string | null = null;
 const calls: string[] = [];
 let storage: typeof import('../platform/storage');
 let releaseWrite: (() => void) | undefined;
@@ -30,20 +32,23 @@ before(async () => {
   }];
   runtime.nativePromise = async (plugin, method, options) => {
     assert.equal(plugin, 'Preferences');
-    assert.ok(['dkmanager25_gamestate', 'dkmanager25_gamestate_backup'].includes(options.key));
+    assert.ok(['dkmanager25_gamestate', 'dkmanager25_gamestate_backup', 'dkmanager25_gamestate_history_v1'].includes(options.key));
     const backup = options.key.endsWith('_backup');
-    if (!backup && method !== 'get') calls.push(method);
+    const history = options.key.endsWith('_history_v1');
+    if (!backup && !history && method !== 'get') calls.push(method);
     if (method === 'get') {
       if (failNativeRead) throw new Error('Native storage unavailable');
-      return { value: backup ? nativeBackup : nativeValue };
+      return { value: history ? nativeHistory : backup ? nativeBackup : nativeValue };
     }
     if (method === 'set') {
       if (releaseWrite) await new Promise<void>(resolve => { releaseWrite = resolve; });
-      if (backup) nativeBackup = options.value!;
+      if (history) nativeHistory = options.value!;
+      else if (backup) nativeBackup = options.value!;
       else nativeValue = options.value!;
     }
     if (method === 'remove') {
-      if (backup) nativeBackup = null;
+      if (history) nativeHistory = null;
+      else if (backup) nativeBackup = null;
       else nativeValue = null;
     }
     return {};
@@ -53,18 +58,20 @@ before(async () => {
     value: {
       getItem: (key: string) => {
         if (failBrowserRead) throw new Error('Browser storage unavailable');
-        return key.endsWith('_backup') ? browserBackup : browserValue;
+        return key.endsWith('_history_v1') ? browserHistory : key.endsWith('_backup') ? browserBackup : browserValue;
       },
       setItem: (key: string, value: string) => {
         if (failBrowserWrite) {
           failBrowserWrite = false;
           throw new Error('Storage full');
         }
-        if (key.endsWith('_backup')) browserBackup = value;
+        if (key.endsWith('_history_v1')) browserHistory = value;
+        else if (key.endsWith('_backup')) browserBackup = value;
         else browserValue = value;
       },
       removeItem: (key: string) => {
-        if (key.endsWith('_backup')) browserBackup = null;
+        if (key.endsWith('_history_v1')) browserHistory = null;
+        else if (key.endsWith('_backup')) browserBackup = null;
         else browserValue = null;
       },
     },
