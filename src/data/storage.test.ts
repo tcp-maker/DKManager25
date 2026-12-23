@@ -297,3 +297,53 @@ describe('U6 recovery backup', () => {
     assert.equal(await storage.restoreStoredBackup(), false);
   });
 });
+
+
+describe('U16 release regression: versioned save history', () => {
+  const career = (week: number) => ({ selectedClub: { id: 'bk-frem' }, season: 3, week, budget: 1200 + week });
+
+  it('keeps only the latest ten manual snapshots and restores their exact state', async () => {
+    native = false;
+    await storage.deleteStoredGameState();
+    for (let week = 1; week <= 12; week++) {
+      await storage.saveStoredGameState(career(week));
+      await storage.createInternalSnapshot();
+    }
+    const versions = await storage.listVersionedSaves();
+    assert.equal(versions.length, 10);
+    assert.deepEqual(versions[0].state, career(12));
+    assert.deepEqual(versions[9].state, career(3));
+    assert.ok(versions.every(item => item.status === 'valid' && item.sizeBytes > 0));
+    assert.deepEqual(storage.loadStoredGameState(), career(12));
+    await storage.saveStoredGameState(versions[9].state);
+    assert.deepEqual(storage.loadStoredGameState(), career(3));
+  });
+
+  it('does not duplicate automatic snapshots for rapid consecutive saves', async () => {
+    native = false;
+    await storage.deleteStoredGameState();
+    await storage.saveStoredGameState(career(1));
+    await storage.saveStoredGameState(career(2));
+    await storage.saveStoredGameState(career(3));
+    // Browser history writes are asynchronous and must not break the active save.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal((await storage.listVersionedSaves()).length, 1);
+    assert.deepEqual(storage.loadStoredGameState(), career(3));
+  });
+
+  it('clears history on career reset without restoring an old career', async () => {
+    native = false;
+    await storage.deleteStoredGameState();
+    await storage.saveStoredGameState(career(5));
+    await storage.createInternalSnapshot();
+    await storage.deleteStoredGameState();
+    assert.equal((await storage.listVersionedSaves()).length, 0);
+    assert.deepEqual(storage.loadStoredGameResult(), { status: 'missing' });
+  });
+
+  it('rejects manual snapshots without a valid active career', async () => {
+    native = false;
+    await storage.deleteStoredGameState();
+    await assert.rejects(storage.createInternalSnapshot(), /Ingen aktiv gemning/);
+  });
+});
