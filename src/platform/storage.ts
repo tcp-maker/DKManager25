@@ -4,6 +4,40 @@ import { encodeGameSave, decodeGameSave } from './saveCodec';
 
 const STORAGE_KEY = 'dkmanager25_gamestate';
 const BACKUP_KEY = `${STORAGE_KEY}_backup`;
+const HISTORY_KEY = `${STORAGE_KEY}_history_v1`;
+const HISTORY_LIMIT = 10;
+const HISTORY_INTERVAL_MS = 24 * 60 * 60 * 1000;
+type HistoryItem = { id: string; createdAt: string; raw: string };
+const parseHistory = (raw: string | null): HistoryItem[] => {
+  if (!raw) return [];
+  const data: unknown = JSON.parse(raw);
+  if (!Array.isArray(data)) throw new Error('Ugyldigt historikformat');
+  return data.filter((item): item is HistoryItem => !!item && typeof item === 'object' && typeof item.id === 'string' && typeof item.createdAt === 'string' && typeof item.raw === 'string').slice(0, HISTORY_LIMIT);
+};
+const readHistoryRaw = async () => isNativePlatform() ? (await Preferences.get({ key: HISTORY_KEY })).value : localStorage.getItem(HISTORY_KEY);
+const writeHistoryRaw = async (value: string) => isNativePlatform() ? Preferences.set({ key: HISTORY_KEY, value }) : (localStorage.setItem(HISTORY_KEY, value), undefined);
+const appendHistory = async (raw: string, force: boolean) => {
+  if (decodeStoredSave(raw, isNativePlatform() ? 'native' : 'browser').status !== 'valid') throw new Error('Ugyldig spilfil');
+  const history = parseHistory(await readHistoryRaw());
+  const now = Date.now();
+  if (!force && history.length && now - Date.parse(history[0].createdAt) < HISTORY_INTERVAL_MS) return;
+  const item: HistoryItem = { id: `${now}-${Math.random().toString(36).slice(2, 8)}`, createdAt: new Date(now).toISOString(), raw };
+  await writeHistoryRaw(JSON.stringify([item, ...history].slice(0, HISTORY_LIMIT)));
+};
+export const createInternalSnapshot = async (): Promise<void> => {
+  await pendingWrite.catch(() => undefined);
+  const raw = isNativePlatform() ? (await Preferences.get({ key: STORAGE_KEY })).value : localStorage.getItem(STORAGE_KEY);
+  if (!raw) throw new Error('Ingen aktiv gemning fundet');
+  await appendHistory(raw, true);
+};
+export type VersionedSaveEntry = { id: string; createdAt: string; sizeBytes: number; status: SaveLoadResult['status']; state: unknown | null };
+export const listVersionedSaves = async (): Promise<VersionedSaveEntry[]> => {
+  await pendingWrite.catch(() => undefined);
+  return parseHistory(await readHistoryRaw()).map(item => {
+    const result = decodeStoredSave(item.raw, isNativePlatform() ? 'native' : 'browser');
+    return { id: item.id, createdAt: item.createdAt, sizeBytes: new TextEncoder().encode(item.raw).byteLength, status: result.status, state: result.status === 'valid' ? result.state : null };
+  });
+};
 let pendingWrite = Promise.resolve();
 
 const isNativePlatform = () => Capacitor.isNativePlatform();
@@ -127,6 +161,8 @@ export const saveStoredGameState = (state: unknown): Promise<void> => {
         localStorage.setItem(BACKUP_KEY, previous);
       }
       localStorage.setItem(STORAGE_KEY, serializedState);
+      // History is best-effort: a full quota must not prevent the primary save.
+      void appendHistory(serializedState, false).catch(error => console.warn('Historik kunne ikke gemmes', error));
       return Promise.resolve();
     } catch (error) {
       console.error('Fejl ved gemning af game state:', error);
@@ -140,6 +176,7 @@ export const saveStoredGameState = (state: unknown): Promise<void> => {
         await Preferences.set({ key: BACKUP_KEY, value: previous });
       }
       await Preferences.set({ key: STORAGE_KEY, value: serializedState });
+      try { await appendHistory(serializedState, false); } catch (error) { console.warn('Historik kunne ikke gemmes', error); }
     } catch (error) {
       console.error('Fejl ved gemning af game state:', error);
       throw error;
@@ -153,6 +190,7 @@ export const deleteStoredGameState = (): Promise<void> => {
     try {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(BACKUP_KEY);
+      localStorage.removeItem(HISTORY_KEY);
       return Promise.resolve();
     } catch (error) {
       console.error('Fejl ved sletning af game state:', error);
@@ -164,6 +202,7 @@ export const deleteStoredGameState = (): Promise<void> => {
     try {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(BACKUP_KEY);
+      localStorage.removeItem(HISTORY_KEY);
     } catch (error) {
       console.error('Fejl ved sletning af game state:', error);
       failure = error;
@@ -172,6 +211,7 @@ export const deleteStoredGameState = (): Promise<void> => {
       try {
         await Preferences.remove({ key: STORAGE_KEY });
         await Preferences.remove({ key: BACKUP_KEY });
+        await Preferences.remove({ key: HISTORY_KEY });
       } catch (error) {
         console.error('Fejl ved sletning af native game state:', error);
         failure ??= error;
