@@ -1,8 +1,14 @@
 import React, { useRef, useState } from 'react';
 import { useGame } from '../context/GameContext';
+import { encodeGameSave } from '../platform/saveCodec';
+import { isUsingNativeStorage } from '../platform/storage';
 
 const SaveBackup: React.FC = () => {
-  const { gameState, restoreGameState } = useGame();
+  const { gameState, restoreGameState, saveStatus, lastSavedAt } = useGame();
+  const storageType = isUsingNativeStorage() ? 'Appens lokale lager' : 'Browserens lokale lager';
+  const estimatedBytes = new TextEncoder().encode(encodeGameSave(gameState)).byteLength;
+  const estimatedSize = new Intl.NumberFormat('da-DK', { maximumFractionDigits: 1 }).format(estimatedBytes / 1024);
+  const lastSavedText = lastSavedAt ? new Date(lastSavedAt).toLocaleString('da-DK') : 'Endnu ikke bekræftet i denne session';
   const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState('');
   const exportSave = () => {
@@ -35,7 +41,16 @@ const SaveBackup: React.FC = () => {
     }
   };
   return <section className="mt-4 rounded-lg border border-gray-200 p-3" aria-label="Sikkerhedskopi">
-    <h3 className="font-semibold">Sikkerhedskopi</h3>
+    <h3 className="font-semibold">Gemning og sikkerhedskopier</h3>
+    <dl className="mt-3 grid gap-2 rounded-lg bg-gray-50 p-3 text-sm">
+      <div className="flex justify-between gap-3"><dt>Gemmestatus</dt><dd role="status" className="font-semibold">{saveStatus === 'saving' ? 'Gemmer…' : saveStatus === 'error' ? 'Gemning mislykkedes' : 'Gemt'}</dd></div>
+      <div className="flex justify-between gap-3"><dt>Seneste bekræftede gemning</dt><dd className="text-right">{lastSavedText}</dd></div>
+      <div className="flex justify-between gap-3"><dt>Spildata (anslået størrelse)</dt><dd>{estimatedSize} KB</dd></div>
+      <div className="flex justify-between gap-3"><dt>Lagringssted</dt><dd className="text-right">{storageType}</dd></div>
+      <div className="flex justify-between gap-3"><dt>Ekstern sikkerhedskopi</dt><dd>Manuel JSON-eksport</dd></div>
+    </dl>
+    <p className="mt-2 text-xs text-gray-600">Tidspunktet gælder den aktuelle åbne session. Størrelsen er et estimat af spildata, ikke en liste over filer på enheden. En JSON-eksport gemmes først eksternt, når du selv vælger at gemme filen.</p>
+    <p className="mt-1 text-xs font-medium text-amber-800">Vigtigt: Lokale gemninger kan gå tabt ved afinstallation eller rydning af browserdata. Opbevar en eksporteret JSON-fil separat.</p>
     <p className="mt-1 text-sm text-gray-600">Eksportér din aktuelle karriere og managerarkiv som en JSON-fil. Import erstatter det nuværende spil.</p>
     <div className="mt-3 flex flex-wrap gap-2">
       <button type="button" onClick={exportSave} className="rounded bg-blue-700 px-3 py-2 font-semibold text-white">Eksportér spil</button>
