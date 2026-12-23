@@ -34,7 +34,7 @@ const resolveViewFromLocation = (): AppView => {
 };
 
 const App: React.FC = () => {
-  const { gameState, storageError, selectClub, restartCurrentClub, resetGame } = useGame();
+  const { gameState, storageError, saveStatus, lastSavedAt, selectClub, restartCurrentClub, resetGame } = useGame();
   const [activeView, setActiveView] = useState<AppView>(resolveViewFromLocation);
   const [isResetConfirmationOpen, setIsResetConfirmationOpen] = useState(false);
   const [isRestartConfirmationOpen, setIsRestartConfirmationOpen] = useState(false);
@@ -224,6 +224,9 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-100">
+      <div role="status" aria-live="polite" className={`px-4 py-2 text-center text-xs font-semibold ${saveStatus === 'error' ? 'bg-red-100 text-red-900' : saveStatus === 'saving' ? 'bg-amber-50 text-amber-900' : 'bg-green-50 text-green-900'}`}>
+        {saveStatus === 'saving' ? 'Gemmer…' : saveStatus === 'error' ? 'Gemning mislykkedes – dine seneste ændringer er muligvis ikke gemt.' : `Gemt${lastSavedAt ? ` kl. ${new Date(lastSavedAt).toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' })}` : ''}`}
+      </div>
       {storageError && (
         <p role="alert" className="bg-red-100 px-4 py-3 text-center text-sm font-semibold text-red-900">
           {storageError}
