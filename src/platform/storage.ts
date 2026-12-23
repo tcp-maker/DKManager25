@@ -18,7 +18,6 @@ const decodeStoredSave = (raw: string, source: 'browser' | 'native'): SaveLoadRe
     const state = decodeGameSave(raw);
     // Do not mistake a syntactically valid but unrelated JSON document for a game save.
     if (!state || typeof state !== 'object' || Array.isArray(state)
-      || !('season' in state) || !('week' in state)
       || !('selectedClub' in state || 'selectedTeam' in state)) {
       return { status: 'corrupt', raw, source };
     }
