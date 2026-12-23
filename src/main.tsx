@@ -5,7 +5,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import { GameProvider, loadGameState } from './context/GameContext'
 import './index.css'
-import { deleteStoredGameState, loadNativeStoredGameResult, loadStoredGameResult } from './platform/storage'
+import { deleteStoredGameState, loadNativeStoredBackupResult, loadNativeStoredGameResult, loadStoredBackupResult, loadStoredGameResult, restoreStoredBackup } from './platform/storage'
 
 // Register service worker for PWA support
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -43,12 +43,25 @@ type RecoveryPanelProps = {
   message: string;
   raw?: string;
   canReset: boolean;
+  canRestore: boolean;
 };
 
-function RecoveryPanel({ message, raw, canReset }: RecoveryPanelProps) {
+function RecoveryPanel({ message, raw, canReset, canRestore }: RecoveryPanelProps) {
   const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const restore = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      if (!await restoreStoredBackup()) throw new Error('Backup unavailable');
+      window.location.reload();
+    } catch {
+      setError('Reservekopien kunne ikke gendannes. Den oprindelige gemning er ikke bekræftet ændret.');
+      setBusy(false);
+    }
+  };
   const reset = async () => {
     if (confirmation !== 'SLET KARRIERE' || busy) return;
     setBusy(true);
@@ -72,6 +85,9 @@ function RecoveryPanel({ message, raw, canReset }: RecoveryPanelProps) {
         </button></p>
       )}
       <p><button type="button" onClick={() => window.location.reload()}>Prøv igen</button></p>
+      {canRestore && <p><button type="button" disabled={busy} onClick={() => void restore()}>
+        Gendan seneste gyldige reservekopi
+      </button></p>}
       {canReset && (
         <section style={{borderTop: '1px solid #999', marginTop: 24, paddingTop: 16}}>
           <h2>Slet kun som sidste udvej</h2>
@@ -93,13 +109,15 @@ const startApp = async () => {
   const root = ReactDOM.createRoot(document.getElementById('root')!);
   // A decoded document can still fail game-state normalization. Do not mount the autosaving provider.
   const normalized = load.status === 'valid' ? loadGameState(load.state) : null;
+  const backup = Capacitor.isNativePlatform() ? await loadNativeStoredBackupResult() : loadStoredBackupResult();
+  const canRestore = backup.status === 'valid' && !!loadGameState(backup.state);
   if (load.status === 'corrupt' || load.status === 'read-error' || (load.status === 'valid' && !normalized)) {
     // Fail closed: never mount GameProvider, which automatically persists on startup.
     // Leave the original storage key untouched, even if the data cannot be decoded.
     const message = load.status === 'corrupt' || (load.status === 'valid' && !normalized)
       ? 'Den gemte karriere kan ikke læses. Den er bevaret og er ikke blevet overskrevet.'
       : 'Lageret kan ikke læses lige nu. Ingen gemte data er blevet ændret.';
-    root.render(<RecoveryPanel message={message} raw={load.status === 'corrupt' ? load.raw : undefined} canReset={load.status === 'corrupt'} />);
+    root.render(<RecoveryPanel message={message} raw={load.status === 'corrupt' ? load.raw : undefined} canReset={load.status === 'corrupt'} canRestore={canRestore} />);
     return;
   }
   const initialState = normalized;
