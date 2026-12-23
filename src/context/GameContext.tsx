@@ -122,6 +122,8 @@ export interface GameState {
 interface GameContextType {
   gameState: GameState;
   storageError: string | null;
+  saveStatus: 'saving' | 'saved' | 'error';
+  lastSavedAt: string | null;
   selectClub: (club: Club) => void;
   restartCurrentClub: () => void;
   addPlayer: (player: Player) => boolean;
@@ -850,14 +852,26 @@ export const updateOwnedPlayer = (state: GameState, playerId: string, updates: P
 export const GameProvider = ({ children, initialState }: { children: ReactNode; initialState?: unknown }) => {
   const [gameState, setReactGameState] = useState<GameState>(() => loadGameState(initialState) ?? reconcileGameState(createInitialGameState()));
   const [storageError, setStorageError] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'error'>('saving');
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const stateRef = useRef(gameState);
   const saveVersion = useRef(0);
   const persist = (next: GameState) => {
     const version = ++saveVersion.current;
+    setSaveStatus('saving');
     void saveStoredGameState(next)
-      .then(() => { if (saveVersion.current === version) setStorageError(null); })
+      .then(() => {
+        if (saveVersion.current === version) {
+          setStorageError(null);
+          setSaveStatus('saved');
+          setLastSavedAt(new Date().toISOString());
+        }
+      })
       .catch(() => {
-        if (saveVersion.current === version) setStorageError('Seneste ændringer kunne ikke gemmes. Der kan være for lidt ledig lagerplads.');
+        if (saveVersion.current === version) {
+          setStorageError('Seneste ændringer kunne ikke gemmes. Der kan være for lidt ledig lagerplads.');
+          setSaveStatus('error');
+        }
       });
   };
   const setGameState = (update: GameState | ((prev: GameState) => GameState)) => {
@@ -1374,6 +1388,8 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       value={{
         gameState,
         storageError,
+        saveStatus,
+        lastSavedAt,
         selectClub,
         restartCurrentClub,
         addPlayer,
