@@ -7,6 +7,47 @@ let pendingWrite = Promise.resolve();
 
 const isNativePlatform = () => Capacitor.isNativePlatform();
 
+export type SaveLoadResult =
+  | { status: 'missing' }
+  | { status: 'valid'; state: unknown }
+  | { status: 'corrupt'; raw: string; source: 'browser' | 'native' }
+  | { status: 'read-error'; source: 'browser' | 'native' };
+
+const decodeStoredSave = (raw: string, source: 'browser' | 'native'): SaveLoadResult => {
+  try {
+    const state = decodeGameSave(raw);
+    // Do not mistake a syntactically valid but unrelated JSON document for a game save.
+    if (!state || typeof state !== 'object' || Array.isArray(state)
+      || !('season' in state) || !('week' in state)
+      || !('selectedClub' in state || 'selectedTeam' in state)) {
+      return { status: 'corrupt', raw, source };
+    }
+    return { status: 'valid', state };
+  } catch {
+    return { status: 'corrupt', raw, source };
+  }
+};
+
+export const loadStoredGameResult = (): SaveLoadResult => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw === null ? { status: 'missing' } : decodeStoredSave(raw, 'browser');
+  } catch {
+    return { status: 'read-error', source: 'browser' };
+  }
+};
+
+export const loadNativeStoredGameResult = async (): Promise<SaveLoadResult> => {
+  if (!isNativePlatform()) return loadStoredGameResult();
+  try {
+    const { value } = await Preferences.get({ key: STORAGE_KEY });
+    return value === null ? loadStoredGameResult() : decodeStoredSave(value, 'native');
+  } catch {
+    // A native read error must not silently fall back to a potentially stale browser save.
+    return { status: 'read-error', source: 'native' };
+  }
+};
+
 export const loadStoredGameState = (): unknown => {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
