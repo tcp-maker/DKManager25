@@ -99,7 +99,7 @@ const startApp = async () => {
     const message = load.status === 'corrupt' || (load.status === 'valid' && !normalized)
       ? 'Den gemte karriere kan ikke læses. Den er bevaret og er ikke blevet overskrevet.'
       : 'Lageret kan ikke læses lige nu. Ingen gemte data er blevet ændret.';
-    root.render(<RecoveryPanel message={message} raw={load.status === 'corrupt' ? load.raw : undefined} canReset={load.status !== 'read-error'} />);
+    root.render(<RecoveryPanel message={message} raw={load.status === 'corrupt' ? load.raw : undefined} canReset={load.status === 'corrupt'} />);
     return;
   }
   const initialState = normalized;
