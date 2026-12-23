@@ -162,3 +162,12 @@ describe('U5 startup read guard', () => {
       { status: 'valid', state: { selectedClub: null, season: 1, week: 1 } });
   });
 });
+
+describe('U5 legacy compatibility', () => {
+  it('accepts a legacy save without explicit season and week', () => {
+    native = false;
+    const legacy = { selectedClub: { id: 'legacy-club' }, budget: 456789 };
+    browserValue = JSON.stringify(legacy);
+    assert.deepEqual(storage.loadStoredGameResult(), { status: 'valid', state: legacy });
+  });
+});
