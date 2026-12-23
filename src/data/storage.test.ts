@@ -17,6 +17,8 @@ const calls: string[] = [];
 let storage: typeof import('../platform/storage');
 let releaseWrite: (() => void) | undefined;
 let failBrowserWrite = false;
+let failBrowserRead = false;
+let failNativeRead = false;
 
 before(async () => {
   Capacitor.isNativePlatform = () => native;
@@ -28,7 +30,10 @@ before(async () => {
     assert.equal(plugin, 'Preferences');
     assert.equal(options.key, 'dkmanager25_gamestate');
     calls.push(method);
-    if (method === 'get') return { value: nativeValue };
+    if (method === 'get') {
+      if (failNativeRead) throw new Error('Native storage unavailable');
+      return { value: nativeValue };
+    }
     if (method === 'set') {
       if (releaseWrite) await new Promise<void>(resolve => { releaseWrite = resolve; });
       nativeValue = options.value!;
@@ -39,7 +44,10 @@ before(async () => {
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
-      getItem: () => browserValue,
+      getItem: () => {
+        if (failBrowserRead) throw new Error('Browser storage unavailable');
+        return browserValue;
+      },
       setItem: (_key: string, value: string) => {
         if (failBrowserWrite) {
           failBrowserWrite = false;
@@ -180,6 +188,35 @@ describe('U5 malformed club identity', () => {
       browserValue = raw;
       assert.deepEqual(storage.loadStoredGameResult(), { status: 'corrupt', raw, source: 'browser' });
       assert.equal(browserValue, raw);
+    }
+  });
+});
+
+describe('U5 storage read failures', () => {
+  it('treats a browser read failure as an error, never a new career', () => {
+    native = false;
+    const raw = '{existing save that must not be overwritten';
+    browserValue = raw;
+    failBrowserRead = true;
+    try {
+      assert.deepEqual(storage.loadStoredGameResult(), { status: 'read-error', source: 'browser' });
+      assert.equal(browserValue, raw);
+    } finally {
+      failBrowserRead = false;
+    }
+  });
+
+  it('does not fall back to a stale browser career on native read failure', async () => {
+    native = true;
+    const raw = JSON.stringify({ selectedClub: { id: 'native-club' } });
+    nativeValue = raw;
+    browserValue = JSON.stringify({ selectedClub: { id: 'old-browser-club' } });
+    failNativeRead = true;
+    try {
+      assert.deepEqual(await storage.loadNativeStoredGameResult(), { status: 'read-error', source: 'native' });
+      assert.equal(nativeValue, raw);
+    } finally {
+      failNativeRead = false;
     }
   });
 });
