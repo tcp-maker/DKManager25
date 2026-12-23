@@ -171,3 +171,15 @@ describe('U5 legacy compatibility', () => {
     assert.deepEqual(storage.loadStoredGameResult(), { status: 'valid', state: legacy });
   });
 });
+
+describe('U5 malformed club identity', () => {
+  it('blocks malformed club identities without changing the original bytes', () => {
+    native = false;
+    for (const club of [42, {}, { id: 123 }, [], { id: '' }]) {
+      const raw = JSON.stringify({ selectedClub: club, season: 2, week: 4 });
+      browserValue = raw;
+      assert.deepEqual(storage.loadStoredGameResult(), { status: 'corrupt', raw, source: 'browser' });
+      assert.equal(browserValue, raw);
+    }
+  });
+});
