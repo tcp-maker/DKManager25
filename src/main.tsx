@@ -3,7 +3,7 @@ import { StatusBar, Style } from '@capacitor/status-bar'
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
-import { GameProvider } from './context/GameContext'
+import { GameProvider, loadGameState } from './context/GameContext'
 import './index.css'
 import { loadNativeStoredGameResult, loadStoredGameResult } from './platform/storage'
 
@@ -29,10 +29,12 @@ if (Capacitor.isNativePlatform()) {
 const startApp = async () => {
   const load = Capacitor.isNativePlatform() ? await loadNativeStoredGameResult() : loadStoredGameResult();
   const root = ReactDOM.createRoot(document.getElementById('root')!);
-  if (load.status === 'corrupt' || load.status === 'read-error') {
+  // A decoded document can still fail game-state normalization. Do not mount the autosaving provider.
+  const normalized = load.status === 'valid' ? loadGameState(load.state) : null;
+  if (load.status === 'corrupt' || load.status === 'read-error' || (load.status === 'valid' && !normalized)) {
     // Fail closed: never mount GameProvider, which automatically persists on startup.
     // Leave the original storage key untouched, even if the data cannot be decoded.
-    const message = load.status === 'corrupt'
+    const message = load.status === 'corrupt' || (load.status === 'valid' && !normalized)
       ? 'Den gemte karriere kan ikke læses. Den er bevaret og er ikke blevet overskrevet.'
       : 'Lageret kan ikke læses lige nu. Ingen gemte data er blevet ændret.';
     root.render(
@@ -45,7 +47,7 @@ const startApp = async () => {
     );
     return;
   }
-  const initialState = load.status === 'valid' ? load.state : null;
+  const initialState = normalized;
   root.render(
   <StrictMode>
     <GameProvider initialState={initialState}>
