@@ -475,7 +475,12 @@ for(const division of divisions)for(const strategy of strategies){
   const result=run(division,strategy,careerSeed,maxSeasons,legacy442,stadiumPolicy as 'legacy'|'hold'|'expand'|'adapt');
   console.log(JSON.stringify({result}));
   // An incomplete career is a failed dynamic balance scenario, not a green test.
-  if(stadiumPolicy!=='legacy')assert.notEqual(result.status,'blocked',`roster blocked: ${result.club}, division ${division}, stadium ${stadiumPolicy}, season ${result.season}, players ${result.players}, cash ${result.cash}`);
+  if(stadiumPolicy!=='legacy'){
+    assert.equal(result.status,'complete',`career must complete: ${result.club}, division ${division}, stadium ${stadiumPolicy}, status ${result.status}, season ${result.season}`);
+    assert.ok(result.players>=11,`unplayable final squad: ${result.club}, division ${division}, stadium ${stadiumPolicy}, players ${result.players}`);
+    assert.equal(result.primaryQuotaFailures,0,`primary save exceeded storage quota: ${result.club}, division ${division}, stadium ${stadiumPolicy}, failures ${result.primaryQuotaFailures}`);
+    assert.equal(result.quotaRejectedWrites,0,`storage quota rejected backup/history writes: ${result.club}, division ${division}, stadium ${stadiumPolicy}, failures ${result.quotaRejectedWrites}`);
+  }
 }
 
 // AP3 regression: exercise real browser save, automatic history, explicit snapshot,
