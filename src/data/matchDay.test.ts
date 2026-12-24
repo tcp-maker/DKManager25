@@ -10,13 +10,14 @@ import { getSeasonFixtures, LEAGUES } from './leagues';
 import { calculateASI, calculateSquadStrength, getCalibratedMatchPerformanceRating, getMatchPerformanceRating, getTeamSquad, getTeamSquadRecord, selectMatchSquad } from './players';
 import { getCoachMatchBonus } from '../lib/coaches';
 import { getMatchDayStage, MATCH_DAY_STATUS } from '../lib/matchDay';
+import { recommendLineup } from '../lib/formations';
 
 const club=LEAGUES[3].teams[0];
 const fresh=()=>createNewClubGameState(club);
 const reload=(state:GameState)=>loadGameState(JSON.parse(JSON.stringify(state)))!;
 const state=(week=1)=>{
   const players=getTeamSquadRecord(club);
-  return loadGameState({...fresh(),week,budget:1000000000,squad:{clubId:club.id,players},startingLineup:[...new Set([...(['GK','DF','MF','FW'] as const).map(position=>Object.values(players).find(player=>player.position===position)!.id),...Object.keys(players)])].slice(0,11)})!;
+  return loadGameState({...fresh(),week,budget:1000000000,squad:{clubId:club.id,players},startingLineup:recommendLineup([...new Set([...(['GK','DF','MF','FW'] as const).map(position=>Object.values(players).find(player=>player.position===position)!.id),...Object.keys(players)])].slice(0,11).map(id=>players[id]))})!;
 };
 const markup=(state:GameState, view:typeof App|typeof MatchView=MatchView)=>
   renderToStaticMarkup(createElement(GameProvider,{initialState:state,children:createElement(view)}));
