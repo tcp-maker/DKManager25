@@ -51,20 +51,20 @@ describe('first-match onboarding', () => {
     const guide = (squadSize: number, isTransferView = false) => renderToStaticMarkup(createElement(SquadReadiness, {
       squadSize, budget: 1230000, isFirstMatch: true, isTransferView, onOpenTransfers: noop, onOpenMatches: noop,
     }));
-    assert.match(guide(0), /mindst 8 spillere mere/);
+    assert.match(guide(0), /mindst 4 spillere mere/);
     assert.match(guide(0), /Gå til transfermarkedet/);
-    assert.match(guide(7), /mindst én spiller mere/);
-    assert.doesNotMatch(guide(7, true), /Gå til transfermarkedet|Gå til Kampe/);
-    assert.match(guide(8), /Gå til Kampe/);
+    assert.match(guide(3), /mindst én spiller mere/);
+    assert.doesNotMatch(guide(3, true), /Gå til transfermarkedet|Gå til Kampe/);
+    assert.match(guide(4), /Gå til Kampe/);
     assert.match(guide(MAX_SQUAD_SIZE, true), /Gå til Kampe/);
     assert.match(guide(8), /1[.]230[.]000 kr[.]/);
   });
 
   it('uses the saved squad and budget without resetting a manager who reloads', () => {
-    const state = buyCheapestPlayers(createNewClubGameState(LEAGUES[3].teams[0]), 7);
+    const state = buyCheapestPlayers(createNewClubGameState(LEAGUES[3].teams[0]), 3);
     const markup = renderApp(JSON.parse(JSON.stringify(state)));
     assert.match(markup, /Din første kamp/);
-    assert.match(markup, /7 \/ 20/);
+    assert.match(markup, /3 \/ 20/);
     assert.match(markup, /mindst én spiller mere/);
     assert.ok(markup.includes(state.budget.toLocaleString('da-DK')));
     assert.match(renderApp(buyCheapestPlayers(state, 1)), /Gå til Kampe/);

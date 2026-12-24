@@ -108,7 +108,7 @@ describe('cheftræner – match bonus, persistence and weekly salary', () => {
     const eight = {...state, startingLineup:ids.slice(0,8)};
     assert.equal(getActiveMatchPlayers(eight).length,8);
     assert.ok(startSeeded({...eight, coachLevel:5},0.5).pendingMatch);
-    assert.equal(startSeeded({...eight, startingLineup:ids.slice(0,7), coachLevel:5},0.5).pendingMatch,null);
+    assert.equal(startSeeded({...eight, startingLineup:ids.slice(0,3), coachLevel:5},0.5).pendingMatch,null);
   });
 
   it('uses the boost in the actual home and away match engine without changing players or facility levels', () => {

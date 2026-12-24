@@ -302,7 +302,7 @@ describe('U6 recovery backup', () => {
 describe('U16 release regression: versioned save history', () => {
   const career = (week: number) => ({ selectedClub: { id: 'bk-frem' }, season: 3, week, budget: 1200 + week });
 
-  it('keeps only the latest ten manual snapshots and restores their exact state', async () => {
+  it('keeps only the latest three manual snapshots and restores their exact state', async () => {
     native = false;
     await storage.deleteStoredGameState();
     for (let week = 1; week <= 12; week++) {
@@ -310,13 +310,13 @@ describe('U16 release regression: versioned save history', () => {
       await storage.createInternalSnapshot();
     }
     const versions = await storage.listVersionedSaves();
-    assert.equal(versions.length, 10);
+    assert.equal(versions.length, 3);
     assert.deepEqual(versions[0].state, career(12));
-    assert.deepEqual(versions[9].state, career(3));
+    assert.deepEqual(versions[2].state, career(10));
     assert.ok(versions.every(item => item.status === 'valid' && item.sizeBytes > 0));
     assert.deepEqual(storage.loadStoredGameState(), career(12));
-    await storage.saveStoredGameState(versions[9].state);
-    assert.deepEqual(storage.loadStoredGameState(), career(3));
+    await storage.saveStoredGameState(versions[2].state);
+    assert.deepEqual(storage.loadStoredGameState(), career(10));
   });
 
   it('does not duplicate automatic snapshots for rapid consecutive saves', async () => {

@@ -9,7 +9,7 @@ import { CUP_WIN_PRIZES, CUP_FINALIST_PRIZE } from '../lib/cupEconomy';
 import { CUP_ROUND_NAMES, roundForWeek } from '../data/cup';
 import CupOverview, { CupResult } from './CupOverview';
 import { PenaltyShootout } from './PenaltyShootout';
-import { MIN_MATCH_SQUAD_SIZE } from '../types/squads';
+import { MIN_MATCH_SQUAD_SIZE, hasPlayableMatchLineup } from '../types/squads';
 import {
   calculateSquadStrength,
   getMatchPerformanceRating,
@@ -283,6 +283,18 @@ const MatchView: React.FC = () => {
     [gameState.startingLineup, gameState.squad.players],
   );
   const matchSquadSize = matchSquad.length;
+  const lineupValid = hasPlayableMatchLineup(matchSquad);
+  const [squadWarning,setSquadWarning]=useState<'yellow'|'red'|null>(null);
+  const warningLevel = matchSquadSize >= 11 ? null : matchSquadSize >= 8 ? 'yellow' : matchSquadSize >= 4 ? 'red' : null;
+  const previousWarningLevel=useRef<string|null>(null);
+  useEffect(()=>{
+    if (previousWarningLevel.current === warningLevel) return;
+    previousWarningLevel.current=warningLevel;
+    setSquadWarning(warningLevel);
+    if (!warningLevel) return;
+    const timer=window.setTimeout(()=>setSquadWarning(null),2000);
+    return ()=>window.clearTimeout(timer);
+  },[warningLevel]);
   const formation=gameState.formation;
   const formationSlots=getFormationSlots(formation);
   const [formationError,setFormationError]=useState<string|null>(null);
@@ -378,6 +390,7 @@ const MatchView: React.FC = () => {
   return (
     <div className="max-w-6xl mx-auto sm:p-4">
       <h1 className="text-3xl font-bold mb-6">Kampe</h1>
+      {squadWarning && <div role="status" aria-live="polite" className={`mb-4 rounded-lg border p-3 text-sm font-semibold ${squadWarning==='red'?'border-red-400 bg-red-50 text-red-800':'border-amber-400 bg-amber-50 text-amber-900'}`}>{squadWarning==='red'?'Advarsel: Du stiller med færre end 8 spillere.':'Advarsel: Du stiller med færre end 11 spillere.'} Kampstyrken reduceres.</div>}
 
       <div>
         <div className="bg-purple-50 border-l-4 border-purple-500 p-4 mb-6 rounded">
@@ -385,7 +398,7 @@ const MatchView: React.FC = () => {
           <p className="text-sm text-gray-600">{selectedClub?.league} • Sæson {gameState.season} • Uge {gameState.week}</p>
           <p className="mt-1 text-sm text-gray-700">
             Kamptrup: {matchSquad.length} spillere
-            {matchSquadSize < MIN_MATCH_SQUAD_SIZE ? ` • Mindst ${MIN_MATCH_SQUAD_SIZE} spillere kræves for at spille kamp` : ''}
+            {!lineupValid ? ` • Kamp kræver mindst ${MIN_MATCH_SQUAD_SIZE} spillere` : ''}
           </p>
           {canPrepareMatch && (
             <p className="mt-2 text-sm font-semibold text-purple-800">
@@ -534,7 +547,7 @@ const MatchView: React.FC = () => {
                     );
                   })}
                 </div>
-                {matchSquadSize < MIN_MATCH_SQUAD_SIZE && (
+                {!lineupValid && (
                   <p role="status" className="mt-3 text-sm font-medium text-red-700">
                     Vælg mindst {MIN_MATCH_SQUAD_SIZE} spillere for at starte kampen.
                   </p>
