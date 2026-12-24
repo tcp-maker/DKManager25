@@ -24,7 +24,7 @@ jobs:
       - name: Simulate 20 dynamic seasons with checkpoints at 5, 10 and 20
         run: |
           mkdir -p results
-          node --expose-gc --max-old-space-size=4096 ./node_modules/.bin/tsx scripts/economy-stress.ts ${{ matrix.division }} balanced ap3-u2-comparable-seed 20 nolegacy ${{ matrix.stadium }} | tee results/division-${{ matrix.division }}-${{ matrix.stadium }}.jsonl
+          NODE_OPTIONS='--max-old-space-size=4096' npx tsx scripts/economy-stress.ts ${{ matrix.division }} balanced ap3-u2-comparable-seed 20 nolegacy ${{ matrix.stadium }} | tee results/division-${{ matrix.division }}-${{ matrix.stadium }}.jsonl
           grep -q '"result":' results/division-${{ matrix.division }}-${{ matrix.stadium }}.jsonl
           grep -q '"economicCheckpoint":true' results/division-${{ matrix.division }}-${{ matrix.stadium }}.jsonl
       - uses: actions/upload-artifact@v4
