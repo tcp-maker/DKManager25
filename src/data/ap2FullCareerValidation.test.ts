@@ -14,13 +14,14 @@ import { calculateClubSolvency, calculateSquadValue, calculateSquadWageBill } fr
 // bankruptcy; bankruptcy and borrowing require separate adverse scenarios.
 it('AP2 extended: 60 real GameProvider careers settle 440 weeks each', { timeout: 600_000 }, () => {
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const storage = new Map<string, string>();
   let saved: string | null = null;
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
-      getItem: () => saved,
-      setItem: (_key: string, value: string) => { saved = value; },
-      removeItem: () => { saved = null; },
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => { storage.set(key, value); saved = value; },
+      removeItem: (key: string) => { storage.delete(key); saved = null; },
     },
   });
   try {
@@ -30,6 +31,7 @@ it('AP2 extended: 60 real GameProvider careers settle 440 weeks each', { timeout
       renderToString(createElement(GameProvider, { initialState: state, children: createElement(Capture) }));
     let completed = 0;
     for (let run = 0; run < 60; run++) {
+      storage.clear();
       saved = null;
       const league = LEAGUES[run % LEAGUES.length];
       const club = league.teams[Math.floor(run / LEAGUES.length) % league.teams.length];
@@ -48,7 +50,9 @@ it('AP2 extended: 60 real GameProvider careers settle 440 weeks each', { timeout
         for (const fixture of fixtures) {
           actions.recordMatchResult(fixture, (run + season + fixture.week) % 4, (run + fixture.week) % 3);
           playRequiredCupMatch(actions);
-          assert.notEqual(actions.handleNextWeek(`${season}-${fixture.week}`), null);
+          const settlement = actions.handleNextWeek(`${season}-${fixture.week}`);
+          const observed = loadGameState();
+          assert.notEqual(settlement, null, `settlement blocked: run=${run + 1}/60 club=${club.id} season=${season} fixtureWeek=${fixture.week} actualSeason=${observed?.season} actualWeek=${observed?.week} bankrupt=${observed?.economy.isBankrupt} history=${observed?.seasonHistory.length}`);
           const settled = loadGameState()!;
           assert.ok(Number.isFinite(settled.budget));
           assert.ok(Number.isFinite(calculateSquadValue(settled.squad.players)));
