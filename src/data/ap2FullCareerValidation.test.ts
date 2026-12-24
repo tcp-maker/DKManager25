@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { createNewClubGameState, GameProvider, loadGameState, useGame } from '../context/GameContext';
+import { getSeasonFixtures, LEAGUES } from './leagues';
+import { getTeamSquadRecord } from './players';
+import { playRequiredCupMatch } from './cupTestHelper';
+import { calculateClubSolvency, calculateSquadValue, calculateSquadWageBill } from '../lib/economy';
+
+// Unlike the earlier league-only 60-run suite, this uses the actual GameProvider
+// weekly settlement, cup, aging, economy and persistence for every round.
+// This deliberately uses a large initial cash reserve to prevent premature
+// bankruptcy; bankruptcy and borrowing require separate adverse scenarios.
+it('AP2 extended: 60 real GameProvider careers settle 440 weeks each', { timeout: 600_000 }, () => {
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  let saved: string | null = null;
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: () => saved,
+      setItem: (_key: string, value: string) => { saved = value; },
+      removeItem: () => { saved = null; },
+    },
+  });
+  try {
+    let actions!: ReturnType<typeof useGame>;
+    const Capture = () => { actions = useGame(); return null; };
+    const mount = (state: unknown) =>
+      renderToString(createElement(GameProvider, { initialState: state, children: createElement(Capture) }));
+    let completed = 0;
+    for (let run = 0; run < 60; run++) {
+      saved = null;
+      const league = LEAGUES[run % LEAGUES.length];
+      const club = league.teams[Math.floor(run / LEAGUES.length) % league.teams.length];
+      const baseline = createNewClubGameState(club);
+      const players = Object.fromEntries(Object.entries(getTeamSquadRecord(club)).map(([id, p]) =>
+        [id, { ...p, age: 19 + run % 5, salary: 1000 }]));
+      const ids = Object.keys(players);
+      let current = loadGameState({
+        ...baseline, budget: 1_000_000_000,
+        squad: { clubId: club.id, players }, startingLineup: ids.slice(0, 11),
+      })!;
+      mount(current);
+      for (let season = 1; season <= 20; season++) {
+        const fixtures = getSeasonFixtures(current.selectedClub, current.leagueMembership);
+        assert.equal(fixtures.length, 22);
+        for (const fixture of fixtures) {
+          actions.recordMatchResult(fixture, (run + season + fixture.week) % 4, (run + fixture.week) % 3);
+          playRequiredCupMatch(actions);
+          assert.notEqual(actions.handleNextWeek(`${season}-${fixture.week}`), null);
+          const settled = loadGameState()!;
+          assert.ok(Number.isFinite(settled.budget));
+          assert.ok(Number.isFinite(calculateSquadValue(settled.squad.players)));
+          assert.ok(Number.isFinite(calculateSquadWageBill(settled.squad.players)));
+          assert.equal(settled.economy.isBankrupt, false, `run ${run}, season ${season}, week ${fixture.week}`);
+          const solvency = calculateClubSolvency(
+            settled.budget, calculateSquadValue(settled.squad.players),
+            settled.economy.stadiumBookValue, settled.economy.debt,
+          );
+          assert.equal(solvency.isBankrupt, false);
+        }
+        current = loadGameState()!;
+        assert.equal(current.seasonHistory.length, season);
+        assert.ok(Object.values(current.squad.players).every(p => p.age === 19 + run % 5 + season));
+        // Recreate the provider from serialized storage to verify continuity.
+        mount(current);
+      }
+      assert.equal(current.leagueMatches.length, 20 * 132);
+      assert.equal(current.cupSeasons.length, 20);
+      assert.equal(current.economy.lastProcessedWeekKey, '20-22');
+      completed++;
+    }
+    assert.equal(completed, 60);
+  } finally {
+    if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
