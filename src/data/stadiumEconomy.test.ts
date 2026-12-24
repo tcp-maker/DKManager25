@@ -220,4 +220,4 @@ it('AP3-U2 QA compares 5, 10 and 20 season operating projections, without presen
     assert.ok(projections.every(p=>Number.isFinite(p.operatingCashDelta)));
     assert.ok(projections.every(p=>p.mediaIncome>=0&&p.sponsorIncome>=0&&p.stadiumOperations>=0));
   }
-}));
+});
