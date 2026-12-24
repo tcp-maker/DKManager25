@@ -630,7 +630,6 @@ export const startRoundMatch = (state: GameState, fixtureId: string, now = Date.
   const isCup=canStartCurrentCupFixture(state,fixtureId);
   const fixture=isCup?getUpcomingCupFixture(state):getCurrentFixture(state);
   if (!selectedClub || !fixture || (!isCup&&!canStartCurrentFixture(state, fixtureId))) return state;
-  const players = getActiveMatchPlayers(state);
   if (!hasPlayableStartingLineup(state) || !isSafeInteger(now) || now < 0) return state;
   const setup=getMatchTacticalSetup(state,fixture);
   if (!setup) return state;
