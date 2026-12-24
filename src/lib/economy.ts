@@ -174,6 +174,36 @@ export const calculateSquadWageBill = (players: Record<string, Player> | Player[
   return playerList.reduce((sum, player) => sum + estimateWeeklySalary(player), 0);
 };
 
+/** AP3-U2: stadium choices for new clubs and future construction actions. */
+export const STADIUM_MIN_CAPACITY = 500;
+export const STADIUM_CAPACITY_STEPS = [500, 1000, 1500, 2000, 2500] as const;
+export const STADIUM_BUILD_COST_PER_SEAT = 1000;
+export const STADIUM_REDUCTION_COST_PER_SEAT = 100;
+export type StadiumChangeDirection = 'expand' | 'reduce';
+
+const STARTING_STADIUM_CAPACITY: Record<string, number> = {
+  Superliga: 3000,
+  '1. division': 1800,
+  '2. division': 1000,
+  '3. division': 500,
+};
+
+export const getStartingStadiumCapacity = (league: string): number =>
+  STARTING_STADIUM_CAPACITY[league] ?? 3000;
+
+export const calculateStadiumChange = (
+  capacity: number,
+  direction: StadiumChangeDirection,
+  seats: number,
+) => {
+  if (!Number.isSafeInteger(capacity) || capacity < STADIUM_MIN_CAPACITY
+    || !STADIUM_CAPACITY_STEPS.some(step => step === seats)) return null;
+  const nextCapacity = capacity + (direction === 'expand' ? seats : -seats);
+  if (nextCapacity < STADIUM_MIN_CAPACITY) return null;
+  const cost = seats * (direction === 'expand' ? STADIUM_BUILD_COST_PER_SEAT : STADIUM_REDUCTION_COST_PER_SEAT);
+  return { nextCapacity, cost, seats, direction };
+};
+
 export const TICKET_PRICE = 150;
 export const STADIUM_UPGRADE_COST = 2500000;
 // Historical construction cost, used only to estimate missing old book values.
