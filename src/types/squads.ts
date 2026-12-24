@@ -15,4 +15,6 @@ export interface SquadState {
 
 /** A playable reduced lineup requires one player in every tactical line. */
 export const hasPlayableMatchLineup = (players: ReadonlyArray<Pick<Player, 'position'>>): boolean =>
-  players.length >= MIN_MATCH_SQUAD_SIZE && players.length <= 11;
+  players.length >= MIN_MATCH_SQUAD_SIZE && players.length <= 11 &&
+  (['GK', 'DF', 'MF', 'FW'] as const).every(position =>
+    players.some(player => player.position === position));
