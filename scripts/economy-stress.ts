@@ -57,6 +57,19 @@ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
 }});
 const getSaved=()=>storage.get(SAVE_KEY)??'';
 const read=()=>decodeGameSave(getSaved()) as GameState;
+const archiveFootprint=(state:GameState)=>{
+  const sections:Record<string,unknown>={
+    leagueMatches:state.leagueMatches,seasonHistory:state.seasonHistory,
+    cupSeasons:state.cupSeasons,economyTransactions:state.economy.transactions,
+    economyArchivedWeeks:state.economy.archivedWeeks,
+    squad:state.squad,academy:state.academy,
+  };
+  const utf16MiB=Object.fromEntries(Object.entries(sections).map(([name,value])=>
+    [name,Math.round(JSON.stringify(value).length*2/1048576*100)/100]));
+  const total=JSON.stringify(state).length*2/1048576;
+  return {totalStateUtf16MiB:Math.round(total*100)/100,sectionsUtf16MiB:utf16MiB};
+};
+
 const capture=(state:GameState)=>{
   let actions!: ReturnType<typeof useGame>;
   const Capture=()=>{actions=useGame();return null;};
@@ -304,7 +317,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       assert.equal(initial.budget+account.reduce((sum,t)=>sum+(t.type==='income'?t.amount:-t.amount),0),state.budget,
         `lifetime reconciles ${club.name} ${strategy} ${key}`);
       assert.equal(state.economy.historyIncompleteThroughSeason,0);
-      if(season%5===0||isGameOver(state)) { const heapBeforeGcMiB=Math.round(process.memoryUsage().heapUsed/1048576); if(typeof globalThis.gc==='function')globalThis.gc(); const memory=process.memoryUsage(); console.log(JSON.stringify({heapBeforeGcMiB,progress:true,club:club.name,strategy,season,weeks,cash:state.budget,bytes:peakBytes,heapUsedMiB:Math.round(memory.heapUsed/1048576),heapTotalMiB:Math.round(memory.heapTotal/1048576),rssMiB:Math.round(memory.rss/1048576),storedKeys:[...storage.keys()],storedUtf16MiB:Math.round([...storage.values()].reduce((n,v)=>n+v.length*2,0)/1048576*100)/100})); }
+      if(season%5===0||isGameOver(state)) { const heapBeforeGcMiB=Math.round(process.memoryUsage().heapUsed/1048576); if(typeof globalThis.gc==='function')globalThis.gc(); const memory=process.memoryUsage(); console.log(JSON.stringify({heapBeforeGcMiB,archiveFootprint:archiveFootprint(state),progress:true,club:club.name,strategy,season,weeks,cash:state.budget,bytes:peakBytes,heapUsedMiB:Math.round(memory.heapUsed/1048576),heapTotalMiB:Math.round(memory.heapTotal/1048576),rssMiB:Math.round(memory.rss/1048576),storedKeys:[...storage.keys()],storedUtf16MiB:Math.round([...storage.values()].reduce((n,v)=>n+v.length*2,0)/1048576*100)/100})); }
     }
   }
   const account=getAccountingEntries(state.economy);
