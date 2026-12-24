@@ -4,7 +4,7 @@ import TacticsPanel, { RecordedTactics } from './TacticsPanel';
 import { FORMATIONS, FORMATION_DEFINITIONS, FIT_LABELS, getFormationSlots, getPositionFit, recommendLineup, type Formation } from '../lib/formations';
 import { MAX_CAREER_SEASONS } from '../lib/career';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { canChangeTactics, hasPlayableStartingLineup, getCurrentWeekMatch, getCurrentCupRecord, getUpcomingCupFixture, getPendingPenaltyKicks, useGame } from '../context/GameContext';
+import { canChangeTactics, getActiveMatchPlayers, hasPlayableStartingLineup, getCurrentWeekMatch, getCurrentCupRecord, getUpcomingCupFixture, getPendingPenaltyKicks, useGame } from '../context/GameContext';
 import { CUP_WIN_PRIZES, CUP_FINALIST_PRIZE } from '../lib/cupEconomy';
 import { CUP_ROUND_NAMES, roundForWeek } from '../data/cup';
 import CupOverview, { CupResult } from './CupOverview';
