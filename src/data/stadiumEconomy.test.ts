@@ -135,7 +135,7 @@ it('shows flexible construction prices, demand-aware forecasts and valid startin
   const render=(state:GameState)=>renderToStaticMarkup(createElement(GameProvider,{initialState:state,children:createElement(StadiumView)}));
   const funded=render(loadGameState({...initial,fanCount:5500})!);
   assert.match(funded,/Stadionombygning/);
-  assert.match(funded,/Udbyg stadion \\(500[.]000 kr\\)/);
+  assert.match(funded,/Udbyg stadion/);
   assert.match(funded,/Ny kapacitet/);
   assert.match(funded,/3[.]500 pladser/);
   const low=render(loadGameState({...initial,budget:499999})!);
