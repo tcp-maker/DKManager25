@@ -25,6 +25,17 @@ describe('AP3-U1.2 deterministic AI career progression', () => {
     assert.deepEqual(roster.map(player => player.age), getTeamSquad(team).map(player => player.age));
   });
 
+  it('replaces retired players without losing squad depth or positional coverage', () => {
+    const veteran = { ...roster[0], age: 38 };
+    const next = projectAiSquad([veteran, ...roster.slice(1)], 2, 1);
+    assert.equal(next.length, roster.length);
+    assert.notEqual(next[0].id, veteran.id);
+    assert.ok(next[0].id.includes('-ai-youth-2'));
+    assert.equal(next[0].position, veteran.position);
+    assert.ok(next[0].age <= 21);
+    assert.deepEqual(next, projectAiSquad([veteran, ...roster.slice(1)], 2, 1));
+  });
+
   it('develops skills during the first season for eligible starting players', () => {
     const later = projectAiSquad(roster, 1, 22);
     assert.ok(later.some((player, index) => player.asi !== roster[index].asi ||
