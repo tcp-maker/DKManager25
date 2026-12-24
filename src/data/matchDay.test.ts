@@ -5,9 +5,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import App from '../App';
 import MatchView from '../components/MatchView';
 import ConfirmAction from '../components/ConfirmAction';
-import { choosePenaltyZone, createNewClubGameState, finishRoundMatch, GameProvider, getUpcomingCupFixture, loadGameState, MATCH_DURATION_MS, startRoundMatch, type GameState } from '../context/GameContext';
+import { choosePenaltyZone, createNewClubGameState, finishRoundMatch, GameProvider, getActiveMatchPlayers, getMatchTacticalSetup, getUpcomingCupFixture, loadGameState, MATCH_DURATION_MS, startRoundMatch, type GameState } from '../context/GameContext';
 import { getSeasonFixtures, LEAGUES } from './leagues';
-import { getTeamSquadRecord } from './players';
+import { calculateASI, calculateSquadStrength, getCalibratedMatchPerformanceRating, getMatchPerformanceRating, getTeamSquad, getTeamSquadRecord, selectMatchSquad } from './players';
+import { getCoachMatchBonus } from '../lib/coaches';
 import { getMatchDayStage, MATCH_DAY_STATUS } from '../lib/matchDay';
 
 const club=LEAGUES[3].teams[0];
@@ -50,6 +51,44 @@ describe('matchday navigation and polish',()=>{
       assert.ok(!startRoundMatch(candidate,fixture.id,1000).pendingMatch);
     }
 
+  });
+  it('verifies 4–11-player rating, ASI, line coverage, home advantage and coach bonus against the match setup',()=>{
+    const full=state(), fixture=getSeasonFixtures(club)[0];
+    const squad=Object.values(full.squad.players);
+    const anchors=(['GK','DF','MF','FW'] as const).map(position=>squad.find(player=>player.position===position)!);
+    const selected=[...anchors,...squad.filter(player=>!anchors.some(anchor=>anchor.id===player.id))].slice(0,11);
+    const baseline=calculateSquadStrength(selectMatchSquad(getTeamSquad(club)));
+    const ratings:number[]=[];
+    for(let count=4;count<=11;count++){
+      const players=selected.slice(0,count);
+      const candidate={...full,startingLineup:players.map(player=>player.id)};
+      const active=getActiveMatchPlayers(candidate);
+      assert.equal(active.length,count);
+      assert.equal(new Set(active.map(player=>player.id)).size,count);
+      assert.ok((['GK','DF','MF','FW'] as const).every(position=>active.some(player=>player.position===position)));
+      for(const player of active) assert.equal(player.asi,calculateASI(player.skills));
+      const strength=calculateSquadStrength(active);
+      const fullRating=getCalibratedMatchPerformanceRating(strength,baseline,club.baseRating,fixture.isHome);
+      const factor=Math.pow(count/11,0.75);
+      const expected=fullRating-Math.max(0,getMatchPerformanceRating(strength,false))*(1-factor);
+      const setup=getMatchTacticalSetup(candidate,fixture);
+      assert.ok(setup);
+      const actual=fixture.isHome?setup.homeRating:setup.awayRating;
+      assert.ok(Math.abs(actual-expected)<1e-8,`count ${count}: unexpected reduction factor`);
+      assert.ok(Number.isFinite(actual),`count ${count}: non-finite rating`);
+      assert.ok(Number.isFinite(setup.modifiers.homeRatingBonus??0));
+      assert.ok(Number.isFinite(setup.modifiers.awayRatingBonus??0));
+      ratings.push(actual);
+      const coachBonus=getCoachMatchBonus(getMatchPerformanceRating(strength,false),5);
+      assert.ok(coachBonus>=0&&Number.isFinite(coachBonus));
+      const away=getMatchTacticalSetup(candidate,{...fixture,isHome:false});
+      const home=getMatchTacticalSetup(candidate,{...fixture,isHome:true});
+      assert.ok(away&&home);
+      assert.ok(Math.abs(home.homeRating-away.awayRating-3)<1e-8,`count ${count}: home advantage`);
+      const reloaded=reload(candidate);
+      assert.deepEqual(getActiveMatchPlayers(reloaded).map(player=>player.id),active.map(player=>player.id));
+    }
+    assert.equal(ratings.length,8);
   });
   it('keeps formation before manual roles, shows shortcuts only when ready, and collapses saved slots without removing them',()=>{
     const full=state(), html=markup(full);
