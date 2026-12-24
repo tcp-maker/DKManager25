@@ -26,6 +26,7 @@ import {
   getBalancedOpponentStrength,
   getMatchPerformanceRating,
   getTeamSquad,
+  getCurrentTeamSquad,
   selectMatchSquad,
   getTeamSquadRecord,
   MATCH_FORMATION_POSITIONS,
@@ -571,12 +572,23 @@ export const getMatchTacticalSetup = (state: GameState, fixture: ScheduledMatch)
   const players=slots.filter((player):player is Player=>Boolean(player));
   const strength=calculateSquadStrength(players);
   const baseline=calculateSquadStrength(selectMatchSquad(getTeamSquad(selectedClub)));
-  const opponentStrength=getBalancedOpponentStrength(fixture.opponentRating);
+  // Resolve the AI club's actual available players, excluding transferred-out players.
+  const opponentClub=getTeamById(fixture.opponentId);
+  const opponentSquad=opponentClub
+    ? getCurrentTeamSquad(opponentClub,state.squad,state.transferMarket)
+    : [];
+  const opponentLineup=selectMatchSquad(opponentSquad);
+  const opponentStrength=opponentLineup.length===11
+    ? calculateSquadStrength(opponentLineup)
+    : getBalancedOpponentStrength(fixture.opponentRating);
+  const opponentBaseline=opponentClub
+    ? calculateSquadStrength(selectMatchSquad(getTeamSquad(opponentClub)))
+    : opponentStrength;
   const fullLineupRating=getCalibratedMatchPerformanceRating(strength,baseline,selectedClub.baseRating,fixture.isHome);
   // Experimental reduced-lineup handicap; applied to rating deviation, not the club baseline.
   const playerCountFactor=Math.pow(Math.min(11,players.length)/11,0.75);
   const userRating=fullLineupRating - Math.max(0, getMatchPerformanceRating(strength,false))* (1-playerCountFactor);
-  const opponentRating=getMatchPerformanceRating(opponentStrength,!fixture.isHome);
+  const opponentRating=getCalibratedMatchPerformanceRating(opponentStrength,opponentBaseline,fixture.opponentRating,!fixture.isHome);
   const bonus=getTrainingMatchBonus(state.trainingFacilityLevel)+getMedicalMatchBonus(state.medicalFacilityLevel)
     +getCoachMatchBonus(getMatchPerformanceRating(strength,false),state.coachLevel);
   const drawBonus=getMedicalMatchBonus(state.medicalFacilityLevel)/100;
