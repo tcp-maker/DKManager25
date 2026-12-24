@@ -153,10 +153,10 @@ it('AP3-U2.1 accounts for demolition cash, asset write-down, equity and loan lim
   assert.equal(actions.changeStadium('reduce',500),null);
   const reduced=loadGameState()!;
   const demolitionCost=500*100;
-  const writeDown=Math.round(3600000*500/3000);
+  const writeDown=Math.round(original.economy.stadiumBookValue*500/original.stadiumCapacity);
   assert.equal(reduced.stadiumCapacity,2500);
   assert.equal(reduced.budget,original.budget-demolitionCost);
-  assert.equal(reduced.economy.stadiumBookValue,3600000-writeDown);
+  assert.equal(reduced.economy.stadiumBookValue,original.economy.stadiumBookValue-writeDown);
   assert.equal(reduced.economy.debt,original.economy.debt);
   assert.equal(getWeekForecast(reduced).equity,beforeEquity-demolitionCost-writeDown);
   assert.equal(reduced.economy.transactions.length,original.economy.transactions.length+1);
