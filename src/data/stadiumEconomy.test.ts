@@ -141,3 +141,36 @@ it('shows flexible construction prices, demand-aware forecasts and valid startin
   const low=render(loadGameState({...initial,budget:499999})!);
   assert.match(low,/Klubben har ikke råd til ombygningen/);
 });
+
+
+it('AP3-U2.1 accounts for demolition cash, asset write-down, equity and loan limits across reload',()=>withStorage(()=>{
+  const initial=createNewClubGameState(club);
+  const original=loadGameState({...initial,budget:3000000,stadiumCapacity:3000,
+    economy:{...initial.economy,debt:500000,stadiumBookValue:3600000}})!;
+  const beforeEquity=getWeekForecast(original).equity;
+  const beforeOffer=offer(original);
+  const actions=capture(original);
+  assert.equal(actions.changeStadium('reduce',500),null);
+  const reduced=loadGameState()!;
+  const demolitionCost=500*100;
+  const writeDown=Math.round(3600000*500/3000);
+  assert.equal(reduced.stadiumCapacity,2500);
+  assert.equal(reduced.budget,original.budget-demolitionCost);
+  assert.equal(reduced.economy.stadiumBookValue,3600000-writeDown);
+  assert.equal(reduced.economy.debt,original.economy.debt);
+  assert.equal(getWeekForecast(reduced).equity,beforeEquity-demolitionCost-writeDown);
+  assert.equal(reduced.economy.transactions.length,original.economy.transactions.length+1);
+  const entry=reduced.economy.transactions.at(-1)!;
+  assert.equal(entry.amount,demolitionCost);
+  assert.equal(entry.type,'expense');
+  assert.match(entry.description,/Stadionreduktion/);
+  assert.equal(reduced.economy.transactionSequence,original.economy.transactionSequence+1);
+  assert.deepEqual(offer(reduced),calculateLoanOffer({cash:reduced.budget,debt:reduced.economy.debt,
+    stadiumBookValue:reduced.economy.stadiumBookValue,squadValue:calculateSquadValue(reduced.squad.players)}));
+  assert.ok(offer(reduced).maxLoan <= beforeOffer.maxLoan);
+  const reloaded=loadGameState(JSON.parse(JSON.stringify(reduced)))!;
+  assert.equal(getWeekForecast(reloaded).equity,getWeekForecast(reduced).equity);
+  assert.deepEqual(offer(reloaded),offer(reduced));
+  assert.deepEqual(reloaded.economy.transactions,reduced.economy.transactions);
+  assert.equal(actions.changeStadium('reduce',2500),'Ugyldig stadionændring eller færre end 500 pladser.');
+}));
