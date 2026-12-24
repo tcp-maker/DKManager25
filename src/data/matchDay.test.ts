@@ -62,6 +62,10 @@ describe('matchday navigation and polish',()=>{
       assert.equal(getMatchDayStage(candidate)==='ready',ready);
       assert.equal(Boolean(startRoundMatch(candidate,fixture.id,1000).pendingMatch),ready);
     };
+    const inconsistent={...full,squad:{...full.squad,players:{...full.squad.players,[ids[0]]:{...full.squad.players[ids[0]],id:'foreign-identity'}}}};
+    assert.deepEqual(getActiveMatchPlayers(inconsistent).map(p=>p.id),ids.slice(1)); // K3.11: reject mismatched record identity
+    assert.equal(getMatchDayStage(inconsistent)==='ready',false);
+    assert.equal(startRoundMatch(inconsistent,fixture.id,1000).pendingMatch,null);
     check(ids,ids,true); // K3.1
     check([ids[0],ids[0],...ids.slice(1)],[ids[0],...ids.slice(1)],true); // K3.2
     check([ids[0],'nonexistent-player',...ids.slice(1)],[ids[0],...ids.slice(1)],true); // K3.3
