@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { getHeapSpaceStatistics, getHeapStatistics } from 'node:v8';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createNewClubGameState, GameProvider, getCurrentFixture, getCurrentWeekMatch, getCurrentCupRecord, getMatchTacticalSetup, getUpcomingCupFixture, loadGameState, MATCH_DURATION_MS, useGame, type GameState } from '../src/context/GameContext';
+import { createNewClubGameState, GameProvider, getCurrentFixture, getCurrentWeekMatch, getCurrentCupRecord, getMatchTacticalSetup, getUpcomingCupFixture, hasPlayableStartingLineup, loadGameState, MATCH_DURATION_MS, useGame, type GameState } from '../src/context/GameContext';
 import { LEAGUES, simulateDetailedMatch, type ScheduledMatch } from '../src/data/leagues';
 import { getRecommendedLineup } from '../src/components/MatchView';
 import { recommendLegacy442 } from './legacy-lineup';
@@ -194,7 +194,11 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     Date.now=()=>now;
     Math.random=seededRandom(`${seedLabel}:${club.id}:${state.season}:${fixture.id}`);
     try{
-      assert.equal(action(()=>actions.startMatch(fixture.id)),true);
+      // Diagnose the rejected kickoff without relaxing gameplay rules.
+      const playable=hasPlayableStartingLineup(state);
+      const starters=state.startingLineup.filter(id=>id&&state.squad.players[id]);
+      assert.ok(playable,`unplayable lineup before kickoff: club=${club.name} division=${division} season=${state.season} week=${state.week} cup=${isCup} squad=${Object.keys(state.squad.players).length} starters=${starters.length} formation=${state.formation} cash=${state.budget} fixture=${fixture.id}`);
+      assert.equal(action(()=>actions.startMatch(fixture.id)),true,`kickoff rejected despite playable lineup: club=${club.name} division=${division} season=${state.season} week=${state.week} cup=${isCup} fixture=${fixture.id}`);
       const pending=state.pendingMatch!;
       const record=pending.records.find(r=>r.isUserMatch)!;
       assert.deepEqual(record.tactics,setup.snapshot);
