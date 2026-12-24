@@ -64,12 +64,12 @@ describe('matchday navigation and polish',()=>{
     assert.deepEqual(getActiveMatchPlayers(inconsistent).map(p=>p.id),getActiveMatchPlayers(full).map(p=>p.id).filter(id=>id!==ids[0])); // K3.11: reject mismatched record identity
     assert.equal(getMatchDayStage(inconsistent)==='ready',false);
     assert.equal(startRoundMatch(inconsistent,fixture.id,1000).pendingMatch,null);
-    check(ids,ids,true); // K3.1
-    check([ids[0],ids[0],...ids.slice(1)],[ids[0],...ids.slice(1)],true); // K3.2
-    check([ids[0],'nonexistent-player',...ids.slice(1)],[ids[0],...ids.slice(1)],true); // K3.3
-    check([ids[0],'other-club-player',...ids.slice(1)],[ids[0],...ids.slice(1)],true); // K3.4: absent from owned squad
-    check([ids[0],'',...ids.slice(1)],[ids[0],...ids.slice(1)],true); // K3.5
-    check([ids[0],42,null,...ids.slice(1)],[ids[0],...ids.slice(1)],true); // K3.6
+    check(ids,ids,false); // K3.1
+    check([ids[0],ids[0],...ids.slice(1)],[ids[0],...ids.slice(1)],false); // K3.2
+    check([ids[0],'nonexistent-player',...ids.slice(1)],[ids[0],...ids.slice(1)],false); // K3.3
+    check([ids[0],'other-club-player',...ids.slice(1)],[ids[0],...ids.slice(1)],false); // K3.4: absent from owned squad
+    check([ids[0],'',...ids.slice(1)],[ids[0],...ids.slice(1)],false); // K3.5
+    check([ids[0],42,null,...ids.slice(1)],[ids[0],...ids.slice(1)],false); // K3.6
     const extras=Object.keys(full.squad.players).filter(id=>!ids.includes(id));
     const twelve=[...ids,...extras].slice(0,12);
     assert.equal(getActiveMatchPlayers({...full,startingLineup:twelve}).length,11); // K3.7
