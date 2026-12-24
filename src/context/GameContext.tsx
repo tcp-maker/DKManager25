@@ -188,7 +188,7 @@ const normalizeStartingLineup = (value: unknown, players: Record<string, Player>
 
   return MATCH_FORMATION_POSITIONS.map((_, index) => {
     const playerId = candidates[index];
-    if (typeof playerId !== 'string' || !Object.prototype.hasOwnProperty.call(players, playerId) || usedIds.has(playerId)) {
+    if (typeof playerId !== 'string' || !Object.prototype.hasOwnProperty.call(players, playerId) || players[playerId]?.id !== playerId || usedIds.has(playerId)) {
       return '';
     }
 
