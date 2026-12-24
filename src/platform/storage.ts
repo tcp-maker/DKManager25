@@ -40,6 +40,26 @@ const appendHistory = async (raw: string, force: boolean) => {
     throw error;
   }
 };
+// Browser writes are synchronous. Keep automatic history synchronous too, so
+// rapid game actions cannot queue thousands of pending promises holding full saves.
+const appendBrowserHistory = (raw: string): void => {
+  if (automaticHistoryQuotaFull) return;
+  try {
+    const history = parseHistory(localStorage.getItem(HISTORY_KEY));
+    const now = Date.now();
+    if (history.length && now - Date.parse(history[0].createdAt) < HISTORY_INTERVAL_MS) return;
+    if (decodeStoredSave(raw, 'browser').status !== 'valid') throw new Error('Ugyldig spilfil');
+    const item: HistoryItem = { id: `${now}-${Math.random().toString(36).slice(2, 8)}`, createdAt: new Date(now).toISOString(), raw };
+    localStorage.setItem(HISTORY_KEY, JSON.stringify([item, ...history].slice(0, HISTORY_LIMIT)));
+  } catch (error) {
+    if (isQuotaError(error)) {
+      automaticHistoryQuotaFull = true;
+      console.warn('Automatisk gemmehistorik sat på pause: lagergrænsen er nået');
+      return;
+    }
+    console.warn('Historik kunne ikke gemmes', error);
+  }
+};
 export const createInternalSnapshot = async (): Promise<void> => {
   await pendingWrite.catch(() => undefined);
   const raw = isNativePlatform() ? (await Preferences.get({ key: STORAGE_KEY })).value : localStorage.getItem(STORAGE_KEY);
@@ -196,7 +216,7 @@ export const saveStoredGameState = (state: unknown): Promise<void> => {
         }
       }
       // History is best-effort: a full quota must not prevent the primary save.
-      void appendHistory(serializedState, false).catch(error => console.warn('Historik kunne ikke gemmes', error));
+      appendBrowserHistory(serializedState);
       return Promise.resolve();
     } catch (error) {
       console.error('Fejl ved gemning af game state:', error);
