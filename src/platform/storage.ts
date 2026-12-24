@@ -8,6 +8,9 @@ const HISTORY_KEY = `${STORAGE_KEY}_history_v1`;
 // Keep at most three uncompressed historical career snapshots; older entries rotate out.
 const HISTORY_LIMIT = 3;
 const HISTORY_INTERVAL_MS = 24 * 60 * 60 * 1000;
+// A quota rejection disables automatic history writes for this session.
+// Explicit snapshots still attempt a write and report any failure.
+let automaticHistoryQuotaFull = false;
 type HistoryItem = { id: string; createdAt: string; raw: string };
 const parseHistory = (raw: string | null): HistoryItem[] => {
   if (!raw) return [];
@@ -19,11 +22,21 @@ const readHistoryRaw = async () => isNativePlatform() ? (await Preferences.get({
 const writeHistoryRaw = async (value: string) => isNativePlatform() ? Preferences.set({ key: HISTORY_KEY, value }) : (localStorage.setItem(HISTORY_KEY, value), undefined);
 const appendHistory = async (raw: string, force: boolean) => {
   if (decodeStoredSave(raw, isNativePlatform() ? 'native' : 'browser').status !== 'valid') throw new Error('Ugyldig spilfil');
+  if (!force && automaticHistoryQuotaFull) return;
   const history = parseHistory(await readHistoryRaw());
   const now = Date.now();
   if (!force && history.length && now - Date.parse(history[0].createdAt) < HISTORY_INTERVAL_MS) return;
   const item: HistoryItem = { id: `${now}-${Math.random().toString(36).slice(2, 8)}`, createdAt: new Date(now).toISOString(), raw };
-  await writeHistoryRaw(JSON.stringify([item, ...history].slice(0, HISTORY_LIMIT)));
+  try {
+    await writeHistoryRaw(JSON.stringify([item, ...history].slice(0, HISTORY_LIMIT)));
+  } catch (error) {
+    if (!force && isQuotaError(error)) {
+      automaticHistoryQuotaFull = true;
+      console.warn('Automatisk gemmehistorik sat på pause: lagergrænsen er nået');
+      return;
+    }
+    throw error;
+  }
 };
 export const createInternalSnapshot = async (): Promise<void> => {
   await pendingWrite.catch(() => undefined);
@@ -171,6 +184,7 @@ export const saveStoredGameState = (state: unknown): Promise<void> => {
         // retrying the indispensable active save. Never discard the active save.
         if (!isQuotaError(error)) throw error;
         localStorage.removeItem(HISTORY_KEY);
+        automaticHistoryQuotaFull = true;
         try {
           localStorage.setItem(STORAGE_KEY, serializedState);
         } catch (retryError) {
@@ -209,6 +223,7 @@ export const deleteStoredGameState = (): Promise<void> => {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(BACKUP_KEY);
       localStorage.removeItem(HISTORY_KEY);
+      automaticHistoryQuotaFull = false;
       return Promise.resolve();
     } catch (error) {
       console.error('Fejl ved sletning af game state:', error);
