@@ -26,6 +26,7 @@ import { getFacilityUpgradeCost, MEDICAL_FACILITY_COSTS, TRAINING_FACILITY_COSTS
 import { isCareerComplete, isGameOver } from '../src/lib/career';
 import { seededRandom } from '../src/lib/seededRandom';
 import { decodeGameSave } from '../src/platform/saveCodec';
+import { saveStoredGameState, loadStoredGameResult, loadStoredBackupResult, restoreStoredBackup, createInternalSnapshot, listVersionedSaves, deleteStoredGameState } from '../src/platform/storage';
 import type { Player, PlayerPosition } from '../src/types/player';
 
 const profiles = {
@@ -355,3 +356,32 @@ for(const division of divisions)for(const strategy of strategies){
   assert.ok(LEAGUES[division]&&profiles[strategy]);
   console.log(JSON.stringify({result:run(division,strategy,careerSeed,maxSeasons,legacy442)}));
 }
+
+// AP3 regression: exercise real browser save, automatic history, explicit snapshot,
+// backup restoration, and reset independently of the career simulations.
+const verifyBrowserSaveRegression = async () => {
+  await deleteStoredGameState();
+  const first = { selectedClub: { id: 'ap3-regression' }, budget: 100 };
+  const second = { selectedClub: { id: 'ap3-regression' }, budget: 200 };
+  await saveStoredGameState(first);
+  assert.equal(loadStoredGameResult().status, 'valid', 'initial browser save must decode');
+  const automatic = await listVersionedSaves();
+  assert.equal(automatic.length, 1, 'automatic history must retain first save');
+  assert.deepEqual(automatic[0].state, first);
+  await saveStoredGameState(second);
+  assert.deepEqual((loadStoredGameResult() as { state: unknown }).state, second);
+  assert.deepEqual((loadStoredBackupResult() as { state: unknown }).state, first);
+  assert.equal((await listVersionedSaves()).length, 1, '24h automatic history interval must be enforced');
+  await createInternalSnapshot();
+  const snapshots = await listVersionedSaves();
+  assert.equal(snapshots.length, 2, 'explicit snapshot must bypass automatic interval');
+  assert.deepEqual(snapshots[0].state, second);
+  assert.equal(await restoreStoredBackup(), true, 'backup restoration must succeed');
+  assert.deepEqual((loadStoredGameResult() as { state: unknown }).state, first);
+  await deleteStoredGameState();
+  assert.equal(loadStoredGameResult().status, 'missing');
+  assert.equal(loadStoredBackupResult().status, 'missing');
+  assert.equal((await listVersionedSaves()).length, 0);
+  console.log(JSON.stringify({ regression: 'browser-save-history-backup-restore-reset', status: 'passed' }));
+};
+await verifyBrowserSaveRegression();
