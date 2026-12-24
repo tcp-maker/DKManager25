@@ -398,7 +398,7 @@ const MatchView: React.FC = () => {
           <p className="text-sm text-gray-600">{selectedClub?.league} • Sæson {gameState.season} • Uge {gameState.week}</p>
           <p className="mt-1 text-sm text-gray-700">
             Kamptrup: {matchSquad.length} spillere
-            {!lineupValid ? ` • Kamp kræver mindst ${MIN_MATCH_SQUAD_SIZE} spillere: GK, DF, MF og FW` : ''}
+            {!lineupValid ? ` • Kamp kræver mindst ${MIN_MATCH_SQUAD_SIZE} spillere` : ''}
           </p>
           {canPrepareMatch && (
             <p className="mt-2 text-sm font-semibold text-purple-800">
@@ -549,7 +549,7 @@ const MatchView: React.FC = () => {
                 </div>
                 {!lineupValid && (
                   <p role="status" className="mt-3 text-sm font-medium text-red-700">
-                    Vælg mindst {MIN_MATCH_SQUAD_SIZE} spillere: én målmand, én forsvarer, én midtbanespiller og én angriber.
+                    Vælg mindst {MIN_MATCH_SQUAD_SIZE} spillere for at starte kampen.
                   </p>
                 )}
               </section>
