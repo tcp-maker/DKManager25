@@ -37,7 +37,37 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Run tests
-        run: npx --yes tsx --test src/data/*.test.ts
+        run: |
+          files=$(find src/data -maxdepth 1 -name '*.test.ts' ! -name 'ap2FullCareerValidation.test.ts' | sort)
+          npx --yes tsx --test $files
 
       - name: Build app
         run: npm run build
+
+  ap2-full-careers:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run 10 isolated 20-season careers (fresh process per career)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for offset in {0..9}; do
+            index=$(( ${{ matrix.shard }} * 10 + offset ))
+            echo "::group::AP2 career $((index + 1))/60"
+            AP2_CAREER_INDEX="$index" npx --yes tsx --test src/data/ap2FullCareerValidation.test.ts
+            echo "::endgroup::"
+          done
