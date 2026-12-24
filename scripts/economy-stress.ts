@@ -146,19 +146,34 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   const fill=(target:number)=>{
     // Fill real position gaps before extra reserves. Young players limit
     // short-term retirement costs. Never credit money or modify player data.
-    const available=()=>Object.values(state.transferMarket).filter(p=>(Object.keys(state.squad.players).length<11||p.age<35)&&price(p)<=state.budget)
+    const squad=()=>Object.values(state.squad.players);
+    const count=(position:PlayerPosition)=>squad().filter(p=>p.position===position).length;
+    const missingRole=()=>positions.some(position=>count(position)<lineupTargets[position]);
+    const available=(emergency:boolean)=>Object.values(state.transferMarket)
+      .filter(p=>(emergency||p.age<35)&&price(p)<=state.budget)
       .sort((a,b)=>rank(a,strategy)-rank(b,strategy)||a.id.localeCompare(b.id));
+    // A playable eleven requires positions as well as headcount. When a role is
+    // missing, do not stop at eleven or reject affordable veterans outright.
     for(const position of positions){
-      while(Object.values(state.squad.players).filter(p=>p.position===position).length<lineupTargets[position]&&Object.keys(state.squad.players).length<target){
-        const missing=Object.keys(state.squad.players).length<11;
-        const p=available().find(p=>p.position===position&&(missing||state.budget-price(p)>=profile.reserve));
+      while(count(position)<lineupTargets[position]&&squad().length<target){
+        const emergency=squad().length<11;
+        const p=available(emergency).find(p=>p.position===position&&
+          (emergency||state.budget-price(p)>=profile.reserve));
         if(!p||!buy(p))break;
       }
     }
-    while(Object.keys(state.squad.players).length<target){
-      const size=Object.keys(state.squad.players).length;
-      const p=available().find(p=>size<11||state.budget-price(p)>=profile.reserve);
+    while(squad().length<target){
+      const emergency=squad().length<11;
+      const p=available(emergency).find(p=>emergency||state.budget-price(p)>=profile.reserve);
       if(!p||!buy(p))break;
+    }
+    // Preserve an explicit diagnostic for affordable but unfilled positions.
+    if(squad().length>=11&&missingRole()&&state.budget>0&&target>=11){
+      const gaps=Object.fromEntries(positions.map(position=>[position,
+        Math.max(0,lineupTargets[position]-count(position))]));
+      if(Object.values(gaps).some(Boolean))
+        console.log(JSON.stringify({lineupPositionGaps:true,club:club.name,season:state.season,
+          week:state.week,stadiumPolicy,gaps,squadSize:squad().length}));
     }
   };
   const prepareMatch=(fixture:ScheduledMatch)=>{
