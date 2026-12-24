@@ -167,7 +167,7 @@ it('AP3-U2.1 accounts for demolition cash, asset write-down, equity and loan lim
   assert.equal(reduced.economy.transactionSequence,original.economy.transactionSequence+1);
   assert.deepEqual(offer(reduced),calculateLoanOffer({cash:reduced.budget,debt:reduced.economy.debt,
     stadiumBookValue:reduced.economy.stadiumBookValue,squadValue:calculateSquadValue(reduced.squad.players)}));
-  assert.ok(offer(reduced).maxLoan <= beforeOffer.maxLoan);
+  assert.ok(offer(reduced).maxDebt <= beforeOffer.maxDebt);
   const reloaded=loadGameState(JSON.parse(JSON.stringify(reduced)))!;
   assert.equal(getWeekForecast(reloaded).equity,getWeekForecast(reduced).equity);
   assert.deepEqual(offer(reloaded),offer(reduced));
