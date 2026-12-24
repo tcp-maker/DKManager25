@@ -435,11 +435,10 @@ const normalizeTransactions = (transactions: unknown): EconomyTransaction[] => {
 
 const reconcileGameState = (state: GameState): GameState => {
   const journal = compactEconomyJournal(state.economy);
-  // The floor uses historical construction cost, not the current purchase price.
-  const stadiumBookValue = Math.max(
-    state.economy.stadiumBookValue,
-    calculateStadiumBookValue(state.selectedClub, state.stadiumCapacity),
-  );
+  // Legacy saves receive a fallback valuation in normalizeEconomyState.
+  // Never reapply a construction-value floor here: a stadium reduction must
+  // retain its proportional non-cash write-down after reconciliation and reload.
+  const stadiumBookValue = state.economy.stadiumBookValue;
   const repayment = getRepaymentPlan(state.economy);
   const { equity, solvency, interestRate: weeklyInterestRate, averageWeekIncome: projectedIncome, averageWeekNet, averageTicketRevenue, totalWageBill } =
     calculateOperatingForecast({
