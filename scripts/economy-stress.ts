@@ -47,7 +47,9 @@ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
     if(totalBytes>5*1024*1024){
       quotaRejectedWrites++;
       if(key===SAVE_KEY)primaryQuotaFailures++;
-      throw new Error(`QuotaExceededError: ${key} exceeds simulated 5 MiB storage budget`);
+      const error=new Error(`QuotaExceededError: ${key} exceeds simulated 5 MiB storage budget`);
+      error.name='QuotaExceededError';
+      throw error;
     }
     storage.set(key,value);
   },
@@ -83,7 +85,15 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   const styleCounts=Object.fromEntries(PLAY_STYLES.map(style=>[style,0])) as Record<Tactics['style'],number>;
   const seed=seededRandom(`${seedLabel}:${club.id}`);
   Math.random=seed;
-  const sync=()=>{assert.equal(primaryQuotaFailures,0,'active career save exceeded simulated quota');state=read();return state;};
+  const sync=()=>{
+    // A rejected initial write is recoverable when storage.ts removes optional
+    // snapshots and retries. Verify the final active save, not transient errors.
+    const raw=getSaved();
+    assert.ok(raw,'active career save is missing');
+    state=read();
+    assert.ok(state && state.selectedClub,'active career save is invalid');
+    return state;
+  };
   const action=(fn:()=>unknown)=>{const result=fn();sync();return result;};
   const loan=()=>{
     const available=calculateLoanOffer({cash:state.budget,debt:state.economy.debt,
