@@ -32,7 +32,7 @@ jobs:
           failed=0
           for seasons in 5 10 20; do
             echo "::group::Division ${{ matrix.division }} / ${{ matrix.strategy }} / ${seasons} seasons"
-            npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-audit ${seasons} > "ap3-${seasons}.log" 2>&1
+            NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-audit ${seasons} > "ap3-${seasons}.log" 2>&1
             code=$?
             cat "ap3-${seasons}.log"
             if [ "$code" -ne 0 ]; then failed=1; fi
