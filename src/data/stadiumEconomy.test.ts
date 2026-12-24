@@ -174,3 +174,50 @@ it('AP3-U2.1 accounts for demolition cash, asset write-down, equity and loan lim
   assert.deepEqual(reloaded.economy.transactions,reduced.economy.transactions);
   assert.equal(actions.changeStadium('reduce',2500),'Ugyldig stadionændring eller færre end 500 pladser.');
 }));
+
+
+it('AP3-U2 QA reconciles sponsor, media, ticket and operating forecasts for all stadium choices',()=>withStorage(()=>{
+  for(const league of LEAGUES){
+    const team=league.teams[0];
+    const initial=createNewClubGameState(team);
+    const base=loadGameState({...initial,budget:12000000,fanCount:5000,stadiumCapacity:5500})!;
+    for(const direction of ['expand','reduce'] as const)for(const seats of [500,1000,1500,2000,2500]){
+      const change=calculateStadiumChange(base.stadiumCapacity,direction,seats)!;
+      const expectedBook=direction==='expand' ? base.economy.stadiumBookValue+change.cost
+        : Math.max(0,base.economy.stadiumBookValue-Math.round(base.economy.stadiumBookValue*seats/base.stadiumCapacity));
+      const projected=getWeekForecast(base,{cash:base.budget-change.cost,
+        stadiumCapacity:change.nextCapacity,stadiumBookValue:expectedBook});
+      const actions=capture(base);
+      assert.equal(actions.changeStadium(direction,seats),null);
+      const actual=loadGameState()!;
+      assert.equal(actual.budget,base.budget-change.cost);
+      assert.equal(actual.economy.stadiumBookValue,expectedBook);
+      assert.equal(actual.stadiumCapacity,change.nextCapacity);
+      const forecast=getWeekForecast(actual);
+      for(const field of ['sponsorIncome','mediaIncome','ticketRevenue','operationsCost','averageWeekNet','equity','cashAfterSettlement'] as const)
+        assert.equal(forecast[field],projected[field],team.name+' '+direction+' '+seats+' '+field);
+      assert.deepEqual(getWeekForecast(loadGameState(JSON.parse(JSON.stringify(actual)))!),forecast);
+    }
+  }
+}));
+
+it('AP3-U2 QA compares 5, 10 and 20 season operating projections, without presenting them as simulated careers',()=>{
+  const weeksPerSeason=22;
+  for(const league of LEAGUES){
+    const initial=createNewClubGameState(league.teams[0]);
+    const baseline=getWeekForecast(initial);
+    const projectedNet=baseline.averageWeekNet;
+    const horizons=[5,10,20];
+    const projections=horizons.map(seasons=>({
+      seasons,weeks:seasons*weeksPerSeason,
+      operatingCashDelta:projectedNet*seasons*weeksPerSeason,
+      mediaIncome:baseline.mediaIncome*seasons*weeksPerSeason,
+      sponsorIncome:baseline.sponsorIncome*seasons*weeksPerSeason,
+      stadiumOperations:baseline.operationsCost*seasons*weeksPerSeason,
+    }));
+    assert.equal(projections[1].operatingCashDelta,projections[0].operatingCashDelta*2);
+    assert.equal(projections[2].operatingCashDelta,projections[0].operatingCashDelta*4);
+    assert.ok(projections.every(p=>Number.isFinite(p.operatingCashDelta)));
+    assert.ok(projections.every(p=>p.mediaIncome>=0&&p.sponsorIncome>=0&&p.stadiumOperations>=0));
+  }
+}));
