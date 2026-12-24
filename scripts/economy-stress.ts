@@ -321,9 +321,41 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       assert.equal(initial.budget+account.reduce((sum,t)=>sum+(t.type==='income'?t.amount:-t.amount),0),state.budget,
         `lifetime reconciles ${club.name} ${strategy} ${key}`);
       assert.equal(state.economy.historyIncompleteThroughSeason,0);
+      if([1,5,10,15,20].includes(season)||isGameOver(state)) captureEconomicCheckpoint(season);
       if(season%5===0||isGameOver(state)) { const heapBeforeGcMiB=Math.round(process.memoryUsage().heapUsed/1048576); if(typeof globalThis.gc==='function')globalThis.gc(); const memory=process.memoryUsage(); console.log(JSON.stringify({heapBeforeGcMiB,archiveFootprint:archiveFootprint(state),progress:true,club:club.name,strategy,season,weeks,cash:state.budget,bytes:peakBytes,heapUsedMiB:Math.round(memory.heapUsed/1048576),heapTotalMiB:Math.round(memory.heapTotal/1048576),providerCaptures,heapSpacesMiB:Object.fromEntries(getHeapSpaceStatistics().filter(space=>space.space_used_size>0).map(space=>[space.space_name,Math.round(space.space_used_size/1048576)])),v8HeapLimitMiB:Math.round(getHeapStatistics().heap_size_limit/1048576),rssMiB:Math.round(memory.rss/1048576),storedKeys:[...storage.keys()],storedUtf16MiB:Math.round([...storage.values()].reduce((n,v)=>n+v.length*2,0)/1048576*100)/100})); }
     }
   }
+  const economicCheckpoints: Array<Record<string,number|string|null>> = [];
+  const captureEconomicCheckpoint = (completedSeason:number) => {
+    const forecast=getWeekForecast(state);
+    const squad=Object.values(state.squad.players);
+    const squadValue=calculateSquadValue(squad);
+    const averagePlayerValue=squad.length?squadValue/squad.length:0;
+    const weeklyRecurringIncome=forecast.averageWeekIncome;
+    // Do not count loan principal as operating expenditure. Include interest and all recurring costs.
+    const weeklyRecurringExpenses=forecast.expenses-forecast.principalRepayment;
+    const weeklySalary=forecast.wageBill+forecast.coachSalary;
+    const averageWeekNet=weeklyRecurringIncome-weeklyRecurringExpenses;
+    const accounting=getAccountingEntries(state.economy);
+    const total=(category:string)=>accounting.filter(entry=>entry.category===category).reduce((sum,entry)=>sum+entry.amount,0);
+    const checkpoint={
+      season:completedSeason,division:state.selectedClub?.league??'unknown',
+      cash:state.budget,debt:state.economy.debt,equity:forecast.equity,
+      squadValue,stadiumBookValue:state.economy.stadiumBookValue,
+      squadSize:squad.length,averagePlayerValue:Math.round(averagePlayerValue),
+      weeklyRecurringIncome,weeklyRecurringExpenses,weeklySalary,
+      wageToIncomeRatio:weeklyRecurringIncome>0?Math.round(weeklySalary/weeklyRecurringIncome*1000)/1000:null,
+      operatingMargin:weeklyRecurringIncome>0?Math.round(averageWeekNet/weeklyRecurringIncome*1000)/1000:null,
+      cashRunwayWeeks:weeklyRecurringExpenses>0?Math.round(state.budget/weeklyRecurringExpenses*10)/10:null,
+      affordableAveragePlayers:averagePlayerValue>0?Math.floor(Math.max(0,state.budget)/averagePlayerValue):null,
+      affordableStadiumUpgrades:Math.floor(Math.max(0,state.budget)/STADIUM_UPGRADE_COST),
+      cumulativeSponsorIncome:total('sponsor_income'),cumulativeMediaIncome:total('media_income'),
+      cumulativeTicketIncome:total('ticket_sales'),cumulativeWages:total('wages'),
+      cumulativeOperations:total('operations'),
+    };
+    economicCheckpoints.push(checkpoint);
+    console.log(JSON.stringify({economicCheckpoint:true,club:club.name,strategy,...checkpoint}));
+  };
   const account=getAccountingEntries(state.economy);
   const sum=(c:string)=>account.filter(t=>t.category===c).reduce((n,t)=>n+t.amount,0);
   loanTotal=sum('loan');interest=sum('interest');pokal=sum('cup_prize');gate=sum('cup_ticket_sales');
@@ -332,6 +364,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   assert.equal(loanTotal-sum('loan_repayment'),state.economy.debt);
   const lastSeasonSummary=calculateSeasonSummary(account,state.season);
   return {club:club.name,division:LEAGUES[division].name,strategy,status:state.economy.isBankrupt?'bankrupt':isCareerComplete(state)?'complete':blocked?'blocked':state.season>maxSeasons?'partial':'other',
+    economicCheckpoints,
     weeks,season:state.season,finalDivision:state.selectedClub?.league,cash:state.budget,minCash,maxDebt,negativeWeeks,
     finalDebt:state.economy.debt,equity:summary.equity,loanTotal,interest,pokal,gate,operating,win,draw,loss,
     fans:state.fanCount,stadium:state.stadiumCapacity,players:Object.keys(state.squad.players).length,
