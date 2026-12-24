@@ -29,7 +29,10 @@ describe('matchday navigation and polish',()=>{
     assert.doesNotMatch(markup(unselected),/Gå til kampstart/);
     assert.match(markup(unselected),/Minimum 4 spillere krævet/);
     assert.equal(getMatchDayStage({...full,startingLineup:full.startingLineup.slice(0,3)}),'lineup');
-    assert.equal(getMatchDayStage({...full,startingLineup:full.startingLineup.slice(0,4)}),'ready');
+    const onePerLine = (['GK','DF','MF','FW'] as const).map(position =>
+      Object.values(full.squad.players).find(player => player.position === position)!.id);
+    assert.equal(getMatchDayStage({...full,startingLineup:onePerLine}),'ready');
+    assert.equal(getMatchDayStage({...full,startingLineup:onePerLine.slice(0,3).concat(onePerLine[0])}),'lineup');
   });
   it('keeps formation before manual roles, shows shortcuts only when ready, and collapses saved slots without removing them',()=>{
     const full=state(), html=markup(full);
