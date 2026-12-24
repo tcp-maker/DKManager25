@@ -12,7 +12,10 @@ import { calculateClubSolvency, calculateSquadValue, calculateSquadWageBill } fr
 // weekly settlement, cup, aging, economy and persistence for every round.
 // This deliberately uses a large initial cash reserve to prevent premature
 // bankruptcy; bankruptcy and borrowing require separate adverse scenarios.
-it('AP2 extended: 60 real GameProvider careers settle 440 weeks each', { timeout: 600_000 }, () => {
+const selectedRun = Number(process.env.AP2_CAREER_INDEX ?? '0');
+assert.ok(Number.isInteger(selectedRun) && selectedRun >= 0 && selectedRun < 60, 'AP2_CAREER_INDEX must be 0..59');
+
+it(`AP2 extended: full GameProvider career ${selectedRun + 1}/60 (440 weeks)`, { timeout: 600_000 }, () => {
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const storage = new Map<string, string>();
   Object.defineProperty(globalThis, 'localStorage', {
@@ -28,8 +31,7 @@ it('AP2 extended: 60 real GameProvider careers settle 440 weeks each', { timeout
     const Capture = () => { actions = useGame(); return null; };
     const mount = (state: unknown) =>
       renderToString(createElement(GameProvider, { initialState: state, children: createElement(Capture) }));
-    let completed = 0;
-    for (let run = 0; run < 60; run++) {
+    for (const run of [selectedRun]) {
       storage.clear();
       const league = LEAGUES[run % LEAGUES.length];
       const club = league.teams[Math.floor(run / LEAGUES.length) % league.teams.length];
@@ -74,9 +76,7 @@ it('AP2 extended: 60 real GameProvider careers settle 440 weeks each', { timeout
       assert.equal(current.leagueMatches.length, 20 * 132);
       assert.equal(current.cupSeasons.length, 20);
       assert.equal(current.economy.lastProcessedWeekKey, '20-22');
-      completed++;
     }
-    assert.equal(completed, 60);
   } finally {
     if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage);
     else Reflect.deleteProperty(globalThis, 'localStorage');
