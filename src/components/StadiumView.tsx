@@ -1,31 +1,34 @@
 import React, { useState } from 'react';
 import ConfirmAction from './ConfirmAction';
 import { useGame } from '../context/GameContext';
-import { formatCurrency, STADIUM_UPGRADE_COST, STADIUM_UPGRADE_SEATS, TICKET_PRICE } from '../lib/economy';
-import { getStadiumUpgradePreview } from '../lib/economyPreview';
+import { calculateStadiumChange, formatCurrency, STADIUM_CAPACITY_STEPS, TICKET_PRICE, type StadiumChangeDirection } from '../lib/economy';
+import { getWeekForecast } from '../lib/economyPreview';
 
 const StadiumView: React.FC = () => {
-  const { gameState, upgradeStadium } = useGame();
+  const { gameState, changeStadium } = useGame();
+  const [direction, setDirection] = useState<StadiumChangeDirection>('expand');
+  const [seats, setSeats] = useState<number>(500);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const preview = getStadiumUpgradePreview(gameState);
-  const weeklyRevenue = preview.before.ticketRevenue;
+  const before = getWeekForecast(gameState);
+  const change = calculateStadiumChange(gameState.stadiumCapacity, direction, seats);
+  const cash = gameState.budget - (change?.cost ?? 0);
+  const stadiumBookValue = !change ? gameState.economy.stadiumBookValue
+    : direction === 'expand' ? gameState.economy.stadiumBookValue + change.cost
+    : Math.max(0, gameState.economy.stadiumBookValue - Math.round(gameState.economy.stadiumBookValue * seats / gameState.stadiumCapacity));
+  const after = change ? getWeekForecast(gameState, { cash, stadiumCapacity: change.nextCapacity, stadiumBookValue }) : null;
+  const netChange = after ? after.averageWeekNet - before.averageWeekNet : 0;
+  const weeklyRevenue = before.ticketRevenue;
   const capacityUsage = gameState.stadiumCapacity > 0
-    ? Math.max(0, Math.min(100, gameState.fanCount / gameState.stadiumCapacity * 100))
-    : 0;
-  const upgrades = Math.max(0, (gameState.stadiumCapacity - 3000) / STADIUM_UPGRADE_SEATS);
+    ? Math.max(0, Math.min(100, gameState.fanCount / gameState.stadiumCapacity * 100)) : 0;
 
   // Stadium name based on team
   const stadiumName = gameState.selectedClub ? `${gameState.selectedClub.name} Stadion` : 'Dit Stadion';
 
-  const handleUpgrade = (): string | null => {
-    if (gameState.budget < STADIUM_UPGRADE_COST) {
-      return `Du mangler ${(STADIUM_UPGRADE_COST - gameState.budget).toLocaleString('da-DK')} kr for at udvide stadion.`;
-    }
-
-    upgradeStadium();
-    setStatusMessage(`Stadionet blev udvidet med ${STADIUM_UPGRADE_SEATS.toLocaleString('da-DK')} pladser.`);
-    return null;
+  const handleChange = (): string | null => {
+    const error = changeStadium(direction, seats);
+    if (!error) setStatusMessage(`Stadionet blev ${direction === 'expand' ? 'udvidet' : 'reduceret'} med ${seats.toLocaleString('da-DK')} pladser.`);
+    return error;
   };
 
   return (
@@ -83,45 +86,38 @@ const StadiumView: React.FC = () => {
         </div>
       )}
 
-      {/* Stadium Upgrades */}
       <div className="bg-white border border-gray-200 rounded-lg p-6 mb-6">
-        <h2 className="text-2xl font-bold mb-4">Stadion Udvidelse</h2>
-        
-        <p className="mb-4 text-sm text-gray-700">Hver udvidelse koster {formatCurrency(STADIUM_UPGRADE_COST)} og giver {STADIUM_UPGRADE_SEATS.toLocaleString('da-DK')} ekstra pladser. Du har gennemført {upgrades} udvidelser.</p>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-          <h3 className="font-bold">Økonomi ved udvidelse</h3>
-          <p className="mt-1 text-sm text-slate-600">Gennemsnit over 11 hjemme- og 11 udekampe med nuværende fans, humør, trup og gæld. Kasseprognosen gælder denne uge. Ikke en garanti for fremtidig indtjening.</p>
-          <dl className="mt-3 divide-y divide-slate-200 text-sm">
-            {[
-              ['Ny kapacitet', preview.capacity.toLocaleString('da-DK') + ' pladser'],
-              ['Kasse efter køb', formatCurrency(preview.cash)],
-              ['Gns. ekstra billetsalg pr. uge', formatCurrency(preview.ticketChange, true)],
-              ['Ændring i sponsorindtægt pr. uge', formatCurrency(preview.sponsorChange, true)],
-              ['Ekstra drift pr. uge', formatCurrency(preview.operationsChange, true)],
-              ['Ændring i renter pr. uge', formatCurrency(preview.interestChange, true)],
-              ['Ændring i gns. ugentlig pengestrøm', formatCurrency(preview.netChange, true)],
-              ['Forventet kasse efter afregning', formatCurrency(preview.after.cashAfterSettlement)],
-            ].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-2 py-2"><dt>{label}</dt><dd className="font-semibold">{value}</dd></div>)}
-          </dl>
-          <p className={`mt-2 text-sm font-semibold ${preview.paybackWeeks === null ? 'text-amber-800' : 'text-green-700'}`}>
-            {preview.paybackWeeks === null ? 'Ingen tilbagebetalingstid ved den nuværende efterspørgsel og økonomi.'
-              : `Simpel tilbagebetalingstid: ca. ${preview.paybackWeeks} uger, hvis pengestrømmen forbliver uændret.`}
-          </p>
-          <p className="mt-2 text-xs text-slate-600">Maksimalt ekstra billetsalg: {formatCurrency(STADIUM_UPGRADE_SEATS * TICKET_PRICE)} pr. ligahjemmekamp ved fuld udnyttelse af de nye pladser.</p>
-          {preview.after.cashAfterSettlement < 0 && <p className="mt-2 text-sm font-semibold text-red-800">Prognose: Kassen risikerer at blive negativ efter afregning.</p>}
+        <h2 className="text-2xl font-bold mb-4">Stadionombygning</h2>
+        <div className="flex flex-wrap gap-3 mb-4">
+          <label className="text-sm">Handling
+            <select className="block border rounded p-2" value={direction} onChange={event => setDirection(event.target.value as StadiumChangeDirection)}>
+              <option value="expand">Udbyg</option><option value="reduce">Reducér</option>
+            </select>
+          </label>
+          <label className="text-sm">Pladser
+            <select className="block border rounded p-2" value={seats} onChange={event => setSeats(Number(event.target.value))}>
+              {STADIUM_CAPACITY_STEPS.map(step => <option key={step} value={step}>{step.toLocaleString('da-DK')}</option>)}
+            </select>
+          </label>
         </div>
-        <div className="mt-4">
+        {change ? <div className="text-sm space-y-2 mb-4">
+          <p>Ny kapacitet: <strong>{change.nextCapacity.toLocaleString('da-DK')} pladser</strong></p>
+          <p>Ombygningspris: <strong>{formatCurrency(change.cost)}</strong></p>
+          <p>Kasse efter ombygning: <strong>{formatCurrency(cash)}</strong></p>
+          <p>Forventet ændring i gennemsnitlig ugentlig pengestrøm: <strong>{formatCurrency(netChange, true)}</strong></p>
+          <p>Ændring i billetsalg pr. hjemmebanekamp ved fuld udnyttelse: {formatCurrency((direction === 'expand' ? 1 : -1) * seats * TICKET_PRICE, true)}</p>
+          <p className="text-xs text-slate-600">Prognosen afhænger af tilskuertal, sponsorer og drift. Ved reduktion nedskrives stadionets bogførte værdi uden kontant refusion.</p>
+        </div> : <p className="text-red-700 mb-4">Reduktionen vil bringe stadion under minimum på 500 pladser.</p>}
         <ConfirmAction
-          label={gameState.budget >= STADIUM_UPGRADE_COST ? `Udvid stadion (${formatCurrency(STADIUM_UPGRADE_COST)})` : 'Ikke råd'}
-          confirmLabel="Bekræft udvidelse"
-          confirmMessage={`Udvid stadion for ${formatCurrency(STADIUM_UPGRADE_COST)} til ${preview.capacity.toLocaleString('da-DK')} pladser? Kasse efter køb: ${formatCurrency(preview.cash)}. Estimeret ændring i ugentlig pengestrøm: ${formatCurrency(preview.netChange, true)}.`}
-          onConfirm={handleUpgrade}
-          disabled={gameState.budget < STADIUM_UPGRADE_COST}
-          disabledMessage={gameState.budget < STADIUM_UPGRADE_COST ? `Du mangler ${(STADIUM_UPGRADE_COST - gameState.budget).toLocaleString('da-DK')} kr.` : undefined}
+          label={change ? `${direction === 'expand' ? 'Udbyg' : 'Reducér'} stadion (${formatCurrency(change.cost)})` : 'Ugyldig ombygning'}
+          confirmLabel="Bekræft ombygning"
+          confirmMessage={`Bekræft ${direction === 'expand' ? 'udbygning' : 'reduktion'} med ${seats} pladser for ${formatCurrency(change?.cost ?? 0)}?`}
+          onConfirm={handleChange}
+          disabled={!change || gameState.budget < (change?.cost ?? 0)}
+          disabledMessage={!change ? 'Minimumskapaciteten er 500 pladser.' : 'Klubben har ikke råd til ombygningen.'}
           buttonClassName="bg-blue-600 hover:bg-blue-700 text-white"
           confirmButtonClassName="bg-blue-700 hover:bg-blue-800 text-white"
         />
-        </div>
       </div>
 
       {/* Fan Engagement */}
