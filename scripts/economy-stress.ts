@@ -249,6 +249,19 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     const weeklyRecurringExpenses=forecast.expenses-forecast.principalRepayment;
     const weeklySalary=forecast.wageBill+forecast.coachSalary;
     const averageWeekNet=weeklyRecurringIncome-weeklyRecurringExpenses;
+    const market=Object.values(state.transferMarket);
+    const affordableMarket=market.filter(player=>price(player)<=state.budget);
+    const reserveAffordableMarket=market.filter(player=>price(player)<=Math.max(0,state.budget-profile.reserve));
+    const marketPrices=market.map(price).sort((a,b)=>a-b);
+    const missingLineupPositions=Object.fromEntries(positions.map(position=>[
+      position,Math.max(0,lineupTargets[position]-squad.filter(player=>player.position===position).length),
+    ]));
+    const marketByPosition=Object.fromEntries(positions.map(position=>[
+      position,market.filter(player=>player.position===position).length,
+    ]));
+    const affordableByPosition=Object.fromEntries(positions.map(position=>[
+      position,reserveAffordableMarket.filter(player=>player.position===position).length,
+    ]));
     const accounting=getAccountingEntries(state.economy);
     const total=(category:string)=>accounting.filter(entry=>entry.category===category).reduce((sum,entry)=>sum+entry.amount,0);
     const checkpoint={
@@ -256,13 +269,20 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       cash:state.budget,debt:state.economy.debt,equity:forecast.equity,
       squadValue,stadiumBookValue:state.economy.stadiumBookValue,
       squadSize:squad.length,averagePlayerValue:Math.round(averagePlayerValue),
+      marketSize:market.length,marketAffordable:affordableMarket.length,
+      marketReserveAffordable:reserveAffordableMarket.length,
+      marketMedianPrice:marketPrices.length?marketPrices[Math.floor(marketPrices.length/2)]:null,
+      marketMinPrice:marketPrices[0]??null,marketMaxPrice:marketPrices.at(-1)??null,
+      marketByPosition:JSON.stringify(marketByPosition),
+      marketAffordableByPosition:JSON.stringify(affordableByPosition),
+      missingLineupPositions:JSON.stringify(missingLineupPositions),
       weeklyRecurringIncome,weeklyRecurringExpenses,weeklySalary,
       wageToIncomeRatio:weeklyRecurringIncome>0?Math.round(weeklySalary/weeklyRecurringIncome*1000)/1000:null,
       operatingMargin:weeklyRecurringIncome>0?Math.round(averageWeekNet/weeklyRecurringIncome*1000)/1000:null,
       cashRunwayWeeks:weeklyRecurringExpenses>0?Math.round(state.budget/weeklyRecurringExpenses*10)/10:null,
       affordableAveragePlayers:averagePlayerValue>0?Math.floor(Math.max(0,state.budget)/averagePlayerValue):null,
       affordableStadiumUpgrades:Math.floor(Math.max(0,state.budget)/STADIUM_UPGRADE_COST),
-      cumulativeSponsorIncome:total('sponsor_income'),cumulativeMediaIncome:total('media_income'),
+      cumulativeSponsorIncome:total('sponsor'),cumulativeMediaIncome:total('media_income'),
       cumulativeTicketIncome:total('ticket_sales'),cumulativeWages:total('wages'),
       cumulativeOperations:total('operations'),
     };
