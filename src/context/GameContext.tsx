@@ -73,6 +73,7 @@ import { changePlaybackSpeed, DEFAULT_MATCH_SPEED, getElapsedMatchMs, isMatchSpe
 import { ACADEMY_CYCLE_WEEKS, getCareerWeekIndex, isAcademyLevel, type AcademyLevel } from '../lib/academyRules';
 import { createAcademyState, normalizeAcademyState, getAcademySaleWeeksRemaining, settleAcademyWeek, retireAndRenewPlayers, type AcademyState } from '../lib/academy';
 import { developPlayerPool } from '../lib/playerDevelopment';
+import { projectAiSquad } from '../lib/aiSquadDevelopment';
 import type { MatchDevelopmentContext } from '../lib/developmentRules';
 import { loadStoredGameState, saveStoredGameState } from '../platform/storage';
 
@@ -575,7 +576,7 @@ export const getMatchTacticalSetup = (state: GameState, fixture: ScheduledMatch)
   // Resolve the AI club's actual available players, excluding transferred-out players.
   const opponentClub=getTeamById(fixture.opponentId);
   const opponentSquad=opponentClub
-    ? getCurrentTeamSquad(opponentClub,state.squad,state.transferMarket)
+    ? projectAiSquad(getCurrentTeamSquad(opponentClub,state.squad,state.transferMarket),state.season,state.week)
     : [];
   const opponentLineup=selectMatchSquad(opponentSquad);
   const opponentStrength=opponentLineup.length===11
