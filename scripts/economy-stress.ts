@@ -35,16 +35,22 @@ const profiles = {
 type Strategy=keyof typeof profiles;
 const positions: readonly PlayerPosition[]=['GK','DF','MF','FW'];
 const lineupTargets={GK:1,DF:4,MF:4,FW:2};
-let saved='',quotaViolation=false;
+const storage = new Map<string, string>();
+const SAVE_KEY = 'dkmanager25_gamestate';
+let quotaViolation=false;
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
-  getItem:()=>saved||null,setItem:(_key:string,value:string)=>{
-    // Conservative 5 MiB UTF-16 test budget, not an actual browser quota measurement.
-    if(value.length*2>5*1024*1024)quotaViolation=true;
+  getItem:(key:string)=>storage.get(key)??null,
+  setItem:(key:string,value:string)=>{
+    // Check total simulated storage usage across distinct keys.
+    const totalBytes=[...storage.entries()].reduce((sum,[k,v])=>sum+(k===key?0:v.length*2),0)+value.length*2;
+    if(totalBytes>5*1024*1024)quotaViolation=true;
     assert.ok(!quotaViolation,'save exceeds simulated web storage budget');
-    saved=value;
-  },removeItem:()=>{saved='';},
+    storage.set(key,value);
+  },
+  removeItem:(key:string)=>{storage.delete(key);},
 }});
-const read=()=>decodeGameSave(saved) as GameState;
+const getSaved=()=>storage.get(SAVE_KEY)??'';
+const read=()=>decodeGameSave(getSaved()) as GameState;
 const capture=(state:GameState)=>{
   let actions!: ReturnType<typeof useGame>;
   const Capture=()=>{actions=useGame();return null;};
@@ -61,9 +67,9 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   const seedLabel=careerMode?`career-stress-v1:${careerSeed}`:'economic-stress-v1';
   const club=LEAGUES[division].teams[0],profile=profiles[strategy];
   const initial=createNewClubGameState(club);
-  saved=JSON.stringify(initial);quotaViolation=false;
+  storage.clear();storage.set(SAVE_KEY,JSON.stringify(initial));quotaViolation=false;
   let actions=capture(initial),state=initial;
-  let weeks=0,minCash=initial.budget,maxDebt=0,negativeWeeks=0,peakBytes=Buffer.byteLength(saved),peakUtf16=saved.length*2,blocked=false;
+  let weeks=0,minCash=initial.budget,maxDebt=0,negativeWeeks=0,peakBytes=Buffer.byteLength(getSaved()),peakUtf16=getSaved().length*2,blocked=false;
   let loanTotal=0,interest=0,pokal=0,gate=0,operating=0,win=0,draw=0,loss=0;
   let lastSeason=0;
   let cupPlayed=0,shootouts=0,penaltyKicks=0,academySignings=0,retired=0,reloads=0,formationEffect=0,styleEffect=0,expectedPoints=0,expected442=0;
@@ -164,7 +170,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       assert.equal(actions.startMatch(fixture.id),false);
       // Exercise reload mid-match at every season's first fixture.
       if(!isCup&&state.week===1){
-        const restored=loadGameState(decodeGameSave(saved))!;
+        const restored=loadGameState(decodeGameSave(getSaved()))!;
         assert.deepEqual(JSON.parse(JSON.stringify(restored.pendingMatch)),JSON.parse(JSON.stringify(pending)));
         actions=capture(restored);state=restored;
         reloads++;
@@ -206,7 +212,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     if(season!==lastSeason){
       lastSeason=season;
       // Real saved-state reload at each season boundary.
-      const restored=loadGameState(decodeGameSave(saved))!;
+      const restored=loadGameState(decodeGameSave(getSaved()))!;
       assert.equal(restored.budget,state.budget);assert.deepEqual(restored.economy.archivedWeeks,state.economy.archivedWeeks);
       actions=capture(restored);state=restored;
       if(profile.loan&&state.economy.debt===0)loan();
@@ -265,7 +271,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     operating+=forecast.net+forecast.principalRepayment;
     weeks++;minCash=Math.min(minCash,state.budget);maxDebt=Math.max(maxDebt,state.economy.debt);
     if(state.budget<0)negativeWeeks++;
-    peakBytes=Math.max(peakBytes,Buffer.byteLength(saved));peakUtf16=Math.max(peakUtf16,saved.length*2);
+    peakBytes=Math.max(peakBytes,Buffer.byteLength(getSaved()));peakUtf16=Math.max(peakUtf16,getSaved().length*2);
     if(week===22||isGameOver(state)){
       retired+=oldIds.filter(id=>!state.squad.players[id]).length;
       assert.equal(new Set(Object.values(state.leagueMembership).flat()).size,48);
