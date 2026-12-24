@@ -49,7 +49,7 @@ it('changes only actual gate receipts with venue, while average operations and s
     const away=loadGameState({...base,week:fixtures.find(f=>!f.isHome)!.week})!;
     const h=getWeekForecast(home),a=getWeekForecast(away);
     assert.equal(h.mediaIncome,media[i]);assert.equal(a.mediaIncome,h.mediaIncome);
-    assert.equal(h.ticketRevenue,1200*TICKET_PRICE);assert.equal(a.ticketRevenue,0);
+    assert.equal(h.ticketRevenue,Math.min(1200,home.stadiumCapacity)*TICKET_PRICE);assert.equal(a.ticketRevenue,0);
     assert.equal(h.income-a.income,h.ticketRevenue);
     assert.equal(h.expenses,a.expenses);
     assert.equal(h.averageWeekIncome,a.averageWeekIncome);
