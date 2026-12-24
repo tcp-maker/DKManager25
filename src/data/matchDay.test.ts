@@ -34,6 +34,33 @@ describe('matchday navigation and polish',()=>{
     assert.equal(getMatchDayStage({...full,startingLineup:onePerLine}),'ready');
     assert.equal(getMatchDayStage({...full,startingLineup:onePerLine.slice(0,3).concat(onePerLine[0])}),'lineup');
   });
+  it('enforces one player per line at league and cup kickoff',()=>{
+    const full=state();
+    const squad=Object.values(full.squad.players);
+    const onePerLine=(['GK','DF','MF','FW'] as const).map(position=>squad.find(player=>player.position===position)!.id);
+    const fixture=getSeasonFixtures(club)[0];
+    const valid={...full,startingLineup:onePerLine};
+    assert.ok(startRoundMatch(valid,fixture.id,1000).pendingMatch,'four covered lines must start');
+    for(const missing of ['GK','DF','MF','FW'] as const){
+      const invalid=onePerLine.filter(id=>full.squad.players[id].position!==missing);
+      const substitute=squad.find(player=>player.position!==missing&&!invalid.includes(player.id))!;
+      const lineup=[...invalid,substitute.id];
+      const candidate={...full,startingLineup:lineup};
+      assert.equal(getMatchDayStage(candidate),'lineup');
+      assert.equal(startRoundMatch(candidate,fixture.id,1000).pendingMatch,null);
+    }
+    const leaguePlayed=startRoundMatch(full,fixture.id,1000);
+    const settled=finishRoundMatch(leaguePlayed,leaguePlayed.pendingMatch!,1000+MATCH_DURATION_MS);
+    const cupState=loadGameState({...settled,week:3})!;
+    // Cup readiness is checked only if a cup fixture is actually scheduled.
+    const cup=getUpcomingCupFixture(cupState);
+    if(cup){
+      const cupValid={...cupState,startingLineup:onePerLine};
+      assert.ok(startRoundMatch(cupValid,cup.id,2000).pendingMatch);
+      const cupInvalid={...cupState,startingLineup:onePerLine.filter(id=>cupState.squad.players[id].position!=='FW')};
+      assert.equal(startRoundMatch(cupInvalid,cup.id,2000).pendingMatch,null);
+    }
+  });
   it('keeps formation before manual roles, shows shortcuts only when ready, and collapses saved slots without removing them',()=>{
     const full=state(), html=markup(full);
     assert.match(html,/Gå til kampstart/);
