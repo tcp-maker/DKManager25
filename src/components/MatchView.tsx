@@ -4,12 +4,12 @@ import TacticsPanel, { RecordedTactics } from './TacticsPanel';
 import { FORMATIONS, FORMATION_DEFINITIONS, FIT_LABELS, getFormationSlots, getPositionFit, recommendLineup, type Formation } from '../lib/formations';
 import { MAX_CAREER_SEASONS } from '../lib/career';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { canChangeTactics, getActiveMatchPlayers, getCurrentWeekMatch, getCurrentCupRecord, getUpcomingCupFixture, getPendingPenaltyKicks, useGame } from '../context/GameContext';
+import { canChangeTactics, getActiveMatchPlayers, hasPlayableStartingLineup, getCurrentWeekMatch, getCurrentCupRecord, getUpcomingCupFixture, getPendingPenaltyKicks, useGame } from '../context/GameContext';
 import { CUP_WIN_PRIZES, CUP_FINALIST_PRIZE } from '../lib/cupEconomy';
 import { CUP_ROUND_NAMES, roundForWeek } from '../data/cup';
 import CupOverview, { CupResult } from './CupOverview';
 import { PenaltyShootout } from './PenaltyShootout';
-import { MIN_MATCH_SQUAD_SIZE, hasPlayableMatchLineup } from '../types/squads';
+import { MIN_MATCH_SQUAD_SIZE } from '../types/squads';
 import {
   calculateSquadStrength,
   getMatchPerformanceRating,
@@ -283,7 +283,7 @@ const MatchView: React.FC = () => {
     [gameState.startingLineup, gameState.squad.players],
   );
   const matchSquadSize = matchSquad.length;
-  const lineupValid = hasPlayableMatchLineup(matchSquad);
+  const lineupValid = hasPlayableStartingLineup(gameState);
   const [squadWarning,setSquadWarning]=useState<'yellow'|'red'|null>(null);
   const warningLevel = matchSquadSize >= 11 ? null : matchSquadSize >= 8 ? 'yellow' : matchSquadSize >= 4 ? 'red' : null;
   const previousWarningLevel=useRef<string|null>(null);

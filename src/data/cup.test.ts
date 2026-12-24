@@ -15,9 +15,15 @@ import EconomyView from '../components/EconomyView';
 
 const club=LEAGUES[3].teams[0];
 const reload=(state:GameState)=>loadGameState(JSON.parse(JSON.stringify(state)))!;
+const validLineup = (players: ReturnType<typeof getTeamSquadRecord>) => {
+  const ids = Object.keys(players);
+  const anchors = (['GK', 'DF', 'MF', 'FW'] as const).map(position => ids.find(id => players[id].position === position)!);
+  assert.ok(anchors.every(Boolean), 'Cup fixture requires all four tactical lines');
+  return [...new Set([...anchors, ...ids])].slice(0, 11);
+};
 const state=()=> {
   const players=getTeamSquadRecord(club);
-  return loadGameState({...createNewClubGameState(club),budget:1000000000,squad:{clubId:club.id,players},startingLineup:Object.keys(players).slice(0,11)})!;
+  return loadGameState({...createNewClubGameState(club),budget:1000000000,squad:{clubId:club.id,players},startingLineup:validLineup(players)})!;
 };
 const capture=(state:GameState)=>{
   let actions!:ReturnType<typeof useGame>;
@@ -207,7 +213,7 @@ it('posts actual cup income once on weekly settlement, including seeded byes, ch
   for(const scenario of scenarios){
     const team=LEAGUES.flatMap(l=>l.teams).find(t=>t.id===scenario.clubId)!;
     const players=getTeamSquadRecord(team);
-    const initial=loadGameState({...createNewClubGameState(team),budget:1000000000,squad:{clubId:team.id,players},startingLineup:Object.keys(players).slice(0,11)})!;
+    const initial=loadGameState({...createNewClubGameState(team),budget:1000000000,squad:{clubId:team.id,players},startingLineup:validLineup(players)})!;
     const actions=capture(initial);
     let totalPrize=0,totalGate=0,homeCupCount=0,prizeCount=0;
     for(const fixture of getSeasonFixtures(team,initial.leagueMembership)){

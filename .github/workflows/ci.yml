@@ -45,6 +45,8 @@ jobs:
         run: npm run build
 
   ap2-full-careers:
+    # Run expensive career simulations only after the complete test-and-build gate passes.
+    needs: test-and-build
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     strategy:

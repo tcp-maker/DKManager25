@@ -106,8 +106,11 @@ describe('weekly ASI development and season aging', () => {
   it('captures real kickoff participants and level, survives reload and settles exactly once after lineup/transfer changes', () => {
     const baseline = createNewClubGameState(club);
     const raw = getTeamSquadRecord(club);
-    const players = Object.fromEntries(Object.keys(raw).map(id => [id,makePlayer(19,60,id)]));
-    const ids = Object.keys(players);
+    const players = Object.fromEntries(Object.keys(raw).map(id => [id,{...makePlayer(19,60,id),position:raw[id].position,primaryRole:raw[id].primaryRole}]));
+    const rawIds = Object.keys(players);
+    const anchors = (['GK', 'DF', 'MF', 'FW'] as const).map(position => rawIds.find(id => players[id].position === position)!);
+    assert.ok(anchors.every(Boolean), 'Development fixture requires all four tactical lines');
+    const ids = [...new Set([...anchors, ...rawIds])];
     const initial = loadGameState({...baseline,budget:100000000,squad:{clubId:club.id,players},startingLineup:ids.slice(0,11),trainingFacilityLevel:5})!;
     const fixture = getSeasonFixtures(club,initial.leagueMembership)[0];
     const pending = startRoundMatch(initial,fixture.id,1000);
@@ -152,7 +155,7 @@ describe('weekly ASI development and season aging', () => {
   it('integrates 66 settled rounds, three promotions and age changes without resetting development, assets or salaries', () => {
     const baseline = createNewClubGameState(club);
     const raw = getTeamSquadRecord(club);
-    const players = Object.fromEntries(Object.keys(raw).map(id => [id,makePlayer(19,60,id)]));
+    const players = Object.fromEntries(Object.keys(raw).map(id => [id,{...makePlayer(19,60,id),position:raw[id].position,primaryRole:raw[id].primaryRole}]));
     const ids = Object.keys(players);
     const marketYoung = makePlayer(19,60,'test-young');
     const marketOld = makePlayer(39,60,'test-old');
