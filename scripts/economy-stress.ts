@@ -125,14 +125,14 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       .sort((a,b)=>rank(a,strategy)-rank(b,strategy)||a.id.localeCompare(b.id));
     for(const position of positions){
       while(Object.values(state.squad.players).filter(p=>p.position===position).length<lineupTargets[position]&&Object.keys(state.squad.players).length<target){
-        const missing=Object.keys(state.squad.players).length<8;
+        const missing=Object.keys(state.squad.players).length<11;
         const p=available().find(p=>p.position===position&&(missing||state.budget-price(p)>=profile.reserve));
         if(!p||!buy(p))break;
       }
     }
     while(Object.keys(state.squad.players).length<target){
       const size=Object.keys(state.squad.players).length;
-      const p=available().find(p=>size<8||state.budget-price(p)>=profile.reserve);
+      const p=available().find(p=>size<11||state.budget-price(p)>=profile.reserve);
       if(!p||!buy(p))break;
     }
   };
@@ -343,10 +343,28 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       }
     }
     if(isGameOver(state))break;
-    if(Object.keys(state.squad.players).length<8){
+    // A real match needs eleven players, not eight. Try legal market purchases
+    // before kickoff without gifting cash, players, or relaxing the match rules.
+    if(Object.keys(state.squad.players).length<11){
       if(profile.loan&&state.economy.lastLoanWeekKey!==key)loan();
       fill(11);
-      if(Object.keys(state.squad.players).length<8){blocked=true;break;}
+      if(Object.keys(state.squad.players).length<11){
+        const market=Object.values(state.transferMarket);
+        console.log(JSON.stringify({
+          rosterBlock:true,club:club.name,division,stadiumPolicy,strategy,season,week,
+          squadSize:Object.keys(state.squad.players).length,cash:state.budget,
+          reserve:profile.reserve,marketSize:market.length,
+          affordableMarket:market.filter(p=>price(p)<=state.budget).length,
+          affordableByPosition:Object.fromEntries(positions.map(position=>[
+            position,market.filter(p=>p.position===position&&price(p)<=state.budget).length,
+          ])),
+          missingByPosition:Object.fromEntries(positions.map(position=>[
+            position,Math.max(0,lineupTargets[position]-Object.values(state.squad.players).filter(p=>p.position===position).length),
+          ])),
+        }));
+        blocked=true;
+        break;
+      }
     }
     if(!careerMode)action(()=>actions.setStartingLineup(legacy442?recommendLegacy442(Object.values(state.squad.players)):getRecommendedLineup(Object.values(state.squad.players))));
     const fixture=getCurrentFixture(state)!;
