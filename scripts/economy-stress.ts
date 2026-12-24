@@ -117,6 +117,29 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       stadiumBookValue:state.economy.stadiumBookValue,squadValue:calculateSquadValue(state.squad.players)}).amount;
     if(available>0)action(()=>actions.takeLoan(available));
   };
+  const economicDiagnosis=(reason:string)=>{
+    const forecast=getWeekForecast(state);
+    const players=Object.values(state.squad.players);
+    const market=Object.values(state.transferMarket);
+    const loanOffer=calculateLoanOffer({cash:state.budget,debt:state.economy.debt,
+      stadiumBookValue:state.economy.stadiumBookValue,squadValue:calculateSquadValue(state.squad.players)}).amount;
+    return {economicDiagnosis:true,reason,club:club.name,division,stadiumPolicy,strategy,
+      season:state.season,week:state.week,cash:state.budget,debt:state.economy.debt,
+      equity:forecast.equity,loanOffer,loansEnabledByTestProfile:profile.loan,
+      reserveTarget:profile.reserve,weeklyNet:forecast.net,
+      projectedCashAfterSettlement:forecast.cashAfterSettlement,
+      weeklySquadWages:players.reduce((sum,p)=>sum+estimateWeeklySalary(p),0),
+      squadSize:players.length,playersByPosition:Object.fromEntries(positions.map(pos=>
+        [pos,players.filter(p=>p.position===pos).length])),
+      playerAges:players.map(p=>({id:p.id,age:p.age,position:p.position})),
+      marketSize:market.length,affordableMarket:market.filter(p=>price(p)<=state.budget).length,
+      minimumMarketPrice:market.length?Math.min(...market.map(price)):null,
+      affordableByPosition:Object.fromEntries(positions.map(pos=>
+        [pos,market.filter(p=>p.position===pos&&price(p)<=state.budget).length])),
+      activeSaveUtf16MiB:Math.round(getSaved().length*2/1048576*100)/100,
+      storageUtf16MiB:Math.round([...storage.values()].reduce((n,v)=>n+v.length*2,0)/1048576*100)/100,
+      quotaRejectedWrites,primaryQuotaFailures,archiveFootprint:archiveFootprint(state)};
+  };
   const buy=(candidate:Player)=>{const result=action(()=>actions.addPlayer(candidate));return result===true;};
   const fill=(target:number)=>{
     // Fill real position gaps before extra reserves. Young players limit
@@ -349,6 +372,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       if(profile.loan&&state.economy.lastLoanWeekKey!==key)loan();
       fill(11);
       if(Object.keys(state.squad.players).length<11){
+        console.log(JSON.stringify(economicDiagnosis('roster-shortage')));
         const market=Object.values(state.transferMarket);
         console.log(JSON.stringify({
           rosterBlock:true,club:club.name,division,stadiumPolicy,strategy,season,week,
@@ -395,6 +419,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     weeks++;minCash=Math.min(minCash,state.budget);maxDebt=Math.max(maxDebt,state.economy.debt);
     if(state.budget<0)negativeWeeks++;
     peakBytes=Math.max(peakBytes,Buffer.byteLength(getSaved()));peakUtf16=Math.max(peakUtf16,getSaved().length*2);
+    if(week===22 && [1,5,10,15,20].includes(season)) console.log(JSON.stringify(economicDiagnosis('season-checkpoint')));
     if(week===22||isGameOver(state)){
       retired+=oldIds.filter(id=>!state.squad.players[id]).length;
       assert.equal(new Set(Object.values(state.leagueMembership).flat()).size,48);
