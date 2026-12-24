@@ -35,6 +35,21 @@ describe('matchday navigation and polish',()=>{
     assert.equal(getMatchDayStage({...full,startingLineup:onePerLine}),'ready');
     assert.equal(getMatchDayStage({...full,startingLineup:onePerLine.slice(0,3).concat(onePerLine[0])}),'lineup');
   });
+  it('K2 requires occupied tactical GK, DF, MF and FW slots, including alternate formations',()=>{
+    const full=state(), fixture=getSeasonFixtures(club)[0];
+    const players=(['GK','DF','MF','FW'] as const).map(pos=>Object.values(full.squad.players).find(p=>p.position===pos)!.id);
+    const slots=Array(11).fill('') as string[];
+    [0,1,5,9].forEach((index,i)=>{slots[index]=players[i];});
+    const valid={...full,startingLineup:slots};
+    assert.equal(getMatchDayStage(valid),'ready');
+    assert.ok(startRoundMatch(valid,fixture.id,1000).pendingMatch);
+    const wrong={...full,startingLineup:[...players]};
+    assert.equal(getMatchDayStage(wrong),'lineup');
+    assert.equal(startRoundMatch(wrong,fixture.id,1000).pendingMatch,null);
+    const diamond={...full,formation:'4-1-2-1-2' as const,startingLineup:slots};
+    assert.equal(getMatchDayStage(diamond),'ready');
+    assert.ok(startRoundMatch(diamond,fixture.id,1000).pendingMatch);
+  });
   it('enforces one player per line at league kickoff',()=>{
     const full=state();
     const squad=Object.values(full.squad.players);
