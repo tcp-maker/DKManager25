@@ -447,7 +447,10 @@ const divisions=divisionArg===undefined?[0,1,2,3]:[Number(divisionArg)];
 const strategies=strategyArg===undefined?Object.keys(profiles) as Strategy[]:[strategyArg as Strategy];
 for(const division of divisions)for(const strategy of strategies){
   assert.ok(LEAGUES[division]&&profiles[strategy]);
-  console.log(JSON.stringify({result:run(division,strategy,careerSeed,maxSeasons,legacy442,stadiumPolicy as 'legacy'|'hold'|'expand'|'adapt')}));
+  const result=run(division,strategy,careerSeed,maxSeasons,legacy442,stadiumPolicy as 'legacy'|'hold'|'expand'|'adapt');
+  console.log(JSON.stringify({result}));
+  // An incomplete career is a failed dynamic balance scenario, not a green test.
+  if(stadiumPolicy!=='legacy')assert.notEqual(result.status,'blocked',`roster blocked: ${result.club}, division ${division}, stadium ${stadiumPolicy}, season ${result.season}, players ${result.players}, cash ${result.cash}`);
 }
 
 // AP3 regression: exercise real browser save, automatic history, explicit snapshot,
