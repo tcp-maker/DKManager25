@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { createNewClubGameState, GameProvider, loadGameState, useGame } from '../context/GameContext';
+import { createNewClubGameState, GameProvider, getCurrentWeekMatch, getUpcomingCupFixture, loadGameState, useGame } from '../context/GameContext';
 import { getSeasonFixtures, LEAGUES } from './leagues';
 import { getTeamSquadRecord } from './players';
 import { playRequiredCupMatch } from './cupTestHelper';
@@ -50,7 +50,7 @@ it('AP2 extended: 60 real GameProvider careers settle 440 weeks each', { timeout
           playRequiredCupMatch(actions);
           const settlement = actions.handleNextWeek(`${season}-${fixture.week}`);
           const observed = loadGameState();
-          assert.notEqual(settlement, null, `settlement blocked: run=${run + 1}/60 club=${club.id} season=${season} fixtureWeek=${fixture.week} actualSeason=${observed?.season} actualWeek=${observed?.week} bankrupt=${observed?.economy.isBankrupt} history=${observed?.seasonHistory.length}`);
+          assert.notEqual(settlement, null, `settlement blocked: run=${run + 1}/60 club=${club.id} season=${season} fixtureWeek=${fixture.week} actualSeason=${observed?.season} actualWeek=${observed?.week} bankrupt=${observed?.economy.isBankrupt} history=${observed?.seasonHistory.length} pending=${observed?.pendingMatch?.fixtureId ?? 'none'} leagueMatch=${observed ? Boolean(getCurrentWeekMatch(observed)) : 'unknown'} cupPending=${observed ? getUpcomingCupFixture(observed)?.id ?? 'none' : 'unknown'} lastSettled=${observed?.economy.lastProcessedWeekKey ?? 'none'}`);
           const settled = loadGameState()!;
           assert.ok(Number.isFinite(settled.budget));
           assert.ok(Number.isFinite(calculateSquadValue(settled.squad.players)));
