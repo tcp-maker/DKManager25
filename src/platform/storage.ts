@@ -42,6 +42,8 @@ export const listVersionedSaves = async (): Promise<VersionedSaveEntry[]> => {
 let pendingWrite = Promise.resolve();
 
 const isNativePlatform = () => Capacitor.isNativePlatform();
+const isQuotaError = (error: unknown): boolean =>
+  error instanceof Error && (error.name === 'QuotaExceededError' || error.message.includes('QuotaExceededError'));
 
 export type SaveLoadResult =
   | { status: 'missing' }
@@ -157,11 +159,26 @@ export const saveStoredGameState = (state: unknown): Promise<void> => {
   if (!isNativePlatform()) {
     try {
       const previous = localStorage.getItem(STORAGE_KEY);
-      // Keep the last valid committed career as a recovery point.
+      // Backups are best-effort; never let a backup quota error block the active career.
       if (previous !== null && decodeStoredSave(previous, 'browser').status === 'valid') {
-        localStorage.setItem(BACKUP_KEY, previous);
+        try { localStorage.setItem(BACKUP_KEY, previous); }
+        catch (error) { console.warn('Sikkerhedskopi kunne ikke gemmes', error); }
       }
-      localStorage.setItem(STORAGE_KEY, serializedState);
+      try {
+        localStorage.setItem(STORAGE_KEY, serializedState);
+      } catch (error) {
+        // Release historical snapshots first, then the redundant backup, before
+        // retrying the indispensable active save. Never discard the active save.
+        if (!isQuotaError(error)) throw error;
+        localStorage.removeItem(HISTORY_KEY);
+        try {
+          localStorage.setItem(STORAGE_KEY, serializedState);
+        } catch (retryError) {
+          if (!isQuotaError(retryError)) throw retryError;
+          localStorage.removeItem(BACKUP_KEY);
+          localStorage.setItem(STORAGE_KEY, serializedState);
+        }
+      }
       // History is best-effort: a full quota must not prevent the primary save.
       void appendHistory(serializedState, false).catch(error => console.warn('Historik kunne ikke gemmes', error));
       return Promise.resolve();
