@@ -85,7 +85,7 @@ const rank=(p:Player,strategy:Strategy)=>strategy==='cautious'
   ? (price(p)+22*estimateWeeklySalary(p))/Math.max(p.asi,1)
   : strategy==='balanced' ? (price(p)+11*estimateWeeklySalary(p))/Math.max(p.asi,1)**2 : -p.asi;
 
-export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeasons=20,legacy442=false){
+export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeasons=20,legacy442=false,stadiumPolicy:'legacy'|'hold'|'expand'|'adapt'='legacy'){
   const careerMode=careerSeed!==undefined;
   const seedLabel=careerMode?`career-stress-v1:${careerSeed}`:'economic-stress-v1';
   const club=LEAGUES[division].teams[0],profile=profiles[strategy];
@@ -316,10 +316,26 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
           action(()=>which==='training'?actions.upgradeTrainingFacility():actions.upgradeMedicalFacility());
         }
       }
-      const preview=getStadiumUpgradePreview(state);
-      if(state.budget-STADIUM_UPGRADE_COST>=profile.reserve&&
-        (strategy==='aggressive'&&state.stadiumCapacity<5500||state.fanCount>=state.stadiumCapacity&&preview.paybackWeeks!==null&&preview.paybackWeeks<=44)){
-        actions=capture(state);action(()=>actions.upgradeStadium());
+      // AP3-U2: compare stadium decisions under identical career seeds.
+      // 'legacy' preserves the existing AP2/AP3 career regression behavior.
+      if(stadiumPolicy==='legacy'){
+        const preview=getStadiumUpgradePreview(state);
+        if(state.budget-STADIUM_UPGRADE_COST>=profile.reserve&&
+          (strategy==='aggressive'&&state.stadiumCapacity<5500||state.fanCount>=state.stadiumCapacity&&preview.paybackWeeks!==null&&preview.paybackWeeks<=44)){
+          actions=capture(state);action(()=>actions.upgradeStadium());
+        }
+      }else if(stadiumPolicy!=='hold'){
+        const demand=state.fanCount;
+        const capacity=state.stadiumCapacity;
+        // Adapt: reduce surplus capacity when demand falls below half the seats.
+        // Never sell seats for cash; the real action posts demolition and write-down.
+        if(stadiumPolicy==='adapt'&&capacity-demand>=1000&&demand<capacity/2&&capacity>1000){
+          const seats=([2500,2000,1500,1000,500] as const).find(step=>
+            capacity-step>=Math.max(500,demand+500)&&state.budget-step*100>=profile.reserve);
+          if(seats){actions=capture(state);assert.equal(action(()=>actions.changeStadium('reduce',seats)),null);}
+        }else if(demand>capacity&&state.budget-500000>=profile.reserve){
+          actions=capture(state);assert.equal(action(()=>actions.changeStadium('expand',500)),null);
+        }
       }
     }
     if(isGameOver(state))break;
@@ -384,7 +400,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   assert.equal(loanTotal-sum('loan_repayment'),state.economy.debt);
   const lastSeasonSummary=calculateSeasonSummary(account,state.season);
   return {club:club.name,division:LEAGUES[division].name,strategy,status:state.economy.isBankrupt?'bankrupt':isCareerComplete(state)?'complete':blocked?'blocked':state.season>maxSeasons?'partial':'other',
-    economicCheckpoints,
+    economicCheckpoints,stadiumPolicy,
     weeks,season:state.season,finalDivision:state.selectedClub?.league,cash:state.budget,minCash,maxDebt,negativeWeeks,
     finalDebt:state.economy.debt,equity:summary.equity,loanTotal,interest,pokal,gate,operating,win,draw,loss,
     fans:state.fanCount,stadium:state.stadiumCapacity,players:Object.keys(state.squad.players).length,
@@ -402,12 +418,14 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
 const divisionArg=process.argv[2],strategyArg=process.argv[3],careerSeed=process.argv[4],maxSeasons=process.argv[5]===undefined?20:Number(process.argv[5]);
 assert.ok(Number.isInteger(maxSeasons)&&maxSeasons>=1&&maxSeasons<=20);
 const legacy442=process.argv[6]==='legacy442';
+const stadiumPolicy=process.argv[7]??'legacy';
+assert.ok(['legacy','hold','expand','adapt'].includes(stadiumPolicy));
 assert.ok(process.argv[6]===undefined||legacy442);
 const divisions=divisionArg===undefined?[0,1,2,3]:[Number(divisionArg)];
 const strategies=strategyArg===undefined?Object.keys(profiles) as Strategy[]:[strategyArg as Strategy];
 for(const division of divisions)for(const strategy of strategies){
   assert.ok(LEAGUES[division]&&profiles[strategy]);
-  console.log(JSON.stringify({result:run(division,strategy,careerSeed,maxSeasons,legacy442)}));
+  console.log(JSON.stringify({result:run(division,strategy,careerSeed,maxSeasons,legacy442,stadiumPolicy as 'legacy'|'hold'|'expand'|'adapt')}));
 }
 
 // AP3 regression: exercise real browser save, automatic history, explicit snapshot,
