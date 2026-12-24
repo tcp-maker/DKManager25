@@ -1,5 +1,5 @@
 import type { Player } from '../types/player';
-import { selectMatchSquad } from '../data/players';
+import { createPlayer, getDeterministicPlayerName, selectMatchSquad } from '../data/players';
 import { agePlayerAtSeasonEnd, developPlayerWeek } from './playerDevelopment';
 import { DEVELOPMENT_WEEKS } from './developmentRules';
 
@@ -23,7 +23,24 @@ export const projectAiSquad = (roster: Player[], season: number, week: number): 
       return ageAtEnd ? agePlayerAtSeasonEnd(next) : next;
     });
   };
-  for (let year = 0; year < completedSeasons; year++) advance(DEVELOPMENT_WEEKS, true);
+  for (let year = 0; year < completedSeasons; year++) {
+    advance(DEVELOPMENT_WEEKS, true);
+    // Replace retired players with deterministic academy graduates in the same roles.
+    // Replacement IDs are stable across reloads and cannot collide with original IDs.
+    squad = squad.map(player => {
+      if (player.age < 39) return player;
+      const id = `${player.id}-ai-youth-${year + 2}`;
+      return createPlayer({
+        id,
+        name: getDeterministicPlayerName(id),
+        age: 18 + ((year + player.id.length) % 4),
+        position: player.position,
+        primaryRole: player.primaryRole,
+        secondaryRoles: player.secondaryRoles,
+        base: Math.max(35, Math.min(80, player.asi - 8)),
+      });
+    });
+  }
   advance(completedWeeks, false);
   return squad;
 };
