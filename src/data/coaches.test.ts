@@ -1,4 +1,4 @@
-import { getFormationRatingEffect } from '../lib/formations';
+import { getFormationRatingEffect, recommendLineup } from '../lib/formations';
 import { playRequiredCupMatch } from './cupTestHelper';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -19,7 +19,7 @@ const validLineup = (players: ReturnType<typeof getTeamSquadRecord>, limit = 11)
   const ids = Object.keys(players);
   const anchors = (['GK', 'DF', 'MF', 'FW'] as const).map(position => ids.find(id => players[id].position === position)!);
   assert.ok(anchors.every(Boolean), 'Fixture must provide all four tactical lines');
-  return [...new Set([...anchors, ...ids])].slice(0, limit);
+  return recommendLineup([...new Set([...anchors, ...ids])].slice(0, limit).map(id => players[id]));
 };
 const base = () => {
   const initial = createNewClubGameState(club);
