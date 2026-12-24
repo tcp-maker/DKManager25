@@ -13,6 +13,12 @@ import LeagueTablesView from '../components/LeagueTablesView';
 import MatchView from '../components/MatchView';
 import type { Club } from '../types/clubs';
 
+const validLineup = (players: ReturnType<typeof getTeamSquadRecord>) => {
+  const ids = Object.keys(players);
+  const anchors = (['GK', 'DF', 'MF', 'FW'] as const).map(position => ids.find(id => players[id].position === position)!);
+  assert.ok(anchors.every(Boolean), 'Promotion fixture requires all four tactical lines');
+  return [...new Set([...anchors, ...ids])].slice(0, 11);
+};
 const initial = createInitialLeagueMembership();
 const club = LEAGUES[3].teams[0];
 const allIds = Object.values(initial).flat().sort();
@@ -134,7 +140,7 @@ describe('promotion and relegation across all four divisions', () => {
     const baseline = createNewClubGameState(club);
     const state = {
       ...baseline, week: 22, budget: 100000000, coachLevel: 3,
-      squad: { clubId: club.id, players }, startingLineup: Object.keys(players).slice(0, 11),
+      squad: { clubId: club.id, players }, startingLineup: validLineup(players),
       leagueMatches: seasonRecords(club, initial, 1, 'win'),
     };
     const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
