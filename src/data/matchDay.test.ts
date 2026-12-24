@@ -22,18 +22,19 @@ const markup=(state:GameState, view:typeof App|typeof MatchView=MatchView)=>
   renderToStaticMarkup(createElement(GameProvider,{initialState:state,children:createElement(view)}));
 
 describe('matchday navigation and polish',()=>{
-  it('distinguishes an empty squad from an incomplete lineup and never offers kickoff below 4',()=>{
+  it('distinguishes an empty squad from an incomplete tactical lineup',()=>{
     assert.equal(getMatchDayStage(fresh()),'recruit');
     assert.equal(MATCH_DAY_STATUS.recruit.view,'transfers');
     const full=state(), unselected={...full,startingLineup:[]};
     assert.equal(getMatchDayStage(unselected),'lineup');
     assert.doesNotMatch(markup(unselected),/Gå til kampstart/);
     assert.match(markup(unselected),/Minimum 4 spillere krævet/);
-    assert.equal(getMatchDayStage({...full,startingLineup:full.startingLineup.slice(0,3)}),'lineup');
-    const onePerLine = (['GK','DF','MF','FW'] as const).map(position =>
-      Object.values(full.squad.players).find(player => player.position === position)!.id);
-    assert.equal(getMatchDayStage({...full,startingLineup:onePerLine}),'ready');
-    assert.equal(getMatchDayStage({...full,startingLineup:onePerLine.slice(0,3).concat(onePerLine[0])}),'lineup');
+    const ids=(['GK','DF','MF','FW'] as const).map(pos=>Object.values(full.squad.players).find(p=>p.position===pos)!.id);
+    const tactical=Array(11).fill('') as string[];
+    [0,1,5,9].forEach((index,i)=>{tactical[index]=ids[i];});
+    assert.equal(getMatchDayStage({...full,startingLineup:tactical}),'ready');
+    assert.equal(getMatchDayStage({...full,startingLineup:tactical.slice(0,9)}),'lineup');
+    assert.equal(getMatchDayStage({...full,startingLineup:[ids[0],ids[0],ids[1],ids[2]]}),'lineup');
   });
   it('K2 requires occupied tactical GK, DF, MF and FW slots, including alternate formations',()=>{
     const full=state(), fixture=getSeasonFixtures(club)[0];
@@ -50,24 +51,6 @@ describe('matchday navigation and polish',()=>{
     assert.equal(getMatchDayStage(diamond),'ready');
     assert.ok(startRoundMatch(diamond,fixture.id,1000).pendingMatch);
   });
-  it('enforces one player per line at league kickoff',()=>{
-    const full=state();
-    const squad=Object.values(full.squad.players);
-    const onePerLine=(['GK','DF','MF','FW'] as const).map(position=>squad.find(player=>player.position===position)!.id);
-    const fixture=getSeasonFixtures(club)[0];
-    const valid={...full,startingLineup:onePerLine};
-    assert.ok(startRoundMatch(valid,fixture.id,1000).pendingMatch,'four covered lines must start');
-    for(const missing of ['GK','DF','MF','FW'] as const){
-      const invalid=onePerLine.filter(id=>full.squad.players[id].position!==missing);
-      const substitute=squad.find(player=>player.position!==missing&&!invalid.includes(player.id))!;
-      const lineup=[...invalid,substitute.id];
-      const candidate={...full,startingLineup:lineup};
-      assert.equal(getMatchDayStage(candidate),'lineup');
-      assert.ok(!startRoundMatch(candidate,fixture.id,1000).pendingMatch);
-    }
-
-  });
-
   it('K3 edge cases: validates IDs, ownership, duplicates, slots, persistence and cup kickoff',()=>{
     const full=state(), fixture=getSeasonFixtures(club)[0];
     const ids=(['GK','DF','MF','FW'] as const).map(position=>Object.values(full.squad.players).find(p=>p.position===position)!.id);
