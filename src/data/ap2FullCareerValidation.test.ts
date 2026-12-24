@@ -15,13 +15,12 @@ import { calculateClubSolvency, calculateSquadValue, calculateSquadWageBill } fr
 it('AP2 extended: 60 real GameProvider careers settle 440 weeks each', { timeout: 600_000 }, () => {
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const storage = new Map<string, string>();
-  let saved: string | null = null;
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
       getItem: (key: string) => storage.get(key) ?? null,
-      setItem: (key: string, value: string) => { storage.set(key, value); saved = value; },
-      removeItem: (key: string) => { storage.delete(key); saved = null; },
+      setItem: (key: string, value: string) => { storage.set(key, value); },
+      removeItem: (key: string) => { storage.delete(key); },
     },
   });
   try {
@@ -32,7 +31,6 @@ it('AP2 extended: 60 real GameProvider careers settle 440 weeks each', { timeout
     let completed = 0;
     for (let run = 0; run < 60; run++) {
       storage.clear();
-      saved = null;
       const league = LEAGUES[run % LEAGUES.length];
       const club = league.teams[Math.floor(run / LEAGUES.length) % league.teams.length];
       const baseline = createNewClubGameState(club);
