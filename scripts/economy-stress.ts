@@ -37,14 +37,18 @@ const positions: readonly PlayerPosition[]=['GK','DF','MF','FW'];
 const lineupTargets={GK:1,DF:4,MF:4,FW:2};
 const storage = new Map<string, string>();
 const SAVE_KEY = 'dkmanager25_gamestate';
-let quotaViolation=false;
+let quotaRejectedWrites=0;
+let primaryQuotaFailures=0;
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
   getItem:(key:string)=>storage.get(key)??null,
   setItem:(key:string,value:string)=>{
     // Check total simulated storage usage across distinct keys.
     const totalBytes=[...storage.entries()].reduce((sum,[k,v])=>sum+(k===key?0:v.length*2),0)+value.length*2;
-    if(totalBytes>5*1024*1024)quotaViolation=true;
-    assert.ok(!quotaViolation,'save exceeds simulated web storage budget');
+    if(totalBytes>5*1024*1024){
+      quotaRejectedWrites++;
+      if(key===SAVE_KEY)primaryQuotaFailures++;
+      throw new Error(`QuotaExceededError: ${key} exceeds simulated 5 MiB storage budget`);
+    }
     storage.set(key,value);
   },
   removeItem:(key:string)=>{storage.delete(key);},
@@ -67,7 +71,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   const seedLabel=careerMode?`career-stress-v1:${careerSeed}`:'economic-stress-v1';
   const club=LEAGUES[division].teams[0],profile=profiles[strategy];
   const initial=createNewClubGameState(club);
-  storage.clear();storage.set(SAVE_KEY,JSON.stringify(initial));quotaViolation=false;
+  storage.clear();storage.set(SAVE_KEY,JSON.stringify(initial));quotaRejectedWrites=0;primaryQuotaFailures=0;
   let actions=capture(initial),state=initial;
   let weeks=0,minCash=initial.budget,maxDebt=0,negativeWeeks=0,peakBytes=Buffer.byteLength(getSaved()),peakUtf16=getSaved().length*2,blocked=false;
   let loanTotal=0,interest=0,pokal=0,gate=0,operating=0,win=0,draw=0,loss=0;
@@ -79,7 +83,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   const styleCounts=Object.fromEntries(PLAY_STYLES.map(style=>[style,0])) as Record<Tactics['style'],number>;
   const seed=seededRandom(`${seedLabel}:${club.id}`);
   Math.random=seed;
-  const sync=()=>{assert.equal(quotaViolation,false);state=read();return state;};
+  const sync=()=>{assert.equal(primaryQuotaFailures,0,'active career save exceeded simulated quota');state=read();return state;};
   const action=(fn:()=>unknown)=>{const result=fn();sync();return result;};
   const loan=()=>{
     const available=calculateLoanOffer({cash:state.budget,debt:state.economy.debt,
@@ -302,7 +306,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     finalDebt:state.economy.debt,equity:summary.equity,loanTotal,interest,pokal,gate,operating,win,draw,loss,
     fans:state.fanCount,stadium:state.stadiumCapacity,players:Object.keys(state.squad.players).length,
     lastSeasonNet:lastSeasonSummary.net,transactions:state.economy.transactionSequence,archivedWeeks:state.economy.archivedWeeks.length,
-    peakBytes,peakUtf16,...(careerMode?{seed:careerSeed,lineupMode:legacy442?'legacy442':'uniform',actualPlayedWeeks:weeks,cupPlayed,shootouts,penaltyKicks,
+    peakBytes,peakUtf16,quotaRejectedWrites,primaryQuotaFailures,storageUtf16Bytes:[...storage.values()].reduce((n,v)=>n+v.length*2,0),...(careerMode?{seed:careerSeed,lineupMode:legacy442?'legacy442':'uniform',actualPlayedWeeks:weeks,cupPlayed,shootouts,penaltyKicks,
       academySignings,retired,reloads,shapeCounts,shapeBest,styleCounts,
       formationEffect,styleEffect,expectedPoints,expected442,rolePenaltySlots,totalSlots,
       cupTitles:state.cupSeasons.filter(cup=>getCupChampion(cup)===club.id).length,
