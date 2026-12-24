@@ -54,7 +54,7 @@ const StadiumView: React.FC = () => {
           <div>
             <p className="text-sm text-gray-600">Billetindtægt · denne uge</p>
             <p className="text-2xl font-bold text-green-600">{weeklyRevenue.toLocaleString('da-DK')} kr</p>
-            <p className="text-xs text-gray-500 mt-1">{preview.before.isHome?'Ligahjemmekamp':'Ligaudekamp: intet billetsalg'}</p>
+            <p className="text-xs text-gray-500 mt-1">{before.isHome?'Ligahjemmekamp':'Ligaudekamp: intet billetsalg'}</p>
           </div>
           <div>
             <p className="text-sm text-gray-600">Fanhumør</p>
