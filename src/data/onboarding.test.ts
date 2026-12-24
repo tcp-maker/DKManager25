@@ -8,6 +8,8 @@ import SquadReadiness from '../components/SquadReadiness';
 import TransferMarketView, { getPurchasePrice, sortTransferPlayers } from '../components/TransferMarketView';
 import { createNewClubGameState, finishRoundMatch, GameProvider, getStartingBudget, MATCH_DURATION_MS, purchasePlayer, startRoundMatch, type GameState } from '../context/GameContext';
 import { getSeasonFixtures, LEAGUES } from './leagues';
+import { getTeamSquadRecord } from './players';
+import { recommendLineup } from '../lib/formations';
 import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE } from '../types/squads';
 
 const noop = () => {};
@@ -71,8 +73,9 @@ describe('first-match onboarding', () => {
   });
 
   it('hides the introductory prompt during an active or completed first match', () => {
-    const initial = buyCheapestPlayers(createNewClubGameState(LEAGUES[3].teams[0]), 8);
-    const state = { ...initial, startingLineup: Object.keys(initial.squad.players) };
+    const initial = createNewClubGameState(LEAGUES[3].teams[0]);
+    const players = getTeamSquadRecord(initial.selectedClub!);
+    const state = { ...initial, squad: {clubId: initial.selectedClub!.id, players}, startingLineup: recommendLineup(Object.values(players)) };
     const pending = startRoundMatch(state, getSeasonFixtures(state.selectedClub)[0].id, 1000);
     assert.ok(pending.pendingMatch);
     assert.doesNotMatch(renderApp(pending), /Din første kamp/);
