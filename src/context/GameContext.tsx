@@ -1349,7 +1349,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       const isCup=canStartCurrentCupFixture(prev,fixture.id);
       const current = isCup?getUpcomingCupFixture(prev):getCurrentFixture(prev);
       if (!prev.selectedClub || !current || (!isCup&&!canStartCurrentFixture(prev, fixture.id))
-        || !hasPlayableMatchLineup(getActiveMatchPlayers(prev))
+        || Object.keys(prev.squad.players).length < 4
         || ![userGoals, opponentGoals].every(goal => isSafeInteger(goal) && goal >= 0)) return prev;
       const homeGoals = current.isHome ? userGoals : opponentGoals;
       const awayGoals = current.isHome ? opponentGoals : userGoals;
