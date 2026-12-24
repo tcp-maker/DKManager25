@@ -1,0 +1,35 @@
+name: AP3-U2 Dynamic Economy Verification
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/economy-stress.ts'
+      - '.github/workflows/ap3-u2-dynamic-economy.yml'
+jobs:
+  dynamic-careers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        division: [0, 1, 2, 3]
+        stadium: [hold, expand, adapt]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Simulate 20 dynamic seasons with checkpoints at 5, 10 and 20
+        run: |
+          mkdir -p results
+          node --expose-gc --max-old-space-size=4096 ./node_modules/.bin/tsx scripts/economy-stress.ts ${{ matrix.division }} balanced ap3-u2-comparable-seed 20 nolegacy ${{ matrix.stadium }} | tee results/division-${{ matrix.division }}-${{ matrix.stadium }}.jsonl
+          grep -q '"result":' results/division-${{ matrix.division }}-${{ matrix.stadium }}.jsonl
+          grep -q '"economicCheckpoint":true' results/division-${{ matrix.division }}-${{ matrix.stadium }}.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-u2-division-${{ matrix.division }}-${{ matrix.stadium }}
+          path: results/*.jsonl
+          if-no-files-found: warn
