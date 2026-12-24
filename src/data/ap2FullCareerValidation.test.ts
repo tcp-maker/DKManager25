@@ -34,8 +34,10 @@ it('AP2 extended: 60 real GameProvider careers settle 440 weeks each', { timeout
       const league = LEAGUES[run % LEAGUES.length];
       const club = league.teams[Math.floor(run / LEAGUES.length) % league.teams.length];
       const baseline = createNewClubGameState(club);
+      // Keep the initial squad below retirement age throughout the 20-season no-transfer scenario.
+      // Older squads require replacement transfers, which this isolated test deliberately does not simulate.
       const players = Object.fromEntries(Object.entries(getTeamSquadRecord(club)).map(([id, p]) =>
-        [id, { ...p, age: 19 + run % 5, salary: 1000 }]));
+        [id, { ...p, age: 19, salary: 1000 }]));
       const ids = Object.keys(players);
       let current = loadGameState({
         ...baseline, budget: 1_000_000_000,
@@ -43,6 +45,7 @@ it('AP2 extended: 60 real GameProvider careers settle 440 weeks each', { timeout
       })!;
       mount(current);
       for (let season = 1; season <= 20; season++) {
+        assert.ok(Object.keys(current.squad.players).length >= 11, `run ${run + 1}, season ${season}: starting squad retired below 11`);
         const fixtures = getSeasonFixtures(current.selectedClub, current.leagueMembership);
         assert.equal(fixtures.length, 22);
         for (const fixture of fixtures) {
@@ -64,7 +67,7 @@ it('AP2 extended: 60 real GameProvider careers settle 440 weeks each', { timeout
         }
         current = loadGameState()!;
         assert.equal(current.seasonHistory.length, season);
-        assert.ok(Object.values(current.squad.players).every(p => p.age === 19 + run % 5 + season));
+        assert.ok(Object.values(current.squad.players).every(p => p.age === 19 + season));
         // Recreate the provider from serialized storage to verify continuity.
         mount(current);
       }
