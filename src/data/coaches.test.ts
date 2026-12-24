@@ -15,10 +15,16 @@ import { calculateSquadStrength, getCalibratedMatchPerformanceRating, getBalance
 
 const club = LEAGUES[0].teams[0];
 const fixtures = getSeasonFixtures(club);
+const validLineup = (players: ReturnType<typeof getTeamSquadRecord>, limit = 11) => {
+  const ids = Object.keys(players);
+  const anchors = (['GK', 'DF', 'MF', 'FW'] as const).map(position => ids.find(id => players[id].position === position)!);
+  assert.ok(anchors.every(Boolean), 'Fixture must provide all four tactical lines');
+  return [...new Set([...anchors, ...ids])].slice(0, limit);
+};
 const base = () => {
   const initial = createNewClubGameState(club);
   const players = getTeamSquadRecord(club);
-  return loadGameState({...initial, budget: 100000000, squad: { clubId: club.id, players }, startingLineup: Object.keys(players).slice(0, 11)})!;
+  return loadGameState({...initial, budget: 100000000, squad: { clubId: club.id, players }, startingLineup: validLineup(players)})!;
 };
 const storageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 let saved: string | null;
@@ -105,7 +111,7 @@ describe('cheftræner – match bonus, persistence and weekly salary', () => {
     assert.equal(getActiveMatchPlayers({...state, startingLineup: [ids[0], ids[0], ...ids.slice(1,8)]}).length, 8);
     assert.equal(neutralRating(withReserve), neutralRating(state));
     assert.deepEqual(startSeeded({...state, coachLevel:5},0.5).pendingMatch!.records, startSeeded({...withReserve, coachLevel:5},0.5).pendingMatch!.records);
-    const eight = {...state, startingLineup:ids.slice(0,8)};
+    const eight = {...state, startingLineup:validLineup(state.squad.players,8)};
     assert.equal(getActiveMatchPlayers(eight).length,8);
     assert.ok(startSeeded({...eight, coachLevel:5},0.5).pendingMatch);
     assert.equal(startSeeded({...eight, startingLineup:ids.slice(0,3), coachLevel:5},0.5).pendingMatch,null);
