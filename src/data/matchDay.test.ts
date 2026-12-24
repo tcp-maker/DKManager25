@@ -126,6 +126,29 @@ describe('matchday navigation and polish',()=>{
     }
     assert.equal(ratings.length,8);
   });
+  it('K5 compares actual 4–11-player probabilities and validates reduced-lineup handicap bounds',()=>{
+    const full=state(), fixture=getSeasonFixtures(club)[0];
+    const squad=Object.values(full.squad.players);
+    const anchors=(['GK','DF','MF','FW'] as const).map(position=>squad.find(p=>p.position===position)!);
+    const selected=[...anchors,...squad.filter(p=>!anchors.some(a=>a.id===p.id))].slice(0,11);
+    const baseline=calculateSquadStrength(selectMatchSquad(getTeamSquad(club)));
+    for(let count=4;count<=11;count++){
+      const players=selected.slice(0,count);
+      const setup=getMatchTacticalSetup({...full,startingLineup:players.map(p=>p.id)},fixture);
+      assert.ok(setup);
+      const strength=calculateSquadStrength(players);
+      const fullRating=getCalibratedMatchPerformanceRating(strength,baseline,club.baseRating,fixture.isHome);
+      const actual=fixture.isHome?setup.homeRating:setup.awayRating;
+      const handicap=fullRating-actual;
+      const maxHandicap=Math.max(0,getMatchPerformanceRating(strength,false));
+      assert.ok(handicap>=-1e-8 && handicap<=maxHandicap+1e-8,`K5 count ${count}: handicap out of bounds`);
+      assert.ok(Math.abs(handicap-maxHandicap*(1-Math.pow(count/11,0.75)))<1e-8);
+      const {win,draw,loss}=setup.probabilities;
+      assert.ok([win,draw,loss].every(p=>Number.isFinite(p)&&p>=0&&p<=1),`K5 count ${count}: invalid probability`);
+      assert.ok(Math.abs(win+draw+loss-1)<1e-8,`K5 count ${count}: probabilities do not sum to 1`);
+      if(count===11)assert.ok(Math.abs(handicap)<1e-8,'K5 full lineup must have no player-count handicap');
+    }
+  });
   it('keeps formation before manual roles, shows shortcuts only when ready, and collapses saved slots without removing them',()=>{
     const full=state(), html=markup(full);
     assert.match(html,/Gå til kampstart/);
