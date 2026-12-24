@@ -53,7 +53,7 @@ import {
 import type { EconomyPeriodSummary, EconomyState, EconomyTransaction } from '../types/economy';
 import type { Player } from '../types/player';
 import type { Club } from '../types/clubs';
-import { MAX_SQUAD_SIZE, hasPlayableMatchLineup, type SquadState } from '../types/squads';
+import { MAX_SQUAD_SIZE, hasPlayableFormationLineup, type SquadState } from '../types/squads';
 import { isFiniteNumber } from '../lib/numbers';
 import { clampFacilityLevel, getFacilityUpgradeCost, getMedicalMatchBonus, getTrainingMatchBonus, MEDICAL_FACILITY_COSTS, TRAINING_FACILITY_COSTS } from '../lib/facilities';
 import { compactEconomyJournal, getAccountingEntries, getArchivedTransactionCount, getIncompleteHistoryThroughSeason, normalizeArchivedWeeks } from '../lib/economyHistory';
@@ -290,6 +290,14 @@ export const canChangeAcademy = canChangeCoach;
 export const getActiveMatchPlayers = (state: GameState): Player[] =>
   normalizeStartingLineup(state.startingLineup, state.squad.players)
     .filter(Boolean).map(id => state.squad.players[id]);
+
+export const hasPlayableStartingLineup = (state: GameState): boolean => {
+  const ids = normalizeStartingLineup(state.startingLineup, state.squad.players);
+  return hasPlayableFormationLineup(
+    getFormationSlots(normalizeFormation(state.formation)),
+    ids.map(id => id ? state.squad.players[id] : undefined),
+  );
+};
 
 /** Capture the actual squad and starters before the simulation, not at next-week settlement. */
 export const getMatchDevelopmentContext = (state: GameState): MatchDevelopmentContext => {
@@ -623,7 +631,7 @@ export const startRoundMatch = (state: GameState, fixtureId: string, now = Date.
   const fixture=isCup?getUpcomingCupFixture(state):getCurrentFixture(state);
   if (!selectedClub || !fixture || (!isCup&&!canStartCurrentFixture(state, fixtureId))) return state;
   const players = getActiveMatchPlayers(state);
-  if (!hasPlayableMatchLineup(players) || !isSafeInteger(now) || now < 0) return state;
+  if (!hasPlayableStartingLineup(state) || !isSafeInteger(now) || now < 0) return state;
   const setup=getMatchTacticalSetup(state,fixture);
   if (!setup) return state;
   const result = simulateDetailedMatch(
