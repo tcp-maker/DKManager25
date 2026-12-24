@@ -224,6 +224,9 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   while(!isGameOver(state)&&state.season<=maxSeasons){
     const {season,week}=state,key=`${season}-${week}`;
     if(season!==lastSeason){
+      // Release temporary decoded saves and React render allocations between seasons.
+      // This is test-runner memory hygiene, not a change to the game's save format.
+      if(typeof globalThis.gc==='function')globalThis.gc();
       lastSeason=season;
       // Real saved-state reload at each season boundary.
       const restored=loadGameState(decodeGameSave(getSaved()))!;
