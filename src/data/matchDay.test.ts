@@ -52,6 +52,38 @@ describe('matchday navigation and polish',()=>{
     }
 
   });
+
+  it('K3 edge cases: validates IDs, ownership, duplicates, slots, persistence and cup kickoff',()=>{
+    const full=state(), fixture=getSeasonFixtures(club)[0];
+    const ids=(['GK','DF','MF','FW'] as const).map(position=>Object.values(full.squad.players).find(p=>p.position===position)!.id);
+    const check=(lineup:unknown[],expected:string[],ready:boolean)=>{
+      const candidate={...full,startingLineup:lineup as string[]};
+      assert.deepEqual(getActiveMatchPlayers(candidate).map(p=>p.id),expected);
+      assert.equal(getMatchDayStage(candidate)==='ready',ready);
+      assert.equal(Boolean(startRoundMatch(candidate,fixture.id,1000).pendingMatch),ready);
+    };
+    check(ids,ids,true); // K3.1
+    check([ids[0],ids[0],...ids.slice(1)],[ids[0],...ids.slice(1)],true); // K3.2
+    check([ids[0],'nonexistent-player',...ids.slice(1)],[ids[0],...ids.slice(1)],true); // K3.3
+    check([ids[0],'other-club-player',...ids.slice(1)],[ids[0],...ids.slice(1)],true); // K3.4: absent from owned squad
+    check([ids[0],'',...ids.slice(1)],[ids[0],...ids.slice(1)],true); // K3.5
+    check([ids[0],42,null,...ids.slice(1)],[ids[0],...ids.slice(1)],true); // K3.6
+    const extras=Object.keys(full.squad.players).filter(id=>!ids.includes(id));
+    const twelve=[...ids,...extras].slice(0,12);
+    assert.equal(getActiveMatchPlayers({...full,startingLineup:twelve}).length,11); // K3.7
+    check([ids[0],ids[0],ids[1],ids[2],'nonexistent-player'],ids.slice(0,3),false); // K3.8
+    const persisted=reload({...full,startingLineup:[ids[0],ids[0],...ids.slice(1)]});
+    assert.deepEqual(getActiveMatchPlayers(persisted).map(p=>p.id),ids); // K3.9
+    const third=state(3), leagueFixture=getSeasonFixtures(club)[2];
+    const live=startRoundMatch(third,leagueFixture.id,1000);
+    assert.ok(live.pendingMatch);
+    const settled=reload(finishRoundMatch(live,live.pendingMatch!,1000+MATCH_DURATION_MS));
+    const cup=getUpcomingCupFixture(settled);
+    assert.ok(cup);
+    const invalid={...settled,startingLineup:[ids[0],ids[0],ids[1],ids[2],'nonexistent-player']};
+    assert.equal(getMatchDayStage(invalid),'cup-lineup');
+    assert.equal(startRoundMatch(invalid,cup.id,2000).pendingMatch,null); // K3.10
+  });
   it('verifies 4–11-player rating, ASI, line coverage, home advantage and coach bonus against the match setup',()=>{
     const full=state(), fixture=getSeasonFixtures(club)[0];
     const squad=Object.values(full.squad.players);
