@@ -5,7 +5,8 @@ import { encodeGameSave, decodeGameSave } from './saveCodec';
 const STORAGE_KEY = 'dkmanager25_gamestate';
 const BACKUP_KEY = `${STORAGE_KEY}_backup`;
 const HISTORY_KEY = `${STORAGE_KEY}_history_v1`;
-const HISTORY_LIMIT = 10;
+// Keep at most three uncompressed historical career snapshots; older entries rotate out.
+const HISTORY_LIMIT = 3;
 const HISTORY_INTERVAL_MS = 24 * 60 * 60 * 1000;
 type HistoryItem = { id: string; createdAt: string; raw: string };
 const parseHistory = (raw: string | null): HistoryItem[] => {
