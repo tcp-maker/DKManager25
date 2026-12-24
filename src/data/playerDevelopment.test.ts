@@ -107,7 +107,10 @@ describe('weekly ASI development and season aging', () => {
     const baseline = createNewClubGameState(club);
     const raw = getTeamSquadRecord(club);
     const players = Object.fromEntries(Object.keys(raw).map(id => [id,{...makePlayer(19,60,id),position:raw[id].position,primaryRole:raw[id].primaryRole}]));
-    const ids = Object.keys(players);
+    const rawIds = Object.keys(players);
+    const anchors = (['GK', 'DF', 'MF', 'FW'] as const).map(position => rawIds.find(id => players[id].position === position)!);
+    assert.ok(anchors.every(Boolean), 'Development fixture requires all four tactical lines');
+    const ids = [...new Set([...anchors, ...rawIds])];
     const initial = loadGameState({...baseline,budget:100000000,squad:{clubId:club.id,players},startingLineup:ids.slice(0,11),trainingFacilityLevel:5})!;
     const fixture = getSeasonFixtures(club,initial.leagueMembership)[0];
     const pending = startRoundMatch(initial,fixture.id,1000);
