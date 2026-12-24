@@ -420,7 +420,7 @@ assert.ok(Number.isInteger(maxSeasons)&&maxSeasons>=1&&maxSeasons<=20);
 const legacy442=process.argv[6]==='legacy442';
 const stadiumPolicy=process.argv[7]??'legacy';
 assert.ok(['legacy','hold','expand','adapt'].includes(stadiumPolicy));
-assert.ok(process.argv[6]===undefined||legacy442);
+assert.ok(process.argv[6]===undefined||legacy442||process.argv[6]==='nolegacy');
 const divisions=divisionArg===undefined?[0,1,2,3]:[Number(divisionArg)];
 const strategies=strategyArg===undefined?Object.keys(profiles) as Strategy[]:[strategyArg as Strategy];
 for(const division of divisions)for(const strategy of strategies){
