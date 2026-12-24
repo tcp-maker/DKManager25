@@ -26,6 +26,7 @@ import {
   getBalancedOpponentStrength,
   getMatchPerformanceRating,
   getTeamSquad,
+  getCurrentTeamSquad,
   selectMatchSquad,
   getTeamSquadRecord,
   MATCH_FORMATION_POSITIONS,
@@ -52,7 +53,7 @@ import {
 import type { EconomyPeriodSummary, EconomyState, EconomyTransaction } from '../types/economy';
 import type { Player } from '../types/player';
 import type { Club } from '../types/clubs';
-import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE, type SquadState } from '../types/squads';
+import { MAX_SQUAD_SIZE, hasPlayableMatchLineup, type SquadState } from '../types/squads';
 import { isFiniteNumber } from '../lib/numbers';
 import { clampFacilityLevel, getFacilityUpgradeCost, getMedicalMatchBonus, getTrainingMatchBonus, MEDICAL_FACILITY_COSTS, TRAINING_FACILITY_COSTS } from '../lib/facilities';
 import { compactEconomyJournal, getAccountingEntries, getArchivedTransactionCount, getIncompleteHistoryThroughSeason, normalizeArchivedWeeks } from '../lib/economyHistory';
@@ -72,6 +73,7 @@ import { changePlaybackSpeed, DEFAULT_MATCH_SPEED, getElapsedMatchMs, isMatchSpe
 import { ACADEMY_CYCLE_WEEKS, getCareerWeekIndex, isAcademyLevel, type AcademyLevel } from '../lib/academyRules';
 import { createAcademyState, normalizeAcademyState, getAcademySaleWeeksRemaining, settleAcademyWeek, retireAndRenewPlayers, type AcademyState } from '../lib/academy';
 import { developPlayerPool } from '../lib/playerDevelopment';
+import { projectAiSquad } from '../lib/aiSquadDevelopment';
 import type { MatchDevelopmentContext } from '../lib/developmentRules';
 import { loadStoredGameState, saveStoredGameState } from '../platform/storage';
 
@@ -571,9 +573,23 @@ export const getMatchTacticalSetup = (state: GameState, fixture: ScheduledMatch)
   const players=slots.filter((player):player is Player=>Boolean(player));
   const strength=calculateSquadStrength(players);
   const baseline=calculateSquadStrength(selectMatchSquad(getTeamSquad(selectedClub)));
-  const opponentStrength=getBalancedOpponentStrength(fixture.opponentRating);
-  const userRating=getCalibratedMatchPerformanceRating(strength,baseline,selectedClub.baseRating,fixture.isHome);
-  const opponentRating=getMatchPerformanceRating(opponentStrength,!fixture.isHome);
+  // Resolve the AI club's actual available players, excluding transferred-out players.
+  const opponentClub=getTeamById(fixture.opponentId);
+  const opponentSquad=opponentClub
+    ? projectAiSquad(getCurrentTeamSquad(opponentClub,state.squad,state.transferMarket),state.season,state.week)
+    : [];
+  const opponentLineup=selectMatchSquad(opponentSquad);
+  const opponentStrength=opponentLineup.length===11
+    ? calculateSquadStrength(opponentLineup)
+    : getBalancedOpponentStrength(fixture.opponentRating);
+  const opponentBaseline=opponentClub
+    ? calculateSquadStrength(selectMatchSquad(getTeamSquad(opponentClub)))
+    : opponentStrength;
+  const fullLineupRating=getCalibratedMatchPerformanceRating(strength,baseline,selectedClub.baseRating,fixture.isHome);
+  // Experimental reduced-lineup handicap; applied to rating deviation, not the club baseline.
+  const playerCountFactor=Math.pow(Math.min(11,players.length)/11,0.75);
+  const userRating=fullLineupRating - Math.max(0, getMatchPerformanceRating(strength,false))* (1-playerCountFactor);
+  const opponentRating=getCalibratedMatchPerformanceRating(opponentStrength,opponentBaseline,fixture.opponentRating,!fixture.isHome);
   const bonus=getTrainingMatchBonus(state.trainingFacilityLevel)+getMedicalMatchBonus(state.medicalFacilityLevel)
     +getCoachMatchBonus(getMatchPerformanceRating(strength,false),state.coachLevel);
   const drawBonus=getMedicalMatchBonus(state.medicalFacilityLevel)/100;
@@ -607,7 +623,7 @@ export const startRoundMatch = (state: GameState, fixtureId: string, now = Date.
   const fixture=isCup?getUpcomingCupFixture(state):getCurrentFixture(state);
   if (!selectedClub || !fixture || (!isCup&&!canStartCurrentFixture(state, fixtureId))) return state;
   const players = getActiveMatchPlayers(state);
-  if (players.length < MIN_MATCH_SQUAD_SIZE || !isSafeInteger(now) || now < 0) return state;
+  if (!hasPlayableMatchLineup(players) || !isSafeInteger(now) || now < 0) return state;
   const setup=getMatchTacticalSetup(state,fixture);
   if (!setup) return state;
   const result = simulateDetailedMatch(
@@ -1346,7 +1362,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       const isCup=canStartCurrentCupFixture(prev,fixture.id);
       const current = isCup?getUpcomingCupFixture(prev):getCurrentFixture(prev);
       if (!prev.selectedClub || !current || (!isCup&&!canStartCurrentFixture(prev, fixture.id))
-        || Object.keys(prev.squad.players).length < MIN_MATCH_SQUAD_SIZE
+        || Object.keys(prev.squad.players).length < 4
         || ![userGoals, opponentGoals].every(goal => isSafeInteger(goal) && goal >= 0)) return prev;
       const homeGoals = current.isHome ? userGoals : opponentGoals;
       const awayGoals = current.isHome ? opponentGoals : userGoals;

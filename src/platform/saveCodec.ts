@@ -22,8 +22,11 @@ export const encodeGameSave = (state: unknown): string => {
   const encode = (value:unknown):unknown => {
     if(typeof value==='string')return code(value);
     if(Array.isArray(value))return value.map(encode);
-    if(value&&typeof value==='object')return Object.fromEntries(
-      Object.entries(value).map(([key,item])=>[code(key),encode(item)]));
+    if(value&&typeof value==='object'){
+      const output:Record<string,unknown>={};
+      for(const key of Object.keys(value))output[code(key)]=encode((value as Record<string,unknown>)[key]);
+      return output;
+    }
     return value;
   };
   // Normal JSON serialization semantics (undefined, dates, numeric values).
@@ -47,8 +50,13 @@ export const decodeGameSave = (serialized:string):unknown => {
   const decode=(value:unknown):unknown=>{
     if(typeof value==='string')return expand(value);
     if(Array.isArray(value))return value.map(decode);
-    if(value&&typeof value==='object')return Object.fromEntries(
-      Object.entries(value).map(([key,item])=>[expand(key),decode(item)]));
+    if(value&&typeof value==='object'){
+      const output:Record<string,unknown>={};
+      for(const key of Object.keys(value))Object.defineProperty(output,expand(key),{
+        value:decode((value as Record<string,unknown>)[key]),enumerable:true,writable:true,configurable:true,
+      });
+      return output;
+    }
     return value;
   };
   return decode(parsed.data);

@@ -1,0 +1,99 @@
+name: AP3-U1 Five-stage verification
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ap3-u1-five-stage-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  u1-1-lineup:
+    name: U1.1 Lineup and match readiness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npx --yes tsx --test src/data/matchDay.test.ts
+  u1-2-ai:
+    name: U1.2 AI squad and development
+    needs: u1-1-lineup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npx --yes tsx --test src/data/players.test.ts src/lib/aiSquadDevelopment.test.ts
+  u1-3-revenue:
+    name: U1.3 Revenue reconciliation
+    needs: u1-2-ai
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npx --yes tsx --test src/lib/revenueAudit.test.ts src/data/economyBalance.test.ts
+  u1-4-investment:
+    name: U1.4 Investment forecast
+    needs: u1-3-revenue
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npx --yes tsx --test src/lib/investmentPreview.test.ts src/data/facilityEconomy.test.ts
+  u1-5-integration:
+    name: U1.5 Integrated tests and build
+    needs: u1-4-investment
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - name: Run all non-career tests including src/lib
+        run: |
+          set -euo pipefail
+          files=$(find src/data src/lib -name '*.test.ts' ! -name 'ap2FullCareerValidation.test.ts' | sort)
+          npx --yes tsx --test $files
+      - run: npm run build
+  u1-5-careers:
+    name: U1.5 Long career shard ${{ matrix.shard }}
+    needs: u1-5-integration
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Run 10 isolated 20-season careers
+        shell: bash
+        run: |
+          set -euo pipefail
+          for offset in {0..9}; do
+            index=$(( ${{ matrix.shard }} * 10 + offset ))
+            AP2_CAREER_INDEX="$index" npx --yes tsx --test src/data/ap2FullCareerValidation.test.ts
+          done

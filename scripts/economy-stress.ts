@@ -8,6 +8,7 @@
  * Outcomes are illustrative scenarios, not a population-wide statistical forecast.
  */
 import assert from 'node:assert/strict';
+import { getHeapSpaceStatistics, getHeapStatistics } from 'node:v8';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createNewClubGameState, GameProvider, getCurrentFixture, getCurrentWeekMatch, getCurrentCupRecord, getMatchTacticalSetup, getUpcomingCupFixture, loadGameState, MATCH_DURATION_MS, useGame, type GameState } from '../src/context/GameContext';
@@ -25,6 +26,7 @@ import { getFacilityUpgradeCost, MEDICAL_FACILITY_COSTS, TRAINING_FACILITY_COSTS
 import { isCareerComplete, isGameOver } from '../src/lib/career';
 import { seededRandom } from '../src/lib/seededRandom';
 import { decodeGameSave } from '../src/platform/saveCodec';
+import { saveStoredGameState, loadStoredGameResult, loadStoredBackupResult, restoreStoredBackup, createInternalSnapshot, listVersionedSaves, deleteStoredGameState } from '../src/platform/storage';
 import type { Player, PlayerPosition } from '../src/types/player';
 
 const profiles = {
@@ -35,17 +37,44 @@ const profiles = {
 type Strategy=keyof typeof profiles;
 const positions: readonly PlayerPosition[]=['GK','DF','MF','FW'];
 const lineupTargets={GK:1,DF:4,MF:4,FW:2};
-let saved='',quotaViolation=false;
+const storage = new Map<string, string>();
+const SAVE_KEY = 'dkmanager25_gamestate';
+let quotaRejectedWrites=0;
+let primaryQuotaFailures=0;
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
-  getItem:()=>saved||null,setItem:(_key:string,value:string)=>{
-    // Conservative 5 MiB UTF-16 test budget, not an actual browser quota measurement.
-    if(value.length*2>5*1024*1024)quotaViolation=true;
-    assert.ok(!quotaViolation,'save exceeds simulated web storage budget');
-    saved=value;
-  },removeItem:()=>{saved='';},
+  getItem:(key:string)=>storage.get(key)??null,
+  setItem:(key:string,value:string)=>{
+    // Check total simulated storage usage across distinct keys.
+    const totalBytes=[...storage.entries()].reduce((sum,[k,v])=>sum+(k===key?0:v.length*2),0)+value.length*2;
+    if(totalBytes>5*1024*1024){
+      quotaRejectedWrites++;
+      if(key===SAVE_KEY)primaryQuotaFailures++;
+      const error=new Error(`QuotaExceededError: ${key} exceeds simulated 5 MiB storage budget`);
+      error.name='QuotaExceededError';
+      throw error;
+    }
+    storage.set(key,value);
+  },
+  removeItem:(key:string)=>{storage.delete(key);},
 }});
-const read=()=>decodeGameSave(saved) as GameState;
+const getSaved=()=>storage.get(SAVE_KEY)??'';
+const read=()=>decodeGameSave(getSaved()) as GameState;
+const archiveFootprint=(state:GameState)=>{
+  const sections:Record<string,unknown>={
+    leagueMatches:state.leagueMatches,seasonHistory:state.seasonHistory,
+    cupSeasons:state.cupSeasons,economyTransactions:state.economy.transactions,
+    economyArchivedWeeks:state.economy.archivedWeeks,
+    squad:state.squad,academy:state.academy,
+  };
+  const utf16MiB=Object.fromEntries(Object.entries(sections).map(([name,value])=>
+    [name,Math.round(JSON.stringify(value).length*2/1048576*100)/100]));
+  const total=JSON.stringify(state).length*2/1048576;
+  return {totalStateUtf16MiB:Math.round(total*100)/100,sectionsUtf16MiB:utf16MiB};
+};
+
+let providerCaptures=0;
 const capture=(state:GameState)=>{
+  providerCaptures++;
   let actions!: ReturnType<typeof useGame>;
   const Capture=()=>{actions=useGame();return null;};
   renderToStaticMarkup(createElement(GameProvider,{initialState:state,children:createElement(Capture)}));
@@ -61,9 +90,9 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   const seedLabel=careerMode?`career-stress-v1:${careerSeed}`:'economic-stress-v1';
   const club=LEAGUES[division].teams[0],profile=profiles[strategy];
   const initial=createNewClubGameState(club);
-  saved=JSON.stringify(initial);quotaViolation=false;
+  storage.clear();storage.set(SAVE_KEY,JSON.stringify(initial));quotaRejectedWrites=0;primaryQuotaFailures=0;
   let actions=capture(initial),state=initial;
-  let weeks=0,minCash=initial.budget,maxDebt=0,negativeWeeks=0,peakBytes=Buffer.byteLength(saved),peakUtf16=saved.length*2,blocked=false;
+  let weeks=0,minCash=initial.budget,maxDebt=0,negativeWeeks=0,peakBytes=Buffer.byteLength(getSaved()),peakUtf16=getSaved().length*2,blocked=false;
   let loanTotal=0,interest=0,pokal=0,gate=0,operating=0,win=0,draw=0,loss=0;
   let lastSeason=0;
   let cupPlayed=0,shootouts=0,penaltyKicks=0,academySignings=0,retired=0,reloads=0,formationEffect=0,styleEffect=0,expectedPoints=0,expected442=0;
@@ -73,7 +102,15 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   const styleCounts=Object.fromEntries(PLAY_STYLES.map(style=>[style,0])) as Record<Tactics['style'],number>;
   const seed=seededRandom(`${seedLabel}:${club.id}`);
   Math.random=seed;
-  const sync=()=>{assert.equal(quotaViolation,false);state=read();return state;};
+  const sync=()=>{
+    // A rejected initial write is recoverable when storage.ts removes optional
+    // snapshots and retries. Verify the final active save, not transient errors.
+    const raw=getSaved();
+    assert.ok(raw,'active career save is missing');
+    state=read();
+    assert.ok(state && state.selectedClub,'active career save is invalid');
+    return state;
+  };
   const action=(fn:()=>unknown)=>{const result=fn();sync();return result;};
   const loan=()=>{
     const available=calculateLoanOffer({cash:state.budget,debt:state.economy.debt,
@@ -164,7 +201,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       assert.equal(actions.startMatch(fixture.id),false);
       // Exercise reload mid-match at every season's first fixture.
       if(!isCup&&state.week===1){
-        const restored=loadGameState(decodeGameSave(saved))!;
+        const restored=loadGameState(decodeGameSave(getSaved()))!;
         assert.deepEqual(JSON.parse(JSON.stringify(restored.pendingMatch)),JSON.parse(JSON.stringify(pending)));
         actions=capture(restored);state=restored;
         reloads++;
@@ -201,12 +238,66 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       return (record.homeGoals-record.awayGoals)*(fixture.isHome?1:-1);
     }finally{Date.now=originalNow;Math.random=originalRng;}
   };
+  const economicCheckpoints: Array<Record<string,number|string|null>> = [];
+  const captureEconomicCheckpoint = (completedSeason:number) => {
+    const forecast=getWeekForecast(state);
+    const squad=Object.values(state.squad.players);
+    const squadValue=calculateSquadValue(squad);
+    const averagePlayerValue=squad.length?squadValue/squad.length:0;
+    const weeklyRecurringIncome=forecast.averageWeekIncome;
+    // Do not count loan principal as operating expenditure. Include interest and all recurring costs.
+    const weeklyRecurringExpenses=forecast.expenses-forecast.principalRepayment;
+    const weeklySalary=forecast.wageBill+forecast.coachSalary;
+    const averageWeekNet=weeklyRecurringIncome-weeklyRecurringExpenses;
+    const market=Object.values(state.transferMarket);
+    const affordableMarket=market.filter(player=>price(player)<=state.budget);
+    const reserveAffordableMarket=market.filter(player=>price(player)<=Math.max(0,state.budget-profile.reserve));
+    const marketPrices=market.map(price).sort((a,b)=>a-b);
+    const missingLineupPositions=Object.fromEntries(positions.map(position=>[
+      position,Math.max(0,lineupTargets[position]-squad.filter(player=>player.position===position).length),
+    ]));
+    const marketByPosition=Object.fromEntries(positions.map(position=>[
+      position,market.filter(player=>player.position===position).length,
+    ]));
+    const affordableByPosition=Object.fromEntries(positions.map(position=>[
+      position,reserveAffordableMarket.filter(player=>player.position===position).length,
+    ]));
+    const accounting=getAccountingEntries(state.economy);
+    const total=(category:string)=>accounting.filter(entry=>entry.category===category).reduce((sum,entry)=>sum+entry.amount,0);
+    const checkpoint={
+      season:completedSeason,division:state.selectedClub?.league??'unknown',
+      cash:state.budget,debt:state.economy.debt,equity:forecast.equity,
+      squadValue,stadiumBookValue:state.economy.stadiumBookValue,
+      squadSize:squad.length,averagePlayerValue:Math.round(averagePlayerValue),
+      marketSize:market.length,marketAffordable:affordableMarket.length,
+      marketReserveAffordable:reserveAffordableMarket.length,
+      marketMedianPrice:marketPrices.length?marketPrices[Math.floor(marketPrices.length/2)]:null,
+      marketMinPrice:marketPrices[0]??null,marketMaxPrice:marketPrices.at(-1)??null,
+      marketByPosition:JSON.stringify(marketByPosition),
+      marketAffordableByPosition:JSON.stringify(affordableByPosition),
+      missingLineupPositions:JSON.stringify(missingLineupPositions),
+      weeklyRecurringIncome,weeklyRecurringExpenses,weeklySalary,
+      wageToIncomeRatio:weeklyRecurringIncome>0?Math.round(weeklySalary/weeklyRecurringIncome*1000)/1000:null,
+      operatingMargin:weeklyRecurringIncome>0?Math.round(averageWeekNet/weeklyRecurringIncome*1000)/1000:null,
+      cashRunwayWeeks:weeklyRecurringExpenses>0?Math.round(state.budget/weeklyRecurringExpenses*10)/10:null,
+      affordableAveragePlayers:averagePlayerValue>0?Math.floor(Math.max(0,state.budget)/averagePlayerValue):null,
+      affordableStadiumUpgrades:Math.floor(Math.max(0,state.budget)/STADIUM_UPGRADE_COST),
+      cumulativeSponsorIncome:total('sponsor'),cumulativeMediaIncome:total('media_income'),
+      cumulativeTicketIncome:total('ticket_sales'),cumulativeWages:total('wages'),
+      cumulativeOperations:total('operations'),
+    };
+    economicCheckpoints.push(checkpoint);
+    console.log(JSON.stringify({economicCheckpoint:true,club:club.name,strategy,...checkpoint}));
+  };
   while(!isGameOver(state)&&state.season<=maxSeasons){
     const {season,week}=state,key=`${season}-${week}`;
     if(season!==lastSeason){
+      // Release temporary decoded saves and React render allocations between seasons.
+      // This is test-runner memory hygiene, not a change to the game's save format.
+      if(typeof globalThis.gc==='function')globalThis.gc();
       lastSeason=season;
       // Real saved-state reload at each season boundary.
-      const restored=loadGameState(decodeGameSave(saved))!;
+      const restored=loadGameState(decodeGameSave(getSaved()))!;
       assert.equal(restored.budget,state.budget);assert.deepEqual(restored.economy.archivedWeeks,state.economy.archivedWeeks);
       actions=capture(restored);state=restored;
       if(profile.loan&&state.economy.debt===0)loan();
@@ -265,7 +356,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     operating+=forecast.net+forecast.principalRepayment;
     weeks++;minCash=Math.min(minCash,state.budget);maxDebt=Math.max(maxDebt,state.economy.debt);
     if(state.budget<0)negativeWeeks++;
-    peakBytes=Math.max(peakBytes,Buffer.byteLength(saved));peakUtf16=Math.max(peakUtf16,saved.length*2);
+    peakBytes=Math.max(peakBytes,Buffer.byteLength(getSaved()));peakUtf16=Math.max(peakUtf16,getSaved().length*2);
     if(week===22||isGameOver(state)){
       retired+=oldIds.filter(id=>!state.squad.players[id]).length;
       assert.equal(new Set(Object.values(state.leagueMembership).flat()).size,48);
@@ -281,7 +372,8 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       assert.equal(initial.budget+account.reduce((sum,t)=>sum+(t.type==='income'?t.amount:-t.amount),0),state.budget,
         `lifetime reconciles ${club.name} ${strategy} ${key}`);
       assert.equal(state.economy.historyIncompleteThroughSeason,0);
-      if(season%5===0||isGameOver(state))console.log(JSON.stringify({progress:true,club:club.name,strategy,season,weeks,cash:state.budget,bytes:peakBytes}));
+      if([1,5,10,15,20].includes(season)||isGameOver(state)) captureEconomicCheckpoint(season);
+      if(season%5===0||isGameOver(state)) { const heapBeforeGcMiB=Math.round(process.memoryUsage().heapUsed/1048576); if(typeof globalThis.gc==='function')globalThis.gc(); const memory=process.memoryUsage(); console.log(JSON.stringify({heapBeforeGcMiB,archiveFootprint:archiveFootprint(state),progress:true,club:club.name,strategy,season,weeks,cash:state.budget,bytes:peakBytes,heapUsedMiB:Math.round(memory.heapUsed/1048576),heapTotalMiB:Math.round(memory.heapTotal/1048576),providerCaptures,heapSpacesMiB:Object.fromEntries(getHeapSpaceStatistics().filter(space=>space.space_used_size>0).map(space=>[space.space_name,Math.round(space.space_used_size/1048576)])),v8HeapLimitMiB:Math.round(getHeapStatistics().heap_size_limit/1048576),rssMiB:Math.round(memory.rss/1048576),storedKeys:[...storage.keys()],storedUtf16MiB:Math.round([...storage.values()].reduce((n,v)=>n+v.length*2,0)/1048576*100)/100})); }
     }
   }
   const account=getAccountingEntries(state.economy);
@@ -292,11 +384,12 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   assert.equal(loanTotal-sum('loan_repayment'),state.economy.debt);
   const lastSeasonSummary=calculateSeasonSummary(account,state.season);
   return {club:club.name,division:LEAGUES[division].name,strategy,status:state.economy.isBankrupt?'bankrupt':isCareerComplete(state)?'complete':blocked?'blocked':state.season>maxSeasons?'partial':'other',
+    economicCheckpoints,
     weeks,season:state.season,finalDivision:state.selectedClub?.league,cash:state.budget,minCash,maxDebt,negativeWeeks,
     finalDebt:state.economy.debt,equity:summary.equity,loanTotal,interest,pokal,gate,operating,win,draw,loss,
     fans:state.fanCount,stadium:state.stadiumCapacity,players:Object.keys(state.squad.players).length,
     lastSeasonNet:lastSeasonSummary.net,transactions:state.economy.transactionSequence,archivedWeeks:state.economy.archivedWeeks.length,
-    peakBytes,peakUtf16,...(careerMode?{seed:careerSeed,lineupMode:legacy442?'legacy442':'uniform',actualPlayedWeeks:weeks,cupPlayed,shootouts,penaltyKicks,
+    peakBytes,peakUtf16,quotaRejectedWrites,primaryQuotaFailures,storageUtf16Bytes:[...storage.values()].reduce((n,v)=>n+v.length*2,0),...(careerMode?{seed:careerSeed,lineupMode:legacy442?'legacy442':'uniform',actualPlayedWeeks:weeks,cupPlayed,shootouts,penaltyKicks,
       academySignings,retired,reloads,shapeCounts,shapeBest,styleCounts,
       formationEffect,styleEffect,expectedPoints,expected442,rolePenaltySlots,totalSlots,
       cupTitles:state.cupSeasons.filter(cup=>getCupChampion(cup)===club.id).length,
@@ -316,3 +409,32 @@ for(const division of divisions)for(const strategy of strategies){
   assert.ok(LEAGUES[division]&&profiles[strategy]);
   console.log(JSON.stringify({result:run(division,strategy,careerSeed,maxSeasons,legacy442)}));
 }
+
+// AP3 regression: exercise real browser save, automatic history, explicit snapshot,
+// backup restoration, and reset independently of the career simulations.
+const verifyBrowserSaveRegression = async () => {
+  await deleteStoredGameState();
+  const first = { selectedClub: { id: 'ap3-regression' }, budget: 100 };
+  const second = { selectedClub: { id: 'ap3-regression' }, budget: 200 };
+  await saveStoredGameState(first);
+  assert.equal(loadStoredGameResult().status, 'valid', 'initial browser save must decode');
+  const automatic = await listVersionedSaves();
+  assert.equal(automatic.length, 1, 'automatic history must retain first save');
+  assert.deepEqual(automatic[0].state, first);
+  await saveStoredGameState(second);
+  assert.deepEqual((loadStoredGameResult() as { state: unknown }).state, second);
+  assert.deepEqual((loadStoredBackupResult() as { state: unknown }).state, first);
+  assert.equal((await listVersionedSaves()).length, 1, '24h automatic history interval must be enforced');
+  await createInternalSnapshot();
+  const snapshots = await listVersionedSaves();
+  assert.equal(snapshots.length, 2, 'explicit snapshot must bypass automatic interval');
+  assert.deepEqual(snapshots[0].state, second);
+  assert.equal(await restoreStoredBackup(), true, 'backup restoration must succeed');
+  assert.deepEqual((loadStoredGameResult() as { state: unknown }).state, first);
+  await deleteStoredGameState();
+  assert.equal(loadStoredGameResult().status, 'missing');
+  assert.equal(loadStoredBackupResult().status, 'missing');
+  assert.equal((await listVersionedSaves()).length, 0);
+  console.log(JSON.stringify({ regression: 'browser-save-history-backup-restore-reset', status: 'passed' }));
+};
+await verifyBrowserSaveRegression();

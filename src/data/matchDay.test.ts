@@ -21,15 +21,15 @@ const markup=(state:GameState, view:typeof App|typeof MatchView=MatchView)=>
   renderToStaticMarkup(createElement(GameProvider,{initialState:state,children:createElement(view)}));
 
 describe('matchday navigation and polish',()=>{
-  it('distinguishes an empty squad from an incomplete lineup and never offers kickoff below 8',()=>{
+  it('distinguishes an empty squad from an incomplete lineup and never offers kickoff below 4',()=>{
     assert.equal(getMatchDayStage(fresh()),'recruit');
     assert.equal(MATCH_DAY_STATUS.recruit.view,'transfers');
     const full=state(), unselected={...full,startingLineup:[]};
     assert.equal(getMatchDayStage(unselected),'lineup');
     assert.doesNotMatch(markup(unselected),/Gå til kampstart/);
-    assert.match(markup(unselected),/Minimum 8 spillere krævet/);
-    assert.equal(getMatchDayStage({...full,startingLineup:full.startingLineup.slice(0,7)}),'lineup');
-    assert.equal(getMatchDayStage({...full,startingLineup:full.startingLineup.slice(0,8)}),'ready');
+    assert.match(markup(unselected),/Minimum 4 spillere krævet/);
+    assert.equal(getMatchDayStage({...full,startingLineup:full.startingLineup.slice(0,3)}),'lineup');
+    assert.equal(getMatchDayStage({...full,startingLineup:full.startingLineup.slice(0,4)}),'ready');
   });
   it('keeps formation before manual roles, shows shortcuts only when ready, and collapses saved slots without removing them',()=>{
     const full=state(), html=markup(full);

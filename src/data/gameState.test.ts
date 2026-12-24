@@ -568,7 +568,7 @@ describe('resumable matchday progression', () => {
   it('rejects invalid lineups and stale or damaged pending records without changing the saved round', () => {
     const state = withLineup();
     const fixture = getSeasonFixtures(club)[0];
-    const underfilled = { ...state, startingLineup: state.startingLineup.slice(0, 7) };
+    const underfilled = { ...state, startingLineup: state.startingLineup.slice(0, 3) };
     assert.equal(startRoundMatch(underfilled, fixture.id), underfilled);
     assert.equal(startRoundMatch(state, getSeasonFixtures(club)[1].id), state);
     const live = startRoundMatch(state, fixture.id, 1000);

@@ -5,8 +5,12 @@ import { encodeGameSave, decodeGameSave } from './saveCodec';
 const STORAGE_KEY = 'dkmanager25_gamestate';
 const BACKUP_KEY = `${STORAGE_KEY}_backup`;
 const HISTORY_KEY = `${STORAGE_KEY}_history_v1`;
-const HISTORY_LIMIT = 10;
+// Keep at most three uncompressed historical career snapshots; older entries rotate out.
+const HISTORY_LIMIT = 3;
 const HISTORY_INTERVAL_MS = 24 * 60 * 60 * 1000;
+// A quota rejection disables automatic history writes for this session.
+// Explicit snapshots still attempt a write and report any failure.
+let automaticHistoryQuotaFull = false;
 type HistoryItem = { id: string; createdAt: string; raw: string };
 const parseHistory = (raw: string | null): HistoryItem[] => {
   if (!raw) return [];
@@ -17,12 +21,44 @@ const parseHistory = (raw: string | null): HistoryItem[] => {
 const readHistoryRaw = async () => isNativePlatform() ? (await Preferences.get({ key: HISTORY_KEY })).value : localStorage.getItem(HISTORY_KEY);
 const writeHistoryRaw = async (value: string) => isNativePlatform() ? Preferences.set({ key: HISTORY_KEY, value }) : (localStorage.setItem(HISTORY_KEY, value), undefined);
 const appendHistory = async (raw: string, force: boolean) => {
+  // When automatic history is disabled by quota, avoid decoding a large save
+  // that cannot be archived. Explicit snapshots still validate the full save.
+  if (!force && automaticHistoryQuotaFull) return;
   if (decodeStoredSave(raw, isNativePlatform() ? 'native' : 'browser').status !== 'valid') throw new Error('Ugyldig spilfil');
   const history = parseHistory(await readHistoryRaw());
   const now = Date.now();
   if (!force && history.length && now - Date.parse(history[0].createdAt) < HISTORY_INTERVAL_MS) return;
   const item: HistoryItem = { id: `${now}-${Math.random().toString(36).slice(2, 8)}`, createdAt: new Date(now).toISOString(), raw };
-  await writeHistoryRaw(JSON.stringify([item, ...history].slice(0, HISTORY_LIMIT)));
+  try {
+    await writeHistoryRaw(JSON.stringify([item, ...history].slice(0, HISTORY_LIMIT)));
+  } catch (error) {
+    if (!force && isQuotaError(error)) {
+      automaticHistoryQuotaFull = true;
+      console.warn('Automatisk gemmehistorik sat på pause: lagergrænsen er nået');
+      return;
+    }
+    throw error;
+  }
+};
+// Browser writes are synchronous. Keep automatic history synchronous too, so
+// rapid game actions cannot queue thousands of pending promises holding full saves.
+const appendBrowserHistory = (raw: string): void => {
+  if (automaticHistoryQuotaFull) return;
+  try {
+    const history = parseHistory(localStorage.getItem(HISTORY_KEY));
+    const now = Date.now();
+    if (history.length && now - Date.parse(history[0].createdAt) < HISTORY_INTERVAL_MS) return;
+    if (decodeStoredSave(raw, 'browser').status !== 'valid') throw new Error('Ugyldig spilfil');
+    const item: HistoryItem = { id: `${now}-${Math.random().toString(36).slice(2, 8)}`, createdAt: new Date(now).toISOString(), raw };
+    localStorage.setItem(HISTORY_KEY, JSON.stringify([item, ...history].slice(0, HISTORY_LIMIT)));
+  } catch (error) {
+    if (isQuotaError(error)) {
+      automaticHistoryQuotaFull = true;
+      console.warn('Automatisk gemmehistorik sat på pause: lagergrænsen er nået');
+      return;
+    }
+    console.warn('Historik kunne ikke gemmes', error);
+  }
 };
 export const createInternalSnapshot = async (): Promise<void> => {
   await pendingWrite.catch(() => undefined);
@@ -41,6 +77,8 @@ export const listVersionedSaves = async (): Promise<VersionedSaveEntry[]> => {
 let pendingWrite = Promise.resolve();
 
 const isNativePlatform = () => Capacitor.isNativePlatform();
+const isQuotaError = (error: unknown): boolean =>
+  error instanceof Error && (error.name === 'QuotaExceededError' || error.message.includes('QuotaExceededError'));
 
 export type SaveLoadResult =
   | { status: 'missing' }
@@ -156,13 +194,29 @@ export const saveStoredGameState = (state: unknown): Promise<void> => {
   if (!isNativePlatform()) {
     try {
       const previous = localStorage.getItem(STORAGE_KEY);
-      // Keep the last valid committed career as a recovery point.
+      // Backups are best-effort; never let a backup quota error block the active career.
       if (previous !== null && decodeStoredSave(previous, 'browser').status === 'valid') {
-        localStorage.setItem(BACKUP_KEY, previous);
+        try { localStorage.setItem(BACKUP_KEY, previous); }
+        catch (error) { console.warn('Sikkerhedskopi kunne ikke gemmes', error); }
       }
-      localStorage.setItem(STORAGE_KEY, serializedState);
+      try {
+        localStorage.setItem(STORAGE_KEY, serializedState);
+      } catch (error) {
+        // Release historical snapshots first, then the redundant backup, before
+        // retrying the indispensable active save. Never discard the active save.
+        if (!isQuotaError(error)) throw error;
+        localStorage.removeItem(HISTORY_KEY);
+        automaticHistoryQuotaFull = true;
+        try {
+          localStorage.setItem(STORAGE_KEY, serializedState);
+        } catch (retryError) {
+          if (!isQuotaError(retryError)) throw retryError;
+          localStorage.removeItem(BACKUP_KEY);
+          localStorage.setItem(STORAGE_KEY, serializedState);
+        }
+      }
       // History is best-effort: a full quota must not prevent the primary save.
-      void appendHistory(serializedState, false).catch(error => console.warn('Historik kunne ikke gemmes', error));
+      appendBrowserHistory(serializedState);
       return Promise.resolve();
     } catch (error) {
       console.error('Fejl ved gemning af game state:', error);
@@ -191,6 +245,7 @@ export const deleteStoredGameState = (): Promise<void> => {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(BACKUP_KEY);
       localStorage.removeItem(HISTORY_KEY);
+      automaticHistoryQuotaFull = false;
       return Promise.resolve();
     } catch (error) {
       console.error('Fejl ved sletning af game state:', error);

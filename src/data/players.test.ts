@@ -14,6 +14,7 @@ import {
   getCalibratedMatchPerformanceRating,
   getDeterministicPlayerName,
   getTeamSquad,
+  getCurrentTeamSquad,
   playerMatchesTransferCategory,
   selectMatchSquad,
   STARTER_PLAYERS,
@@ -30,6 +31,42 @@ const normalizeSeedName = (name: string) =>
     .replace(/\s+/g, ' ')
     .trim()
     .toLocaleLowerCase('da-DK');
+
+describe('AP3-U1.2 AI squad and lineup contract', () => {
+  it('provides at least 14 players and a complete eleven for every AI club', () => {
+    for (const team of allTeams) {
+      const squad = getTeamSquad(team);
+      const starters = selectMatchSquad(squad);
+      assert.ok(squad.length >= 14, `${team.id}: fewer than 14 players`);
+      assert.equal(starters.length, 11, `${team.id}: incomplete starting eleven`);
+      assert.equal(new Set(starters.map(player => player.id)).size, 11);
+      assert.ok(starters.some(player => player.position === 'GK'), `${team.id}: no goalkeeper`);
+    }
+  });
+
+  it('excludes transferred-out players when selecting the AI eleven', () => {
+    const team = allTeams.find(candidate => candidate.id === 'frem')!;
+    const original = getTeamSquad(team);
+    const sold = original[0];
+    const remaining = getCurrentTeamSquad(team, {
+      clubId: 'other-club',
+      players: { [sold.id]: sold },
+    }, {});
+    assert.ok(!remaining.some(player => player.id === sold.id));
+    assert.equal(remaining.length, original.length - 1);
+    assert.ok(!selectMatchSquad(remaining).some(player => player.id === sold.id));
+  });
+
+  it('reflects AI starting-eleven changes in calibrated strength', () => {
+    const team = allTeams.find(candidate => candidate.id === 'frem')!;
+    const baseline = calculateSquadStrength(selectMatchSquad(getTeamSquad(team)));
+    const weakened = { ...baseline, midfield: baseline.midfield - 10 };
+    assert.ok(
+      getCalibratedMatchPerformanceRating(weakened, baseline, team.baseRating, false)
+      < getCalibratedMatchPerformanceRating(baseline, baseline, team.baseRating, false),
+    );
+  });
+});
 
 describe('team-specific squad generation', () => {
   it('calibrates each default lineup to its club rating for home and away matches', () => {
