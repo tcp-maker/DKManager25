@@ -49,6 +49,9 @@ import {
   getTransactionSequence,
   STADIUM_UPGRADE_COST,
   STADIUM_UPGRADE_SEATS,
+  calculateStadiumChange,
+  getStartingStadiumCapacity,
+  type StadiumChangeDirection,
 } from '../lib/economy';
 import type { EconomyPeriodSummary, EconomyState, EconomyTransaction } from '../types/economy';
 import type { Player } from '../types/player';
@@ -134,6 +137,7 @@ interface GameContextType {
   setStartingLineup: (playerIds: string[]) => void;
   setFormation: (formation: Formation) => string | null;
   upgradeStadium: () => void;
+  changeStadium: (direction: StadiumChangeDirection, seats: number) => string | null;
   upgradeTrainingFacility: () => string | null;
   upgradeMedicalFacility: () => string | null;
   setCoachLevel: (level: number) => string | null;
@@ -249,7 +253,8 @@ export const createNewClubGameState = (club: Club): GameState => {
       ...initialState.transferMarket,
       ...getTeamSquadRecord(resolvedClub),
     },
-    economy: createDefaultEconomyState(resolvedClub, initialState.stadiumCapacity),
+    stadiumCapacity: getStartingStadiumCapacity(resolvedClub.league),
+    economy: createDefaultEconomyState(resolvedClub, getStartingStadiumCapacity(resolvedClub.league)),
   });
 };
 
@@ -1016,6 +1021,35 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     });
   };
 
+  const changeStadium = (direction: StadiumChangeDirection, seats: number): string | null => {
+    const current = stateRef.current;
+    if (isGameOver(current)) return 'Managerkarrieren er afsluttet.';
+    const change = calculateStadiumChange(current.stadiumCapacity, direction, seats);
+    if (!change) return 'Ugyldig stadionændring eller færre end 500 pladser.';
+    if (current.budget < change.cost) return 'Klubben har ikke råd til ombygningen.';
+    setGameState(prev => {
+      const next = calculateStadiumChange(prev.stadiumCapacity, direction, seats);
+      if (!next || isGameOver(prev) || prev.budget < next.cost) return prev;
+      // A reduction removes the proportional carrying value of the seats disposed of.
+      // This is a non-cash write-down, distinct from the cash demolition fee.
+      const bookValue = direction === 'expand'
+        ? prev.economy.stadiumBookValue + next.cost
+        : Math.max(0, prev.economy.stadiumBookValue - Math.round(prev.economy.stadiumBookValue * seats / prev.stadiumCapacity));
+      const transaction = createEconomyTransaction(
+        prev.economy.transactionSequence + 1, prev.season, prev.week,
+        'expense', 'stadium_upgrade', next.cost,
+        direction === 'expand' ? `Stadionudbygning: ${seats} pladser` : `Stadionreduktion: ${seats} pladser`,
+      );
+      return reconcileGameState({ ...prev, budget: prev.budget - next.cost,
+        stadiumCapacity: next.nextCapacity,
+        economy: { ...prev.economy, stadiumBookValue: bookValue,
+          transactions: [...prev.economy.transactions, transaction],
+          transactionSequence: prev.economy.transactionSequence + 1 },
+      });
+    });
+    return null;
+  };
+
   const upgradeTrainingFacility = (): string | null => {
     if (isGameOver(stateRef.current)) return 'Managerkarrieren er afsluttet.';
     const currentLevel = clampFacilityLevel(gameState.trainingFacilityLevel);
@@ -1421,6 +1455,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         setStartingLineup,
         setFormation,
         upgradeStadium,
+        changeStadium,
         upgradeTrainingFacility,
         upgradeMedicalFacility,
         setCoachLevel,
