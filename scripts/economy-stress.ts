@@ -133,6 +133,8 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
         [pos,players.filter(p=>p.position===pos).length])),
       playerAges:players.map(p=>({id:p.id,age:p.age,position:p.position})),
       marketSize:market.length,affordableMarket:market.filter(p=>price(p)<=state.budget).length,
+      affordableUnder35:market.filter(p=>p.age<35&&price(p)<=state.budget).length,
+      affordableAge35Plus:market.filter(p=>p.age>=35&&price(p)<=state.budget).length,
       minimumMarketPrice:market.length?Math.min(...market.map(price)):null,
       affordableByPosition:Object.fromEntries(positions.map(pos=>
         [pos,market.filter(p=>p.position===pos&&price(p)<=state.budget).length])),
@@ -144,7 +146,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   const fill=(target:number)=>{
     // Fill real position gaps before extra reserves. Young players limit
     // short-term retirement costs. Never credit money or modify player data.
-    const available=()=>Object.values(state.transferMarket).filter(p=>p.age<35&&price(p)<=state.budget)
+    const available=()=>Object.values(state.transferMarket).filter(p=>(Object.keys(state.squad.players).length<11||p.age<35)&&price(p)<=state.budget)
       .sort((a,b)=>rank(a,strategy)-rank(b,strategy)||a.id.localeCompare(b.id));
     for(const position of positions){
       while(Object.values(state.squad.players).filter(p=>p.position===position).length<lineupTargets[position]&&Object.keys(state.squad.players).length<target){
@@ -369,7 +371,9 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     // A real match needs eleven players, not eight. Try legal market purchases
     // before kickoff without gifting cash, players, or relaxing the match rules.
     if(Object.keys(state.squad.players).length<11){
-      if(profile.loan&&state.economy.lastLoanWeekKey!==key)loan();
+      // Emergency liquidity is a legal in-game loan, not a simulator cash injection.
+      // All profiles may use it only to avoid an unplayable squad.
+      if(state.economy.lastLoanWeekKey!==key && (profile.loan||state.budget<Math.min(...Object.values(state.transferMarket).map(price))))loan();
       fill(11);
       if(Object.keys(state.squad.players).length<11){
         console.log(JSON.stringify(economicDiagnosis('roster-shortage')));
