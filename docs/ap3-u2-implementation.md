@@ -26,3 +26,11 @@ Status: Udvikling på feature/ap3-u2-stadium-economy. Ikke godkendt til main.
 
 ## Gate før merge
 Samlet test og CI; dokumenteret balanceanalyse for 5, 10 og 20 sæsoner; eksplicit brugergodkendelse. Ingen automatisk integration på main.
+
+## Kvalitetskontrol 24. december 2026 – testkørsel #6
+- GitHub viste 31/31 grønne jobs, men gennemgang af simulatorlogs viste 6/12 reelt fuldførte dynamiske karrierer og 6/12 blokerede karrierer. Grøn workflow-status er derfor ikke lig med godkendt økonomisk stresstest.
+- Alle tre stadionstrategier (hold, expand, adapt) i både 2. og 3. division blokerede i sæson 7, uge 1 på grund af utilstrækkelig trup og økonomi. Næstved BK: 10 spillere, kasse 87.650 kr.; FC Helsingør: 9 spillere, kasse −5.815.550 kr.
+- Årsag til falsk grøn status: simulatorens exitkode blev ikke videreført gennem pipen til tee; grep kontrollerede blot forekomst af resultat og økonomisk checkpoint. Workflow er skærpet med pipefail, krav om status=complete og afvisning af rosterBlock.
+- Flere gennemførte 20-sæsoners tests viser gentagne QuotaExceededError for sikkerhedskopi i simuleret 5 MiB-lager; kræver særskilt vurdering af lagring og datahistorik. Enkelte slutcheckpoints viser trupstørrelse under 11, selv om simulationen meldte complete; dette skal også undersøges.
+- **Åbne punkter før godkendelse:** 1) dokumenter økonomiske årsager til trupsammenbrud og realistiske modforanstaltninger; 2) undersøg lagerkvote og trupintegritet; 3) gentag fulde 5/10/20-sæsoners tests; 4) samlet kvalitetsvurdering og eksplicit brugergodkendelse. Ingen merge på main.
+- Foreløbig kvalitetsvurdering: +4,0/10. Dette er ikke en godkendelse af AP3-U2.
