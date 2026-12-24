@@ -1,0 +1,48 @@
+name: AP3 economic scenario audit
+
+on:
+  push:
+    branches:
+      - test/ap3-economy-scenarios
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scenarios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        division: [0, 1, 2, 3]
+        strategy: [cautious, balanced, aggressive]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Test 5, 10 and 20 seasons in isolated processes
+        shell: bash
+        run: |
+          set -uo pipefail
+          failed=0
+          for seasons in 5 10 20; do
+            echo "::group::Division ${{ matrix.division }} / ${{ matrix.strategy }} / ${seasons} seasons"
+            npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-audit ${seasons} > "ap3-${seasons}.log" 2>&1
+            code=$?
+            cat "ap3-${seasons}.log"
+            if [ "$code" -ne 0 ]; then failed=1; fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
+      - name: Upload scenario logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ap3-division-${{ matrix.division }}-${{ matrix.strategy }}
+          path: ap3-*.log
+          if-no-files-found: warn
