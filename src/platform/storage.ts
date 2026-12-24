@@ -21,8 +21,10 @@ const parseHistory = (raw: string | null): HistoryItem[] => {
 const readHistoryRaw = async () => isNativePlatform() ? (await Preferences.get({ key: HISTORY_KEY })).value : localStorage.getItem(HISTORY_KEY);
 const writeHistoryRaw = async (value: string) => isNativePlatform() ? Preferences.set({ key: HISTORY_KEY, value }) : (localStorage.setItem(HISTORY_KEY, value), undefined);
 const appendHistory = async (raw: string, force: boolean) => {
-  if (decodeStoredSave(raw, isNativePlatform() ? 'native' : 'browser').status !== 'valid') throw new Error('Ugyldig spilfil');
+  // When automatic history is disabled by quota, avoid decoding a large save
+  // that cannot be archived. Explicit snapshots still validate the full save.
   if (!force && automaticHistoryQuotaFull) return;
+  if (decodeStoredSave(raw, isNativePlatform() ? 'native' : 'browser').status !== 'valid') throw new Error('Ugyldig spilfil');
   const history = parseHistory(await readHistoryRaw());
   const now = Date.now();
   if (!force && history.length && now - Date.parse(history[0].createdAt) < HISTORY_INTERVAL_MS) return;
