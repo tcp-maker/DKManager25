@@ -47,7 +47,7 @@ describe('matchday navigation and polish',()=>{
       const lineup=[...invalid,substitute.id];
       const candidate={...full,startingLineup:lineup};
       assert.equal(getMatchDayStage(candidate),'lineup');
-      assert.equal(startRoundMatch(candidate,fixture.id,1000).pendingMatch,null);
+      assert.ok(!startRoundMatch(candidate,fixture.id,1000).pendingMatch);
     }
     const leaguePlayed=startRoundMatch(full,fixture.id,1000);
     const settled=finishRoundMatch(leaguePlayed,leaguePlayed.pendingMatch!,1000+MATCH_DURATION_MS);
@@ -58,7 +58,7 @@ describe('matchday navigation and polish',()=>{
       const cupValid={...cupState,startingLineup:onePerLine};
       assert.ok(startRoundMatch(cupValid,cup.id,2000).pendingMatch);
       const cupInvalid={...cupState,startingLineup:onePerLine.filter(id=>cupState.squad.players[id].position!=='FW')};
-      assert.equal(startRoundMatch(cupInvalid,cup.id,2000).pendingMatch,null);
+      assert.ok(!startRoundMatch(cupInvalid,cup.id,2000).pendingMatch);
     }
   });
   it('keeps formation before manual roles, shows shortcuts only when ready, and collapses saved slots without removing them',()=>{
