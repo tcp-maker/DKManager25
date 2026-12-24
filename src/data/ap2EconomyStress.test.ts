@@ -41,10 +41,10 @@ describe('AP2.1 economic stress trajectories', () => {
 
   it('distinguishes indebtedness from cash and blocks further borrowing after equity collapses', () => {
     const cash = 1_000_000;
-    const debt = 16_000_000;
+    const debt = 17_000_000;
     const status = solvency(cash, debt);
     assert.equal(status.isBankrupt, true);
-    assert.equal(status.equity, -5_000_000);
+    assert.equal(status.equity, -6_000_000);
     assert.equal(calculateLoanOffer({ cash, debt, squadValue, stadiumBookValue }).amount, 0);
   });
 
