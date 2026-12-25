@@ -1,0 +1,37 @@
+name: AP3 H1 R1 storage qualification
+on:
+  push:
+    branches: [test/ap3-final-remediation-qa]
+    paths:
+      - scripts/ap3-h1-storage.ts
+      - .github/workflows/ap3-h1-storage.yml
+  workflow_dispatch:
+jobs:
+  h1_storage:
+    name: H1 R1 - three independent checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: H1 T1/T2/T3 - run all checks, collect failures
+        run: NODE_OPTIONS=--expose-gc npx --yes tsx scripts/ap3-h1-storage.ts
+  gate_h1_preliminary:
+    name: H1 preliminary STOP/GO - not final H1 acceptance
+    needs: h1_storage
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate H1 storage qualification
+        env:
+          RESULT: ${{ needs.h1_storage.result }}
+        run: |
+          if [ "$RESULT" = success ]; then
+            echo "PRELIMINARY GO: H1 R1 storage checks passed; H1 final gate remains STOP pending full interrupted-write, long-career and boundary tests." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "STOP: H1 R1 qualification failed or incomplete: $RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
