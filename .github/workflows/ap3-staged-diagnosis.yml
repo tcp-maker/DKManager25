@@ -50,10 +50,10 @@ jobs:
         run: |
           if [ "$RESULT" = "success" ]; then
             echo "decision=GO" >> "$GITHUB_OUTPUT"
-            echo "GO: all 12 five-season scenarios passed"
+            echo "GO: all 12 five-season scenarios passed" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "decision=STOP" >> "$GITHUB_OUTPUT"
-            echo "STOP: five-season matrix result=$RESULT; all scenarios have finished"
+            echo "STOP: five-season matrix result=$RESULT; all scenarios have finished" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
   ten_seasons:
     name: T2 - 10 seasons
@@ -99,10 +99,10 @@ jobs:
         run: |
           if [ "$PREVIOUS" = "GO" ] && [ "$RESULT" = "success" ]; then
             echo "decision=GO" >> "$GITHUB_OUTPUT"
-            echo "GO: all 12 ten-season scenarios passed"
+            echo "GO: all 12 ten-season scenarios passed" | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "decision=STOP" >> "$GITHUB_OUTPUT"
-            echo "STOP: previous=$PREVIOUS ten-season=$RESULT"
+            echo "STOP: previous=$PREVIOUS ten-season=$RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
   twenty_seasons:
     name: T3 - 20 seasons
@@ -145,7 +145,7 @@ jobs:
           RESULT: ${{ needs.twenty_seasons.result }}
         run: |
           if [ "$PREVIOUS" = "GO" ] && [ "$RESULT" = "success" ]; then
-            echo "GO: all 36 staged scenarios passed; R1-R4 and P1-P10 acceptance remain separate gates"
+            echo "GO: all 36 staged scenarios passed; R1-R4 and P1-P10 acceptance remain separate gates" | tee -a "$GITHUB_STEP_SUMMARY"
           else
-            echo "STOP: previous=$PREVIOUS twenty-season=$RESULT"
+            echo "STOP: previous=$PREVIOUS twenty-season=$RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
