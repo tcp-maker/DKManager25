@@ -1,0 +1,64 @@
+name: AP3 staged diagnosis (unchanged game code)
+on:
+  push:
+    branches:
+      - test/ap3-final-remediation-qa
+    paths:
+      - '.github/workflows/ap3-staged-diagnosis.yml'
+  workflow_dispatch:
+jobs:
+  five_seasons:
+    name: T1 - 5 seasons
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        division: [0, 1, 2, 3]
+        strategy: [cautious, balanced, aggressive]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run existing 5-season assertions
+        run: NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-audit 5
+  ten_seasons:
+    name: T2 - 10 seasons
+    needs: five_seasons
+    if: always()
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        division: [0, 1, 2, 3]
+        strategy: [cautious, balanced, aggressive]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run existing 10-season assertions
+        run: NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-audit 10
+  twenty_seasons:
+    name: T3 - 20 seasons
+    needs: ten_seasons
+    if: always()
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        division: [0, 1, 2, 3]
+        strategy: [cautious, balanced, aggressive]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run existing 20-season assertions
+        run: NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-audit 20
