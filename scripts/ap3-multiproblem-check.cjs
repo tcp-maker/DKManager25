@@ -28,14 +28,20 @@ if (r.status === 'complete' && r.finalMatchSquad < 11)
   add('P4', 'critical', 'Final match was not playable');
 if (r.status === 'complete' && r.players < 11)
   add('P1/P4', 'critical', 'Post-settlement squad below 11; compare retirement and season boundary');
+// Checkpoints are recorded after the final weekly settlement, when retirement
+// may have occurred and transfers are not yet possible. Affordability alone
+// does not prove that the manager refused an eligible purchase.
 if (checkpoints.some(c => c.squadSize < 11 && c.cash > 0 && c.marketAffordable > 0))
-  add('P2', 'critical', 'Affordable market exists while roster is below 11');
+  add('P2', 'warning', 'Post-settlement roster below 11 with affordable market; inspect next recruitment window');
 if (r.cash < 0 && r.status !== 'bankrupt')
   add('P3', 'warning', 'Negative cash without bankruptcy; inspect debt/equity rules');
 if (r.status === 'bankrupt')
   add('P3', 'observation', 'Bankruptcy is a valid simulation outcome, but requires balance review');
 if (checkpoints.some(c => c.squadSize === 0 && c.cash > 0))
-  add('P1/P2', 'critical', 'Cash-rich club has no players at a season checkpoint');
+  add('P1/P2', 'warning', 'Cash-rich club has no players after settlement; confirm next season can recruit');
+// A real recruitment failure requires an after-fill snapshot, not an end-of-season checkpoint.
+if (records.some(c => c.rosterAudit === true && c.phase === 'after-fill' && c.squadSize < 11 && c.cash > 0))
+  add('P2', 'warning', 'Roster remains short after recruitment; inspect eligible positions and purchase restrictions');
 const report = {diagnostic:'AP3-multiproblem-v1',club:r.club,division:r.division,
   strategy:r.strategy,horizon,status:r.status,issues,
   critical:issues.filter(i=>i.severity==='critical').length,
