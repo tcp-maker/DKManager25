@@ -1,0 +1,36 @@
+name: AP3 isolated balanced youth comparison
+on:
+  workflow_dispatch:
+  push:
+    branches: [test/ap3-r3-isolated-audit]
+    paths: [.github/workflows/ap3-balanced-youth-comparison.yml]
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        strategy: [balanced, balancedYouth]
+        seasons: [5, 10, 20]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Replay FC Helsingor under unchanged game rules
+        shell: bash
+        run: |
+          set +e
+          npx --yes tsx scripts/economy-stress.ts 3 ${{ matrix.strategy }} ap3-audit ${{ matrix.seasons }} nolegacy legacy > comparison.log 2>&1
+          code=$?
+          set -e
+          grep -E '"result":|"rosterBlock":true|"economicDiagnosis":true|"rootCauseAudit":true' comparison.log | tail -n 12 || true
+          echo "Simulation exit code: $code"
+          test "$code" -eq 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-comparison-${{ matrix.strategy }}-${{ matrix.seasons }}
+          path: comparison.log
