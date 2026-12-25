@@ -246,6 +246,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     }finally{Date.now=originalNow;Math.random=originalRng;}
   };
   const economicCheckpoints: Array<Record<string,number|string|null>> = [];
+  const liquidityDiagnostic = {negativeWithoutLoan:0,negativeWithLoan:0,negativeEquityWeeks:0,negativeCashPositiveEquityWeeks:0,maxConsecutiveNegative:0,negativeStreak:0,bankruptcyWeeks:0,negativeWithPositiveOperatingNet:0};
   const captureEconomicCheckpoint = (completedSeason:number) => {
     const forecast=getWeekForecast(state);
     const squad=Object.values(state.squad.players);
@@ -377,7 +378,19 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     // Forecast operating income/expenses including interest, excluding principal and transfer cash.
     operating+=forecast.net+forecast.principalRepayment;
     weeks++;minCash=Math.min(minCash,state.budget);maxDebt=Math.max(maxDebt,state.economy.debt);
-    if(state.budget<0)negativeWeeks++;
+    if(state.budget<0){
+      negativeWeeks++;
+      liquidityDiagnostic.negativeStreak++;
+      liquidityDiagnostic.maxConsecutiveNegative=Math.max(liquidityDiagnostic.maxConsecutiveNegative,liquidityDiagnostic.negativeStreak);
+      if(state.economy.debt===0)liquidityDiagnostic.negativeWithoutLoan++;else liquidityDiagnostic.negativeWithLoan++;
+      if(forecast.net+forecast.principalRepayment>0)liquidityDiagnostic.negativeWithPositiveOperatingNet++;
+    }else liquidityDiagnostic.negativeStreak=0;
+    const diagnosticEquity=state.budget+calculateSquadValue(state.squad.players)+state.economy.stadiumBookValue-state.economy.debt;
+    if(diagnosticEquity<0)liquidityDiagnostic.negativeEquityWeeks++;
+    if(state.budget<0 && diagnosticEquity>0)liquidityDiagnostic.negativeCashPositiveEquityWeeks++;
+    if(state.economy.isBankrupt)liquidityDiagnostic.bankruptcyWeeks++;
+    assert.equal(liquidityDiagnostic.negativeWithoutLoan+liquidityDiagnostic.negativeWithLoan,negativeWeeks,'A2-D1: negative cash classification');
+    if(state.budget<0 || state.economy.isBankrupt) console.log(JSON.stringify({diagnostic:'A2-D1',club:club.name,strategy,season,week,cash:state.budget,debt:state.economy.debt,equity:diagnosticEquity,bankrupt:state.economy.isBankrupt,crisisWeeks:state.economy.consecutiveCrisisWeeks,boardStatus:state.economy.boardStatus,openingDebt,principal:forecast.principalRepayment,operatingNet:forecast.net+forecast.principalRepayment}));
     peakBytes=Math.max(peakBytes,Buffer.byteLength(getSaved()));peakUtf16=Math.max(peakUtf16,getSaved().length*2);
     if(week===22||isGameOver(state)){
       retired+=oldIds.filter(id=>!state.squad.players[id]).length;
@@ -419,7 +432,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   assert.ok(!(blocked && state.budget>0),
     'R2: solvent club must not become blocked by an unplayable squad');
   return {club:club.name,division:LEAGUES[division].name,strategy,status:state.economy.isBankrupt?'bankrupt':isCareerComplete(state)?'complete':blocked?'blocked':state.season>maxSeasons?'partial':'other',
-    economicCheckpoints,
+    economicCheckpoints,liquidityDiagnostic,
     weeks,season:state.season,finalDivision:state.selectedClub?.league,cash:state.budget,minCash,maxDebt,negativeWeeks,
     finalDebt:state.economy.debt,equity:summary.equity,loanTotal,interest,pokal,gate,operating,win,draw,loss,
     fans:state.fanCount,stadium:state.stadiumCapacity,players:Object.keys(state.squad.players).length,
