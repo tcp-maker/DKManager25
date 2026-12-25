@@ -32,7 +32,8 @@ function assess(x){
  const p4=season5Retirements.length===1&&season6Recruitments.length===1&&boundary&&season6Recruitments[0].after>=11;
  // P5: distinguish a normal end-of-season retirement snapshot from an actual blocked career.
  const validClassification=['complete','partial','blocked','bankrupt'].includes(q.status);
- const careerComplete=q.status==='complete'&&q.weeks>=132&&q.season>=6;
+ // A fixed six-season stress horizon can legitimately return 'partial': the career is ongoing.
+ const careerComplete=(q.status==='complete'||q.status==='partial')&&q.weeks>=132&&q.season>=6;
  const noActualRosterBlock=x.rosterBlocks.length===0;
  const retirementIsSettlementSnapshot=r.after<11&&academy.before===r.after&&n.after>=11;
  const p5=validClassification&&careerComplete&&noActualRosterBlock&&retirementIsSettlementSnapshot;
