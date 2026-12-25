@@ -9,6 +9,7 @@ on:
     paths:
       - '.github/workflows/ap3-economy-audit.yml'
       - 'scripts/economy-stress.ts'
+      - 'scripts/ap3-r3-audit-classifier.cjs'
 
 permissions:
   contents: read
@@ -39,7 +40,10 @@ jobs:
             NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-audit ${seasons} > "ap3-${seasons}.log" 2>&1
             code=$?
             cat "ap3-${seasons}.log"
-            if [ "$code" -ne 0 ] || ! grep -q '"status":"complete"' "ap3-${seasons}.log" || grep -q '"rosterBlock":true' "ap3-${seasons}.log"; then
+            if [ "$code" -ne 0 ]; then
+              echo "R3 FAIL: simulator exited with code $code" >&2
+              failed=1
+            elif ! node scripts/ap3-r3-audit-classifier.cjs "ap3-${seasons}.log" "$seasons"; then
               echo "AP3 audit failed: division ${{ matrix.division }} / ${{ matrix.strategy }} / ${seasons} seasons" >&2
               failed=1
             fi
