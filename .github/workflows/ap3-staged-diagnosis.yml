@@ -1,4 +1,5 @@
 name: AP3 full staged test with STOP GO gates
+# AP3 test execution requested 2026-12-25; no production code changes
 on:
   push:
     branches:
