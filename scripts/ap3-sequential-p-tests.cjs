@@ -8,8 +8,7 @@ if(!log||!fs.existsSync(log)){console.error('TEST_ERROR: simulation log missing'
 const run=cp.spawnSync(process.execPath,['scripts/ap3-individual-p-check.cjs',log],{encoding:'utf8'});
 if(run.error||run.status===null||![0,1].includes(run.status)){console.error('TEST_ERROR: individual analyzer failed',run.stderr||run.error);process.exit(2);}
 let report;
-try{report=JSON.parse(run.stdout.trim().split('
-').at(-1));}catch(e){console.error('TEST_ERROR: invalid analyzer JSON',run.stdout,run.stderr);process.exit(2);}
+try{report=JSON.parse(run.stdout.trim().split('\n').at(-1));}catch(e){console.error('TEST_ERROR: invalid analyzer JSON',run.stdout,run.stderr);process.exit(2);}
 if(!Array.isArray(report.verdicts)||report.verdicts.length!==9){console.error('TEST_ERROR: missing P1-P9 verdicts');process.exit(2);}
 // Merge independently produced P6/P7 evidence only when explicitly supplied.
 if(isolated){
@@ -49,6 +48,5 @@ const summary={diagnostic:'AP3-two-phase-rocket-v3',individual,individualPassed,
  stages,phase2IndependentInteractionTestsComplete:false,
  p10:{status:'OPTIONAL_NOT_RUN',reason:'Activate where additional interactions require testing'},
  allPassed:false,note:'Phase 2 requires separate interaction scenarios, not only aggregation of individual verdicts'};
-fs.writeFileSync('ap3-p1-p10-results.json',JSON.stringify(summary,null,2)+'
-');
+fs.writeFileSync('ap3-p1-p10-results.json',JSON.stringify(summary,null,2)+'\n');
 console.log('AP3 TWO-PHASE RESULT '+JSON.stringify({individualPassed,individualRequired:9,phase2Status:summary.phase2Status,stagesExecuted:stages.length,p10:summary.p10.status}));
