@@ -8,6 +8,7 @@ on:
       - 'scripts/ap3-multiproblem-check.cjs'
       - 'scripts/ap3-individual-p-check.cjs'
       - 'scripts/ap3-sequential-p-tests.cjs'
+      - 'scripts/ap3-season-boundary-check.cjs'
       - 'scripts/economy-stress.ts'
       - 'docs/AP3-E2-FLERPROBLEMANALYSE.md'
       - 'scripts/economy-stress.ts'
@@ -77,4 +78,36 @@ jobs:
           path: |
             ap3-t2.log
             ap3-p1-p10-results.json
+          if-no-files-found: warn
+
+  p1-p4-season-boundary:
+    name: P1/P4 – verify next-season recruitment after retirement
+    needs: t2-cautious-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Extend cautious career into season six
+        shell: bash
+        run: |
+          set -uo pipefail
+          NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts 0 cautious ap3-rocket 6 > ap3-p1-p4-six-seasons.log 2>&1
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            echo "TEST_ERROR: six-season simulation failed (exit $code)"
+            tail -n 100 ap3-p1-p4-six-seasons.log
+            exit "$code"
+          fi
+          node scripts/ap3-season-boundary-check.cjs ap3-p1-p4-six-seasons.log
+      - name: Preserve season-boundary evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ap3-p1-p4-season-boundary
+          path: ap3-p1-p4-six-seasons.log
           if-no-files-found: warn
