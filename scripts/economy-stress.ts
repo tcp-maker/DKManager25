@@ -32,6 +32,7 @@ import type { Player, PlayerPosition } from '../src/types/player';
 const profiles = {
   cautious: { target:11, reserve:3000000, coach:0, academy:0, facility:1, loan:false },
   balanced: { target:13, reserve:2000000, coach:2, academy:2, facility:2, loan:false },
+  balancedYouth: { target:13, reserve:2000000, coach:2, academy:2, facility:2, loan:false },
   aggressive: { target:18, reserve:500000, coach:5, academy:5, facility:5, loan:true },
 } as const;
 type Strategy=keyof typeof profiles;
@@ -83,6 +84,7 @@ const capture=(state:GameState)=>{
 const price=(p:Player)=>p.askingPrice??p.value;
 const rank=(p:Player,strategy:Strategy)=>strategy==='cautious'
   ? (price(p)+22*estimateWeeklySalary(p))/Math.max(p.asi,1)
+  : strategy==='balancedYouth' ? (price(p)+11*estimateWeeklySalary(p))/Math.max(p.asi,1)**2 * (p.age>=35?12:p.age>=30?3:p.age<23?0.85:1)
   : strategy==='balanced' ? (price(p)+11*estimateWeeklySalary(p))/Math.max(p.asi,1)**2 : -p.asi;
 
 export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeasons=20,legacy442=false,stadiumPolicy:'legacy'|'hold'|'expand'|'adapt'='legacy'){
