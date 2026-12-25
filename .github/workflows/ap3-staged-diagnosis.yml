@@ -1,5 +1,6 @@
 name: AP3 full staged test with STOP GO gates
-# AP3 test execution requested 2026-12-25; no production code changes
+# H5 process oversight: scenario-level evidence, R1-R(n) classification and test-of-tests review.
+# Full H1-H6 and automatic R(n) root-cause extraction remain separate future work.
 on:
   push:
     branches:
@@ -25,6 +26,16 @@ jobs:
       - run: npm ci
       - name: Run existing 5-season assertions
         run: NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-audit 5
+      - name: H5 test-of-tests audit trail
+        if: always()
+        env:
+          OUTCOME: ${{ job.status }}
+          DIVISION: ${{ matrix.division }}
+          STRATEGY: ${{ matrix.strategy }}
+        run: |
+          echo "### AP3 T1 / H5 audit" >> "$GITHUB_STEP_SUMMARY"
+          echo "Division: $DIVISION; strategy: $STRATEGY; seasons: 5; result: $OUTCOME" >> "$GITHUB_STEP_SUMMARY"
+          echo "R(n) classification and first-failure season/week require log analysis when a scenario fails." >> "$GITHUB_STEP_SUMMARY"
   gate_t1:
     name: STOP/GO 1 - evaluate 5-season matrix
     needs: five_seasons
@@ -63,6 +74,16 @@ jobs:
       - run: npm ci
       - name: Run existing 10-season assertions
         run: NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-audit 10
+      - name: H5 test-of-tests audit trail
+        if: always()
+        env:
+          OUTCOME: ${{ job.status }}
+          DIVISION: ${{ matrix.division }}
+          STRATEGY: ${{ matrix.strategy }}
+        run: |
+          echo "### AP3 T2 / H5 audit" >> "$GITHUB_STEP_SUMMARY"
+          echo "Division: $DIVISION; strategy: $STRATEGY; seasons: 10; result: $OUTCOME" >> "$GITHUB_STEP_SUMMARY"
+          echo "R(n) classification and first-failure season/week require log analysis when a scenario fails." >> "$GITHUB_STEP_SUMMARY"
   gate_t2:
     name: STOP/GO 2 - evaluate 10-season matrix
     needs: [gate_t1, ten_seasons]
@@ -102,6 +123,16 @@ jobs:
       - run: npm ci
       - name: Run existing 20-season assertions
         run: NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-audit 20
+      - name: H5 test-of-tests audit trail
+        if: always()
+        env:
+          OUTCOME: ${{ job.status }}
+          DIVISION: ${{ matrix.division }}
+          STRATEGY: ${{ matrix.strategy }}
+        run: |
+          echo "### AP3 T3 / H5 audit" >> "$GITHUB_STEP_SUMMARY"
+          echo "Division: $DIVISION; strategy: $STRATEGY; seasons: 20; result: $OUTCOME" >> "$GITHUB_STEP_SUMMARY"
+          echo "R(n) classification and first-failure season/week require log analysis when a scenario fails." >> "$GITHUB_STEP_SUMMARY"
 
   gate_t3:
     name: STOP/GO 3 - evaluate 20-season matrix
