@@ -51,19 +51,25 @@ await check('H1-T3: 5 MiB quota retry preserves exact active save',async()=>{
   await saveStoredGameState(state(3));
   await createInternalSnapshot();
   assert.ok((await listVersionedSaves()).length>=1);
-  // Preserve a valid history snapshot and set a deterministic quota one byte
-  // above the current total. The next primary write is larger and must retry
-  // after optional history is evicted. No malformed JSON is introduced.
+  // Compute a quota that forces the primary write to fail with history
+  // present, but allows the same write after valid optional history is evicted.
   const baseline=values.get(KEY)!;
-  const bytes=[...values.values()].reduce((n,v)=>n+v.length*2,0);
-  quota=bytes+1;
+  const history=values.get(HISTORY)!;
+  assert.ok(history,'valid optional history is required');
+  const target={...state(4),padding:'q'.repeat(20)};
+  const encodedTarget=encodeGameSave(target);
+  const projectedWithHistory=baseline.length*2 + baseline.length*2 + history.length*2;
+  const projectedTargetWithHistory=encodedTarget.length*2 + baseline.length*2 + history.length*2;
+  const projectedAfterEviction=encodedTarget.length*2 + baseline.length*2;
+  assert.ok(projectedTargetWithHistory>projectedAfterEviction);
+  quota=Math.max(projectedAfterEviction,Math.min(projectedWithHistory,projectedTargetWithHistory-2));
+  assert.ok(quota<projectedTargetWithHistory,'test must force an initial primary quota rejection');
   const before=rejected;
-  const target={...state(4),padding:'q'.repeat(1000)};
   await saveStoredGameState(target);
   assert.deepEqual(loadStoredGameResult(),{status:'valid',state:target});
   assert.ok(rejected>before,'quota recovery was not exercised');
   assert.equal(values.get(HISTORY),undefined,'optional history must be evicted to recover quota');
-  assert.ok(baseline.length>0);
+  assert.equal(values.get(BACKUP),baseline,'backup must survive history-only recovery');
   await deleteStoredGameState();
 });
 for(const entry of checks)console.log(JSON.stringify(entry));
