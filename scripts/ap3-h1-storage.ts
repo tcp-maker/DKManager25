@@ -6,10 +6,12 @@ import { encodeGameSave, decodeGameSave } from '../src/platform/saveCodec';
 const KEY='dkmanager25_gamestate', BACKUP=KEY+'_backup', HISTORY=KEY+'_history_v1';
 const values=new Map<string,string>();
 let quota=5*1024*1024, rejected=0;
+let rejectBackupOnce=false;
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
   getItem:(key:string)=>values.get(key)??null,
   removeItem:(key:string)=>{values.delete(key);},
   setItem:(key:string,value:string)=>{
+    if(key===BACKUP&&rejectBackupOnce){rejectBackupOnce=false;throw Object.assign(new Error('Injected backup write failure'),{name:'QuotaExceededError'});}
     const bytes=[...values].reduce((n,[k,v])=>n+(k===key?0:v.length*2),0)+value.length*2;
     if(bytes>quota){rejected++;const e=new Error('QuotaExceededError');e.name='QuotaExceededError';throw e;}
     values.set(key,value);
@@ -165,6 +167,17 @@ await check('H1 negative control: deliberately incorrect expectation must fail',
   catch(e){ detected=e instanceof assert.AssertionError; }
   assert.equal(detected,true,'negative control failed to detect a wrong state');
   assert.deepEqual(loadStoredGameResult(),{status:'valid',state:state(70)});
+  await deleteStoredGameState();
+});
+
+
+await check('H1-T4d: failed backup write does not block active save',async()=>{
+  await deleteStoredGameState();quota=5*1024*1024;
+  await saveStoredGameState(state(80));
+  rejectBackupOnce=true;
+  await saveStoredGameState(state(81));
+  assert.equal(rejectBackupOnce,false,'backup failure injection must be exercised');
+  assert.deepEqual(loadStoredGameResult(),{status:'valid',state:state(81)});
   await deleteStoredGameState();
 });
 
