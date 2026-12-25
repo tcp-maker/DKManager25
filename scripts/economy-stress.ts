@@ -388,10 +388,14 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       assert.equal(restored.budget,state.budget);assert.deepEqual(restored.economy.archivedWeeks,state.economy.archivedWeeks);
       actions=capture(restored);state=restored;
       if(profile.loan&&state.economy.debt===0)loan();
+      const academyBefore=Object.keys(state.squad.players).length;
       for(const candidate of [...state.academy.candidates].sort((a,b)=>b.player.asi-a.player.asi)){
         if(Object.keys(state.squad.players).length>=profile.target)break;
         if(action(()=>actions.signAcademyPlayer(candidate.player.id))===null)academySignings++;
       }
+      console.log(JSON.stringify({academyTransitionAudit:true,club:club.name,division,season:state.season,strategy,
+        before:academyBefore,after:Object.keys(state.squad.players).length,
+        signed:Object.keys(state.squad.players).length-academyBefore}));
       // AP3-U2 diagnostics: distinguish manager purchasing decisions from
       // underlying retirement, market affordability and cash constraints.
       console.log(JSON.stringify({rosterAudit:true,phase:'before-fill',
