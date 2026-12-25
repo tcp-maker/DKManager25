@@ -9,6 +9,7 @@ on:
       - 'scripts/ap3-individual-p-check.cjs'
       - 'scripts/ap3-sequential-p-tests.cjs'
       - 'scripts/ap3-season-boundary-check.cjs'
+      - 'scripts/ap3-p6-p7-isolated.cjs'
       - 'scripts/economy-stress.ts'
       - 'docs/AP3-E2-FLERPROBLEMANALYSE.md'
       - 'scripts/economy-stress.ts'
@@ -113,4 +114,34 @@ jobs:
           path: |
             ap3-p1-p4-six-seasons.log
             ap3-p1-p10-results.json
+          if-no-files-found: warn
+
+  p6-p7-isolated:
+    name: P6/P7 – isolated comparison and regression
+    needs: t1-classifier
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run isolated matched-seed and regression scenarios
+        shell: bash
+        run: |
+          set -euo pipefail
+          for strategy in cautious balanced balancedYouth; do
+            NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts 0 "$strategy" ap3-isolated 6 > "ap3-$strategy-isolated.log" 2>&1 || { tail -n 70 "ap3-$strategy-isolated.log"; exit 2; }
+          done
+          node scripts/ap3-p6-p7-isolated.cjs ap3-cautious-isolated.log ap3-balanced-isolated.log ap3-balancedYouth-isolated.log
+      - name: Preserve isolated evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ap3-p6-p7-isolated
+          path: |
+            ap3-*-isolated.log
+            ap3-p6-p7-isolated.json
           if-no-files-found: warn
