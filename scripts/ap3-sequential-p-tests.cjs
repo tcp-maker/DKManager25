@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // AP3 cumulative rocket: P1, P1+P2, ... P1+...+P9.
 // A game defect is a recorded finding; only a broken subtest halts execution.
-// P10 is an optional additional interaction test and cannot be auto-approved.
+// P10 is mandatory at EACH cumulative stage; neither K nor P10 may be auto-approved.
 const fs=require('node:fs'),cp=require('node:child_process');
 const log=process.argv[2],isolated=process.argv[3];
 if(!log||!fs.existsSync(log)){console.error('TEST_ERROR: simulation log missing');process.exit(2);}
@@ -31,22 +31,23 @@ const individualPassed=individual.filter(v=>v.status==='PASS').length;
 const individualGate=individualPassed===9;
 const stages=[];
 if(individualGate){
- // Phase 2: cumulative verification; this reuses existing diagnostic evidence.
- // Independent interaction scenarios remain necessary before full acceptance.
+ // Stage evidence must come from genuine independent combined scenarios.
+ // Until those scenarios and their mandatory P10 checks exist, fail closed.
  for(let n=1;n<=9;n++){
-  const checks=individual.slice(0,n),scope=checks.map(v=>v.id);
-  const stage={stage:n,scope,verdicts:checks,passed:checks.filter(v=>v.status==='PASS').length,
-   required:n,status:checks.every(v=>v.status==='PASS')?'PASS':'INCONCLUSIVE'};
+  const scope=individual.slice(0,n).map(v=>v.id);
+  const stage={stage:n,scope,cumulative:{status:'NOT_RUN',reason:'Independent combined interaction simulation required'},
+   p10:{status:'NOT_RUN',required:true,reason:'Mandatory cross-effect test for this stage'},
+   status:'BLOCKED'};
   stages.push(stage);
-  console.log('CUMULATIVE STAGE '+n+' '+scope.join('+')+' '+stage.status);
+  console.log('CUMULATIVE STAGE '+n+' '+scope.join('+')+' BLOCKED; P10_'+n+' REQUIRED_NOT_RUN');
  }
 }else{
  console.log('PHASE 2 BLOCKED: individual P1-P9 '+individualPassed+'/9 PASS; no cumulative tests executed');
 }
-const summary={diagnostic:'AP3-two-phase-rocket-v3',individual,individualPassed,individualRequired:9,
- phase1Passed:individualGate,phase2Status:individualGate?'DIAGNOSTIC_ONLY':'BLOCKED',
+const summary={diagnostic:'AP3-two-phase-rocket-v4',individual,individualPassed,individualRequired:9,
+ phase1Passed:individualGate,phase2Status:individualGate?'AWAITING_INDEPENDENT_K_AND_P10':'BLOCKED',
  stages,phase2IndependentInteractionTestsComplete:false,
- p10:{status:'OPTIONAL_NOT_RUN',reason:'Activate where additional interactions require testing'},
- allPassed:false,note:'Phase 2 requires separate interaction scenarios, not only aggregation of individual verdicts'};
+ p10:{status:'REQUIRED_PER_STAGE',requiredCount:9,passedCount:0},
+ allPassed:false,note:'Each K1-K9 requires an independent cumulative interaction test AND its own P10; no aggregated verdict is accepted'};
 fs.writeFileSync('ap3-p1-p10-results.json',JSON.stringify(summary,null,2)+'\n');
 console.log('AP3 TWO-PHASE RESULT '+JSON.stringify({individualPassed,individualRequired:9,phase2Status:summary.phase2Status,stagesExecuted:stages.length,p10:summary.p10.status}));
