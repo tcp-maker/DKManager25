@@ -32,7 +32,7 @@ import type { Player, PlayerPosition } from '../src/types/player';
 const profiles = {
   cautious: { target:11, reserve:3000000, coach:0, academy:0, facility:1, loan:false },
   balanced: { target:13, reserve:2000000, coach:2, academy:2, facility:2, loan:false },
-  balancedYouth: { target:14, reserve:500000, coach:2, academy:2, facility:2, loan:false },
+  balancedYouth: { target:14, reserve:500000, coach:0, academy:0, facility:1, loan:false },
   aggressive: { target:18, reserve:500000, coach:5, academy:5, facility:5, loan:true },
 } as const;
 type Strategy=keyof typeof profiles;
@@ -144,7 +144,19 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       storageUtf16MiB:Math.round([...storage.values()].reduce((n,v)=>n+v.length*2,0)/1048576*100)/100,
       quotaRejectedWrites,primaryQuotaFailures,archiveFootprint:archiveFootprint(state)};
   };
-  const buy=(candidate:Player)=>{const result=action(()=>actions.addPlayer(candidate));return result===true;};
+  // Comparison-only affordability policy: recurring wages must fit actual
+  // forecast income. This does not grant money or change gameplay rules.
+  const sustainablePurchase=(candidate:Player)=>{
+    if(strategy!=='balancedYouth')return true;
+    const forecast=getWeekForecast(state);
+    const wages=Object.values(state.squad.players).reduce((sum,p)=>sum+estimateWeeklySalary(p),0);
+    const projected=wages+estimateWeeklySalary(candidate);
+    return forecast.averageWeekIncome>0&&projected<=forecast.averageWeekIncome*0.70;
+  };
+  const buy=(candidate:Player)=>{
+    if(!sustainablePurchase(candidate))return false;
+    const result=action(()=>actions.addPlayer(candidate));return result===true;
+  };
   const fill=(target:number)=>{
     // Fill real position gaps before extra reserves. Young players limit
     // short-term retirement costs. Never credit money or modify player data.
