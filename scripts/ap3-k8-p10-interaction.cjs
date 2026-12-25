@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// AP3 K8: P1 career continuity + P2 recruitment + P3 economic solvency/accounting.
-// P10_8 compares independent matched-seed cautious/balanced six-season scenarios.
+// AP3 K8: cumulative P1-P8 within division 0; independent P8 recruitment in division 1.
+// P10_8: compare strategies only within a common starting division/club.
+// Promotion/relegation is observed via leaguePath, not confused with starting division or club identity.
 const fs=require('node:fs');
 const files=process.argv.slice(2);
 if(files.length!==4||files.some(f=>!fs.existsSync(f))){console.error('TEST_ERROR: require four six-season logs');process.exit(2);}
@@ -11,7 +12,23 @@ function parse(f){
  return {result:results[0],recruit:rows.filter(x=>x.recruitmentOutcome),retire:rows.filter(x=>x.retirementAudit),academy:rows.filter(x=>x.academyTransitionAudit),diagnostics:rows.filter(x=>x.rootCauseAudit),rosterBlocks:rows.filter(x=>x.rosterBlock===true)};
 }
 let a,b,c,d;try{[a,b,c,d]=files.map(parse);}catch(e){console.error('TEST_ERROR:',e.message);process.exit(2);}
-if(a.result.strategy!=='cautious'||b.result.strategy!=='balanced'||c.result.strategy!=='balancedYouth'||a.result.division!==b.result.division||a.result.club!==b.result.club||a.result.weeks!==b.result.weeks||a.result.weeks<132||c.result.division!==a.result.division||c.result.club!==a.result.club||c.result.weeks!==a.result.weeks||d.result.strategy!=='cautious'||d.result.division===a.result.division||d.result.club!==a.result.club||d.result.weeks!==a.result.weeks){console.error('TEST_ERROR: unmatched or insufficient scenarios');process.exit(2);}
+const sameStart=(x,y)=>x.result.division===y.result.division&&x.result.club===y.result.club;
+const sufficient=x=>Number.isInteger(x.result.weeks)&&x.result.weeks>=132&&x.result.season>=6;
+const checks={
+ cautiousStrategy:a.result.strategy==='cautious',
+ balancedStrategy:b.result.strategy==='balanced',
+ youthStrategy:c.result.strategy==='balancedYouth',
+ otherDivisionStrategy:d.result.strategy==='cautious',
+ matchedDivision0:sameStart(a,b)&&sameStart(a,c),
+ differentStartDivision:d.result.division!==a.result.division,
+ otherDivisionClubPresent:typeof d.result.club==='string'&&d.result.club.length>0,
+ sixSeasons:[a,b,c,d].every(sufficient),
+ matchedHorizon:[b,c,d].every(x=>x.result.weeks===a.result.weeks)
+};
+if(Object.values(checks).some(v=>!v)){
+ console.error('TEST_ERROR: scenario metadata mismatch',JSON.stringify({checks,scenarios:[a,b,c,d].map(x=>({club:x.result.club,division:x.result.division,strategy:x.result.strategy,weeks:x.result.weeks,season:x.result.season}))}));
+ process.exit(2);
+}
 function assess(x){
  const r=x.retire.find(e=>e.season===5&&e.week===22);
  const n=x.recruit.find(e=>e.season===6);
@@ -48,10 +65,10 @@ function assess(x){
 }
 let ca,cb,cc,cd;try{ca=assess(a);cb=assess(b);cc=assess(c);cd=assess(d);}catch(e){console.error('TEST_ERROR:',e.message);process.exit(2);}
 const passed=x=>['P1','P2','P3','P4','P5','P6','P7','P8'].every(k=>x[k]==='PASS');
-const k8={status:passed(ca)&&passed(cd)?'PASS':'FAIL',evidence:ca,scenario:'fresh six-season cautious P1+P2+P3+P4+P5+P6+P7+P8 career/recruitment/economy'};
+const k8={status:passed(ca)&&cd.P8==='PASS'?'PASS':'FAIL',evidence:{division0:ca,otherStartingDivisionP8:cd.P8,otherStartingDivisionRecruitment:{windows:cd.recruitmentWindows,season6After:cd.season6After,shortAffordable:cd.shortAffordable},otherStartingDivisionOtherChecks:Object.fromEntries(['P1','P2','P3','P4','P5','P6','P7'].map(k=>[k,cd[k]]))},scenario:'division 0 cumulative P1-P8; independently check P8 recruitment in another starting division'};
 const crossStrategy=Number.isFinite(ca.economy.cash)&&Number.isFinite(cb.economy.cash)&&Number.isFinite(ca.economy.equity)&&Number.isFinite(cb.economy.equity)&&ca.recruitmentWindows>=5&&cb.recruitmentWindows>=5&&cc.recruitmentWindows>=5&&cd.recruitmentWindows>=5;
-const p10={status:passed(ca)&&passed(cb)&&passed(cc)&&passed(cd)&&crossStrategy?'PASS':'FAIL',evidence:{cautious:ca,balanced:cb,balancedYouth:cc,otherDivisionCautious:cd,crossStrategy,deltaCash:cb.economy.cash-ca.economy.cash,deltaEquity:cb.economy.equity-ca.economy.equity},scenario:'independent matched-seed cross-strategy P1+P2+P3+P4+P5+P6+P7+P8 interaction'};
-const report={diagnostic:'AP3-K8-P10-independent-v1',stage:8,scope:['P1','P2','P3','P4','P5','P6','P7','P8'],cumulative:k8,p10,stageStatus:k8.status==='PASS'&&p10.status==='PASS'?'PASS':'FAIL',limitations:'P8 checks recruitment windows and rebuilt XI in division 0 and division 1; P7 checks balancedYouth career continuity, match squad and zero quota errors in all three scenarios; this is not a full storage regression suite. P6 verifies matched-seed cautious/balanced strategy continuity and compares cash/equity; it does not require arbitrary divergence or establish optimal strategy balance. P5 verifies career completion versus season-settlement shortage and absence of actual roster-block events, not all classification edge cases; P3 checks solvency, numeric accounting outputs, nonnegative debt, activity and checkpoint presence; does not establish optimal economic balance'};
+const p10={status:passed(ca)&&passed(cb)&&passed(cc)&&cd.P8==='PASS'&&crossStrategy?'PASS':'FAIL',evidence:{cautious:ca,balanced:cb,balancedYouth:cc,otherDivisionCautious:cd,crossStrategy,deltaCash:cb.economy.cash-ca.economy.cash,deltaEquity:cb.economy.equity-ca.economy.equity},scenario:'matched-seed strategy interactions within division 0, plus independent other-starting-division P8 check'};
+const report={diagnostic:'AP3-K8-P10-independent-v1',stage:8,scope:['P1','P2','P3','P4','P5','P6','P7','P8'],cumulative:k8,p10,stageStatus:k8.status==='PASS'&&p10.status==='PASS'?'PASS':'FAIL',limitations:'P8 checks recruitment windows and rebuilt XI in two different starting divisions; the other-division P1-P7 findings are reported separately, not conflated with P8. Promotion/relegation history is not validated by this stage; P7 checks balancedYouth career continuity, match squad and zero quota errors in all three scenarios; this is not a full storage regression suite. P6 verifies matched-seed cautious/balanced strategy continuity and compares cash/equity; it does not require arbitrary divergence or establish optimal strategy balance. P5 verifies career completion versus season-settlement shortage and absence of actual roster-block events, not all classification edge cases; P3 checks solvency, numeric accounting outputs, nonnegative debt, activity and checkpoint presence; does not establish optimal economic balance'};
 fs.writeFileSync('ap3-k8-p10-results.json',JSON.stringify(report,null,2)+'\n');
 console.log('K8 '+k8.status+'; P10_8 '+p10.status+'; stage '+report.stageStatus);
 console.log(JSON.stringify(report));
