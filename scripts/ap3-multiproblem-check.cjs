@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+// AP3 diagnostic gate: separate simulation validity from gameplay balance.
+// This is an opt-in audit; it does not change gameplay or the existing CI classifier.
+const fs = require('node:fs');
+const [file, horizonText] = process.argv.slice(2);
+const horizon = Number(horizonText);
+if (!file || ![5, 10, 20].includes(horizon)) {
+  console.error('Usage: node scripts/ap3-multiproblem-check.cjs <log> <5|10|20>');
+  process.exit(2);
+}
+const records = fs.readFileSync(file, 'utf8').split(/\r?\n/).flatMap(line => {
+  const pos = line.indexOf('{');
+  if (pos < 0) return [];
+  try { return [JSON.parse(line.slice(pos))]; } catch { return []; }
+});
+const results = records.filter(r => r.result).map(r => r.result);
+if (results.length !== 1) {
+  console.error('AP3 DIAGNOSTIC INVALID: expected one result, got ' + results.length);
+  process.exit(2);
+}
+const r = results[0];
+const issues = [];
+const add = (code, severity, detail) => issues.push({code, severity, detail});
+const checkpoints = Array.isArray(r.economicCheckpoints) ? r.economicCheckpoints : [];
+if (r.status === 'blocked' || records.some(x => x.rosterBlock === true))
+  add('P1', 'critical', 'Career blocked by roster shortage');
+if (r.status === 'complete' && r.finalMatchSquad < 11)
+  add('P4', 'critical', 'Final match was not playable');
+if (r.status === 'complete' && r.players < 11)
+  add('P1/P4', 'critical', 'Post-settlement squad below 11; compare retirement and season boundary');
+if (checkpoints.some(c => c.squadSize < 11 && c.cash > 0 && c.marketAffordable > 0))
+  add('P2', 'critical', 'Affordable market exists while roster is below 11');
+if (r.cash < 0 && r.status !== 'bankrupt')
+  add('P3', 'warning', 'Negative cash without bankruptcy; inspect debt/equity rules');
+if (r.status === 'bankrupt')
+  add('P3', 'observation', 'Bankruptcy is a valid simulation outcome, but requires balance review');
+if (checkpoints.some(c => c.squadSize === 0 && c.cash > 0))
+  add('P1/P2', 'critical', 'Cash-rich club has no players at a season checkpoint');
+const report = {diagnostic:'AP3-multiproblem-v1',club:r.club,division:r.division,
+  strategy:r.strategy,horizon,status:r.status,issues,
+  critical:issues.filter(i=>i.severity==='critical').length,
+  warning:issues.filter(i=>i.severity==='warning').length};
+console.log(JSON.stringify(report));
+if (report.critical) process.exitCode = 1;
