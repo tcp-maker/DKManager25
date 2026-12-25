@@ -65,3 +65,28 @@ Vurder K (konsekvens), U (udbredelse), V (varighed), S (evidenssikkerhed) hver 0
 5. A0: tværgående sammenholdelse, én samlet regressionstest, beslutning og eksplicit brugeraccept.
 
 **Status ved oprettelse:** Analysemodel etableret og indledende kode-/logbaseret diagnose udført. Ingen spilbalanceparametre ændret. Ingen nye målrettede reproduktionskørsler startet. H1/AP3 fortsat STOP; `main` uændret.
+
+## Konsolidering II – 36/36 nye jobs, 96/96 historisk
+Kørsler 51858012965, 51858090122 og 51858741561: alle 36 jobs afsluttet PASS. Historisk 96/96 jobs, otte gentagelser af 12 scenarier × 20 sæsoner (1.920 nominelle simulerede sæsoner). Rå slutposter fra alle 36 nye jobs gennemgået. De tre nye kørsler reproducerer de samme 12 slutkontantbeløb, trupstørrelser og kvoteafvisninger som tidligere audit 51856197909. De to seneste kørsler bruger samme seed `ap3-audit` og giver identiske negativeWeeks og øvrige sammenlignede felter. Dette viser reproducerbarhed, ikke statistisk uafhængighed eller robusthed over forskellige seeds.
+
+| Startdivision | Strategi | Slutkontanter kr. | Negative uger / 440 | Sluttrup | Driftsmargin slut | Kvoteafvisninger |
+|---|---|---:|---:|---:|---:|---:|
+|0|cautious|169130400|0|11|72,3 %|481|
+|0|balanced|165260600|0|7|75,5 %|518|
+|0|aggressive|111769941|174|16|59,9 %|557|
+|1|cautious|163630500|0|11|72,3 %|508|
+|1|balanced|172728700|0|11|71,6 %|480|
+|1|aggressive|58090190|292|17|58,6 %|597|
+|2|cautious|164433100|0|11|71,8 %|535|
+|2|balanced|161126200|0|10|70,8 %|490|
+|2|aggressive|-3611591|408|17|14,2 %|487|
+|3|cautious|161246450|0|11|71,3 %|501|
+|3|balanced|142368900|0|11|68,2 %|553|
+|3|aggressive|80105185|217|17|57,0 %|548|
+
+**A1:** 9/12 over 100 mio. kr.; alle 8 cautious/balanced scenarier har slutmargin 68,2–75,5 %. Strategiens betydning er tydelig i denne matrix, men kausalitet kræver kontrolleret variation.
+**A2:** Alle fire aggressive scenarier har negative uger, samlet 1.091/1.760 (62,0 %), mod 0/3.520 for de øvrige. Division 2/aggressive: 408/440 (92,7 %), minimum -13.625.312 kr., maksimal lånegæld 7.034.507 kr., slutgæld 0, slutegenkapital 14.753.409 kr. Positiv egenkapital udelukker ikke likviditetskrise. Undersøg konkursregel og finansiering af negativ kasse før ændring.
+**A3:** 8/12 sluttrupper har mangler relativt til testens positionsmål; 2/12 har under 11 spillere. Alle 4 cautious har ingen registrerede positionsmangler ved slutmåling. Terminal pensionering og før-kamp dækning skal adskilles. Division 0/balanced har 358 økonomisk tilgængelige markedsspillere ved slutmåling.
+**A4:** 6.255 kvoteafvisninger pr. 12-scenarie-matrix (sum af rapporterede tællere), heraf 36 primære kvoteafvisninger registreret separat; overlap mellem tællere må ikke antages uden kodekontrol. Ingen observeret afsluttende teknisk testfejl; performance og uafhængig state-integritet fortsat åbne.
+
+**A0-beslutning:** Gentagelserne bekræfter observationerne, men lukker ikke årsagerne. Næste test skal tilføre information: varieret seed, målrettet insolvens-/likviditetslog, før/efter-pensionering, kvoteklassifikation og uafhængig state-reference. H1–H6 og P1–P10 skal verificeres efter deres egne acceptkrav. A0/H1/AP3 STOP. Ingen balanceændringer eller integration på main. Dokumentationscommit kan automatisk udløse endnu en audit; dette er ikke en ny målrettet test.
