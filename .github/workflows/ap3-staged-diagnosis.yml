@@ -1,4 +1,4 @@
-name: AP3 staged diagnosis (unchanged game code)
+name: AP3 full staged test with STOP GO gates
 on:
   push:
     branches:
@@ -24,10 +24,29 @@ jobs:
       - run: npm ci
       - name: Run existing 5-season assertions
         run: NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-audit 5
-  ten_seasons:
-    name: T2 - 10 seasons
+  gate_t1:
+    name: STOP/GO 1 - evaluate 5-season matrix
     needs: five_seasons
     if: always()
+    runs-on: ubuntu-latest
+    outputs:
+      decision: ${{ steps.gate.outputs.decision }}
+    steps:
+      - id: gate
+        env:
+          RESULT: ${{ needs.five_seasons.result }}
+        run: |
+          if [ "$RESULT" = "success" ]; then
+            echo "decision=GO" >> "$GITHUB_OUTPUT"
+            echo "GO: all 12 five-season scenarios passed"
+          else
+            echo "decision=STOP" >> "$GITHUB_OUTPUT"
+            echo "STOP: five-season matrix result=$RESULT; all scenarios have finished"
+          fi
+  ten_seasons:
+    name: T2 - 10 seasons
+    needs: gate_t1
+    if: needs.gate_t1.outputs.decision == 'GO'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -43,10 +62,30 @@ jobs:
       - run: npm ci
       - name: Run existing 10-season assertions
         run: NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-audit 10
+  gate_t2:
+    name: STOP/GO 2 - evaluate 10-season matrix
+    needs: [gate_t1, ten_seasons]
+    if: always()
+    runs-on: ubuntu-latest
+    outputs:
+      decision: ${{ steps.gate.outputs.decision }}
+    steps:
+      - id: gate
+        env:
+          PREVIOUS: ${{ needs.gate_t1.outputs.decision }}
+          RESULT: ${{ needs.ten_seasons.result }}
+        run: |
+          if [ "$PREVIOUS" = "GO" ] && [ "$RESULT" = "success" ]; then
+            echo "decision=GO" >> "$GITHUB_OUTPUT"
+            echo "GO: all 12 ten-season scenarios passed"
+          else
+            echo "decision=STOP" >> "$GITHUB_OUTPUT"
+            echo "STOP: previous=$PREVIOUS ten-season=$RESULT"
+          fi
   twenty_seasons:
     name: T3 - 20 seasons
-    needs: ten_seasons
-    if: always()
+    needs: gate_t2
+    if: needs.gate_t2.outputs.decision == 'GO'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -62,3 +101,19 @@ jobs:
       - run: npm ci
       - name: Run existing 20-season assertions
         run: NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-audit 20
+
+  gate_t3:
+    name: STOP/GO 3 - evaluate 20-season matrix
+    needs: [gate_t2, twenty_seasons]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          PREVIOUS: ${{ needs.gate_t2.outputs.decision }}
+          RESULT: ${{ needs.twenty_seasons.result }}
+        run: |
+          if [ "$PREVIOUS" = "GO" ] && [ "$RESULT" = "success" ]; then
+            echo "GO: all 36 staged scenarios passed; R1-R4 and P1-P10 acceptance remain separate gates"
+          else
+            echo "STOP: previous=$PREVIOUS twenty-season=$RESULT"
+          fi
