@@ -533,6 +533,30 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     const cashBefore=state.budget;
     if(before.length<11 && state.economy.debt===0 &&
        state.budget<Math.min(...Object.values(state.transferMarket).map(price)))loan();
+    if(strategy==='balancedYouth'){
+      const forecast=getWeekForecast(state);
+      const currentWages=before.reduce((sum,p)=>sum+estimateWeeklySalary(p),0);
+      const candidates=Object.values(state.transferMarket);
+      const eligible=candidates.filter(p=>p.age<35&&price(p)<=state.budget);
+      const wageCeiling=forecast.averageWeekIncome*0.70;
+      const reasons={overWageCeiling:0,emergencyCashRunwayInsufficient:0,age35Plus:0,unaffordable:0,sustainable:0};
+      for(const p of candidates){
+        if(p.age>=35){reasons.age35Plus++;continue;}
+        if(price(p)>state.budget){reasons.unaffordable++;continue;}
+        if(forecast.averageWeekIncome>0&&currentWages+estimateWeeklySalary(p)<=wageCeiling){reasons.sustainable++;continue;}
+        reasons.overWageCeiling++;
+        const deficit=Math.max(0,estimateWeeklySalary(p)-forecast.net);
+        if(before.length>=11||state.budget-price(p)<profile.reserve||state.budget-price(p)<26*deficit)
+          reasons.emergencyCashRunwayInsufficient++;
+        else reasons.sustainable++;
+      }
+      console.log(JSON.stringify({finalRolloverPurchaseAudit:true,division,stadiumPolicy,strategy,
+        season:state.season,squadBefore:before.length,cash:state.budget,
+        weeklySquadWages:currentWages,averageWeekIncome:forecast.averageWeekIncome,
+        wageCeiling,forecastNet:forecast.net,marketSize:candidates.length,
+        eligibleUnder35:eligible.length,reasons,
+        availableByPosition:Object.fromEntries(positions.map(pos=>[pos,eligible.filter(p=>p.position===pos).length]))}));
+    }
     fill(profile.target);
     const after=Object.values(state.squad.players);
     console.log(JSON.stringify({finalRolloverRecruitment:true,division,stadiumPolicy,strategy,
