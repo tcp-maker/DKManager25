@@ -181,6 +181,25 @@ await check('H1-T4d: failed backup write does not block active save',async()=>{
   await deleteStoredGameState();
 });
 
+
+await check('H1-T5c: exact 5 MiB boundary with encoded active state',async()=>{
+  await deleteStoredGameState();quota=5*1024*1024;
+  const target={...state(90),payload:'m'.repeat(2500000)};
+  const encoded=encodeGameSave(target);
+  const bytes=encoded.length*2;
+  assert.ok(bytes<5*1024*1024,'encoded state must fit simulated quota');
+  quota=bytes-1;
+  await assert.rejects(saveStoredGameState(target),/QuotaExceededError/);
+  assert.equal(loadStoredGameResult().status,'missing');
+  quota=bytes;
+  await saveStoredGameState(target);
+  assert.deepEqual(loadStoredGameResult(),{status:'valid',state:target});
+  const used=[...values.values()].reduce((n,v)=>n+v.length*2,0);
+  assert.ok(used<=quota);
+  console.log(JSON.stringify({boundary:'exact-encoded-primary',bytes,quota,used,rejected}));
+  await deleteStoredGameState();quota=5*1024*1024;
+});
+
 for(const entry of checks)console.log(JSON.stringify(entry));
 const failed=checks.filter(x=>x.status==='FAIL');
 console.log(JSON.stringify({suite:'AP3-H1-R1',passed:checks.length-failed.length,total:checks.length,failed:failed.length}));
