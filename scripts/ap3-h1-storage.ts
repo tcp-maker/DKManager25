@@ -112,6 +112,62 @@ await check('H1-T6 smoke: repeated saves with deterministic season states',async
   }
   await deleteStoredGameState();
 });
+
+await check('H1-T4b: corrupt primary restored from valid backup',async()=>{
+  await deleteStoredGameState();quota=5*1024*1024;
+  await saveStoredGameState(state(40));
+  await saveStoredGameState(state(41));
+  assert.deepEqual(loadStoredBackupResult(),{status:'valid',state:state(40)});
+  values.set(KEY,'{corrupt primary');
+  assert.equal(loadStoredGameResult().status,'corrupt');
+  assert.equal(await restoreStoredBackup(),true);
+  assert.deepEqual(loadStoredGameResult(),{status:'valid',state:state(40)});
+  await deleteStoredGameState();
+});
+await check('H1-T4c: quota eviction of both history and backup recovers primary',async()=>{
+  await deleteStoredGameState();quota=5*1024*1024;
+  await saveStoredGameState(state(50));
+  await createInternalSnapshot();
+  const previous=values.get(KEY)!;
+  const target={...state(51),payload:'x'.repeat(400)};
+  const targetBytes=encodeGameSave(target).length*2;
+  const backupBytes=previous.length*2;
+  const historyBytes=values.get(HISTORY)!.length*2;
+  assert.ok(historyBytes>0);
+  // New primary alone fits; with backup it does not, forcing two evictions.
+  quota=targetBytes+Math.max(0,Math.floor(backupBytes/2));
+  assert.ok(quota>=targetBytes&&quota<targetBytes+backupBytes);
+  const before=rejected;
+  await saveStoredGameState(target);
+  assert.deepEqual(loadStoredGameResult(),{status:'valid',state:target});
+  assert.equal(values.has(HISTORY),false);
+  assert.equal(values.has(BACKUP),false);
+  assert.ok(rejected>before);
+  await deleteStoredGameState();quota=5*1024*1024;
+});
+await check('H1-T5b: explicit snapshot history rotates at three entries',async()=>{
+  await deleteStoredGameState();quota=5*1024*1024;
+  for(let n=1;n<=5;n++){
+    await saveStoredGameState(state(60+n));
+    await createInternalSnapshot();
+  }
+  const snapshots=await listVersionedSaves();
+  assert.equal(snapshots.length,3);
+  assert.deepEqual(snapshots.map(x=>(x.state as {season:number}).season),[65,64,63]);
+  assert.ok(snapshots.every(x=>x.status==='valid'));
+  await deleteStoredGameState();
+});
+await check('H1 negative control: deliberately incorrect expectation must fail',async()=>{
+  await deleteStoredGameState();quota=5*1024*1024;
+  await saveStoredGameState(state(70));
+  let detected=false;
+  try { assert.deepEqual(loadStoredGameResult(),{status:'valid',state:state(71)}); }
+  catch(e){ detected=e instanceof assert.AssertionError; }
+  assert.equal(detected,true,'negative control failed to detect a wrong state');
+  assert.deepEqual(loadStoredGameResult(),{status:'valid',state:state(70)});
+  await deleteStoredGameState();
+});
+
 for(const entry of checks)console.log(JSON.stringify(entry));
 const failed=checks.filter(x=>x.status==='FAIL');
 console.log(JSON.stringify({suite:'AP3-H1-R1',passed:checks.length-failed.length,total:checks.length,failed:failed.length}));
