@@ -68,3 +68,34 @@ Alle angivne resultater er afsluttede GitHub-kørsler. Tal fra forskellige kodev
 **Opfølgning:** (1) Luk H1-T4/T5-restkrav og uafhængig T6 in-memory-versus-persisted-kontrol. (2) Gennemfør samlet H1-evidensrevision og STOP/GO. (3) Fortsæt H2–H6 og udfør P1–P10, herunder P10. (4) Indhent samlet AP3-godkendelse før enhver integration på `main`.
 
 **Beslutning:** Økonomiauditserie **PASS 36/36**. H1 samlet **STOP**. AP3 samlet **STOP**. `main` uændret.
+
+## Konsolidering II – afsluttede økonomiaudits efter H1-T4e (2026-12-25)
+
+**Endelig CI-status, verificeret via GitHub Actions:**
+
+| Kørsel | Commit | Bestået | Fejlet | Workflow |
+|---|---|---:|---:|---|
+| [51856076256](https://github.com/tcp-maker/DKManager25/actions/runs/51856076256) | `47ae769a` | 12/12 | 0 | completed / success |
+| [51856197909](https://github.com/tcp-maker/DKManager25/actions/runs/51856197909) | `24088381` | 12/12 | 0 | completed / success |
+| **Nye økonomiaudits** | **2 commits** | **24/24 (100 %)** | **0** | **Begge success** |
+
+Tidligere konsoliderede audits: **36/36 PASS** på tre commits (`8acf5896`, `5dc3d159`, `e1e99c1a`). Samlet historisk økonomiaudit: **60/60 beståede jobs, 0 fejlede**, fordelt på fem kørsler af de **samme 12 scenariekombinationer**. Dette er ikke 60 uafhængige scenarier eller 60 særskilte AP3-acceptkrav.
+
+[H1 storage qualification 51856197886](https://github.com/tcp-maker/DKManager25/actions/runs/51856197886) på `24088381`: **3/3 jobs SUCCESS** efter tilføjelse af H1-T4e (injiceret afbrudt primærskrivning, uændret eksisterende primærtilstand og efterfølgende retry). Jobstatus er dokumenteret; den enkelte assertions evidens bør fortsat gennemgås ved endelig H1-gate.
+
+### Analyse og vurdering af de afsluttede resultater
+- **Gennemførelse:** Begge nye økonomiaudits er afsluttet 100 %, alle jobs grønne; der er ikke en uafsluttet økonomitest i disse to kørsler.
+- **Gentagelighed/regression:** Fem successive økonomiaudits har ingen registrerede jobfejl i de 12 dækkede scenarier. Det styrker regressionsgrundlaget på de testede commits, men er ikke en statistisk uafhængig stikprøve.
+- **Økonomisk spilbalance:** PASS betyder, at kodens indbyggede assertions bestod; konkret balance mellem klubber, strategier, kontantbeholdning, gæld, spillertrup og sæsoner kræver separat kvantitativ gennemgang af scenariernes `result`-data. Ingen numeriske balancekonklusioner udledes alene af grønt CI.
+- **H1-integritet:** H1-T4e og T5d er indarbejdet i beståede lagringsjobs. H1-T6's `sync()` sammenligner fortsat to dekodninger af samme persistente lagring og opfylder derfor **ikke** kravet om uafhængig in-memory kontra persisted-state-kontrol ved alle relevante handlinger.
+- **Negativ gate:** Den forventede fejldetektion er ikke i sig selv evidens for, at hele workflowet faktisk fejler ved injiceret defekt. Dette skal kontrolleres særskilt.
+- **Kvalitativ PF:** PF = 0,90 fastholdes alene som foreløbig, ikke-kalibreret metodevurdering; det er ikke 90 % empirisk pålidelighed eller AP3-færdiggørelse.
+
+### Beslutning og videre plan
+**Økonomiauditserie: PASS 60/60 (historisk, fem kørsler). H1 samlet: STOP. AP3 samlet: STOP. Udgivelse: IKKE GODKENDT.**
+
+1. Gennemgå rå scenarieresultater og dokumentér relevante økonomiske fordelinger og grænseværdier, før økonomisk balance erklæres acceptabel.
+2. Luk H1-T4/T5's resterende dækningshuller og gennemfør uafhængig H1-T6 state-kontrol med en faktisk separat in-memory-reference.
+3. Verificér at negativ fejlindsprøjtning giver en rød samlet gate, ikke blot en forventet nonzero-kommando indlejret i et grønt job.
+4. Gennemfør H1-evidensrevision, H2–H6 og alle P1–P10 (inkl. P10), med særskilt analyse af beståede **og** fejlede resultater efter hver 100 % afsluttet testserie.
+5. Ingen integration på `main` uden samlet dokumenteret AP3-accept og udtrykkelig godkendelse.
