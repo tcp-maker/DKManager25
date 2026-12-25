@@ -51,15 +51,17 @@ await check('H1-T3: 5 MiB quota retry preserves exact active save',async()=>{
   await saveStoredGameState(state(3));
   await createInternalSnapshot();
   assert.ok((await listVersionedSaves()).length>=1);
-  // Fill optional storage with compressibility-resistant data; do not modify game state.
-  // Leave enough capacity for the current primary and a second save after optional cleanup.
+  // Preserve a valid history snapshot and set a deterministic quota one byte
+  // above the current total. The next primary write is larger and must retry
+  // after optional history is evicted. No malformed JSON is introduced.
   const baseline=values.get(KEY)!;
-  const payload='x'.repeat(2_620_000);
-  values.set(HISTORY,payload);
-  const target=state(4);
+  const bytes=[...values.values()].reduce((n,v)=>n+v.length*2,0);
+  quota=bytes+1;
+  const before=rejected;
+  const target={...state(4),padding:'q'.repeat(1000)};
   await saveStoredGameState(target);
   assert.deepEqual(loadStoredGameResult(),{status:'valid',state:target});
-  assert.ok(rejected>=1,'quota recovery was not exercised');
+  assert.ok(rejected>before,'quota recovery was not exercised');
   assert.equal(values.get(HISTORY),undefined,'optional history must be evicted to recover quota');
   assert.ok(baseline.length>0);
   await deleteStoredGameState();
