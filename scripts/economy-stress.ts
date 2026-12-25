@@ -394,13 +394,13 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       }
       // AP3-U2 diagnostics: distinguish manager purchasing decisions from
       // underlying retirement, market affordability and cash constraints.
-      if(true)console.log(JSON.stringify({rosterAudit:true,phase:'before-fill',
+      console.log(JSON.stringify({rosterAudit:true,phase:'before-fill',
         club:club.name,season:state.season,strategy,stadiumPolicy,
         cash:state.budget,squadSize:Object.keys(state.squad.players).length,
         squadByPosition:Object.fromEntries(positions.map(pos=>[pos,Object.values(state.squad.players).filter(p=>p.position===pos).length])),
         marketMinPrice:Math.min(...Object.values(state.transferMarket).map(price)),
         affordablePlayers:Object.values(state.transferMarket).filter(p=>price(p)<=state.budget).length}));
-      if(true){
+      {
         const market=Object.values(state.transferMarket);
         const snapshot=Object.values(state.squad.players);
         const affordable=market.filter(p=>price(p)<=state.budget);
@@ -425,7 +425,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
         before:recruitmentOpening.squad,after:Object.keys(state.squad.players).length,
         cashBefore:recruitmentOpening.cash,cashAfter:state.budget,
         affordableAfter:Object.values(state.transferMarket).filter(p=>price(p)<=state.budget).length}));
-      if(true)console.log(JSON.stringify({rosterAudit:true,phase:'after-fill',
+      console.log(JSON.stringify({rosterAudit:true,phase:'after-fill',
         club:club.name,season:state.season,strategy,stadiumPolicy,
         cash:state.budget,squadSize:Object.keys(state.squad.players).length,
         squadByPosition:Object.fromEntries(positions.map(pos=>[pos,Object.values(state.squad.players).filter(p=>p.position===pos).length]))}));
