@@ -125,14 +125,14 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       .sort((a,b)=>rank(a,strategy)-rank(b,strategy)||a.id.localeCompare(b.id));
     for(const position of positions){
       while(Object.values(state.squad.players).filter(p=>p.position===position).length<lineupTargets[position]&&Object.keys(state.squad.players).length<target){
-        const missing=Object.keys(state.squad.players).length<8;
+        const missing=Object.keys(state.squad.players).length<11;
         const p=available().find(p=>p.position===position&&(missing||state.budget-price(p)>=profile.reserve));
         if(!p||!buy(p))break;
       }
     }
     while(Object.keys(state.squad.players).length<target){
       const size=Object.keys(state.squad.players).length;
-      const p=available().find(p=>size<8||state.budget-price(p)>=profile.reserve);
+      const p=available().find(p=>size<11||state.budget-price(p)>=profile.reserve);
       if(!p||!buy(p))break;
     }
   };
@@ -328,7 +328,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       fill(11);
       if(Object.keys(state.squad.players).length<8){blocked=true;break;}
     }
-    // R2: assess the playable squad before the match, not after end-of-season
+    // R2: attempt to restore a playable eleven before assessing the squad.\n    // Reserve policy applies to optional depth, not the essential starting XI.\n    if(state.budget>0 && !state.economy.isBankrupt && Object.keys(state.squad.players).length<11) fill(11);\n    // R2: assess the playable squad before the match, not after end-of-season
     // retirement (which can legitimately shrink a completed career's roster).
     // A solvent club with enough affordable transfer options must retain a
     // full eleven and coverage in each position group.
