@@ -200,6 +200,11 @@ await check('H1-T5c: exact 5 MiB boundary with encoded active state',async()=>{
   await deleteStoredGameState();quota=5*1024*1024;
 });
 
+// Controlled negative fixture: the suite MUST exit nonzero and the CI gate MUST reject it.
+// This branch is used only by the separate negative-control workflow step.
+if(process.env.H1_INJECT_FAILURE==='1'){
+  checks.push({test:'H1 gate negative fixture: deliberately injected mismatch',status:'FAIL',error:'INJECTED_NEGATIVE_FIXTURE'});
+}
 for(const entry of checks)console.log(JSON.stringify(entry));
 const failed=checks.filter(x=>x.status==='FAIL');
 console.log(JSON.stringify({suite:'AP3-H1-R1',passed:checks.length-failed.length,total:checks.length,failed:failed.length}));
