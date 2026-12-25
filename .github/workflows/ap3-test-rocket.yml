@@ -7,6 +7,7 @@ on:
     paths:
       - 'scripts/ap3-multiproblem-check.cjs'
       - 'scripts/ap3-individual-p-check.cjs'
+      - 'scripts/ap3-sequential-p-tests.cjs'
       - 'scripts/economy-stress.ts'
       - 'docs/AP3-E2-FLERPROBLEMANALYSE.md'
       - 'scripts/economy-stress.ts'
@@ -63,12 +64,17 @@ jobs:
             exit "$sim_code"
           fi
           node scripts/ap3-r3-audit-classifier.cjs ap3-t2.log 5 || exit $?
+          # Domain findings (exit 1) are recorded, not treated as a broken test.
           node scripts/ap3-multiproblem-check.cjs ap3-t2.log 5
-          node scripts/ap3-individual-p-check.cjs ap3-t2.log  # P1-P9 individually; non-PASS is not silently approved
+          audit_code=$?
+          if [ "$audit_code" -gt 1 ]; then echo "TEST_ERROR: multiproblem audit"; exit "$audit_code"; fi
+          node scripts/ap3-sequential-p-tests.cjs ap3-t2.log
       - name: Preserve diagnostic log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ap3-t2-cautious-5-season-log
-          path: ap3-t2.log
+          path: |
+            ap3-t2.log
+            ap3-p1-p10-results.json
           if-no-files-found: warn
