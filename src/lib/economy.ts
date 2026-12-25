@@ -65,8 +65,10 @@ const LEAGUE_ECONOMY_PROFILES: Record<string, LeagueEconomyProfile> = {
     stadiumBaseValue: 2100000,
   },
   '3. division': {
-    sponsorBase: 18000,
-    mediaIncome: 45000,
+    // AP3-U2: lower-division long-run solvency adjustment. Rebalance recurring
+    // commercial income rather than injecting cash or bypassing bankruptcy.
+    sponsorBase: 35000,
+    mediaIncome: 80000,
     operationsBase: 22000,
     stadiumBaseValue: 1500000,
   },
