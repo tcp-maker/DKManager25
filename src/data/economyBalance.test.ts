@@ -12,7 +12,7 @@ import EconomyView from '../components/EconomyView';
 import StadiumView from '../components/StadiumView';
 
 const budgets=[15000000,12000000,10500000,9500000];
-const media=[90000,75000,60000,45000];
+const media=[90000,75000,60000,80000];
 const buyXI=(state:GameState)=>selectMatchSquad(getTeamSquad(state.selectedClub)).reduce((next,p)=>purchasePlayer(next,p.id),state);
 const capture=(state:GameState)=>{
   let actions!:ReturnType<typeof useGame>;
@@ -113,7 +113,7 @@ it('keeps already-settled legacy accounts intact and excludes the old away gate 
     transactions:[home,away],lastProcessedWeekKey:`1-${Math.max(h.week,a.week)}`,transactionSequence:2}})!;
   assert.equal(legacy.budget,6000000);
   assert.deepEqual(legacy.economy.transactions,[home,away]);
-  assert.equal(getWeekForecast(legacy).mediaIncome,45000);
+  assert.equal(getWeekForecast(legacy).mediaIncome,80000);
   const estimate=calculateAttendanceEstimate(legacy.economy.transactions,1,1200,3000,new Set(fixtures.filter(f=>f.isHome).map(f=>f.week)));
   assert.equal(estimate.average,1200);assert.equal(estimate.periodCount,1);
   assert.equal(calculateTicketRevenue(1200,3000),180000);
