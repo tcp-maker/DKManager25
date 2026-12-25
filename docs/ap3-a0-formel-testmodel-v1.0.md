@@ -1,4 +1,5 @@
-# A0 – Formel testmodel v1.0
+# Testmodel A1.0
+Versionsbetegnelse: A1.0. A0 er analyseoverligger; A1 er fortsat det individuelle afvigelsesområde formueakkumulation.
 Status: godkendt metode, gældende fra næste nye testserie. Eksisterende kørsler afsluttes på deres oprindelige grundlag; evidens kan genbruges efter kriterieverifikation.
 ## 1. Struktur
 A1 formueakkumulation; A2 likviditet; A3 trupbalance; A4 lagring. Parallelle, isolerede testforløb med separat evidens, fixtures, seed, revision, forventet resultat og acceptkriterier. A0 er tværgående overligger.
