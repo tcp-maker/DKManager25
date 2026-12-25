@@ -43,3 +43,11 @@ Alle angivne resultater er afsluttede GitHub-kørsler. Tal fra forskellige kodev
 6. Først efter dokumenteret H1 GO åbnes H2 formelt. H3 bør senere indeholde følsomhedsanalyse af spillerkoefficienter, uden at ændre dem på mistanke alene.
 
 **Godkendelsesstatus:** Ingen samlet H1 GO; ingen H2–H6 GO; ingen AP3-accept; ingen ændring på `main`. Kun QA-dokumentation konsolideret.
+
+## Tillæg 2026-12-25: opfølgning efter økonomiaudit
+- [Økonomiaudit 51852138141](https://github.com/tcp-maker/DKManager25/actions/runs/51852138141), SHA `2b918aa8`: **12/12 jobs SUCCESS**, 0 fejl.
+- [H1 storage 51852138152](https://github.com/tcp-maker/DKManager25/actions/runs/51852138152), samme SHA: **3/3 jobs SUCCESS**, herunder normal suite, negativ kontrol og foreløbig gate. Negativ fixture kræver forventet nonzero-exit og markeret fejl i log; grønt job betyder, at fejlen blev afvist.
+- Nyt H1-T5d-forsøg på QA-grenen måler fysisk 5 MiB UTF-16-lagergrænse under/på/over, inklusive før/efter-bytes og antal afvisninger. **Kørslen af denne nye fixture er endnu ikke verificeret** og kan derfor ikke tælles som PASS.
+- Faglig terminologi: foreslået *pålidelighedsfaktor* (PF) = 0,90 som **foreløbig kvalitativ** vurdering af testmetoden, ikke en empirisk 90 %-sandsynlighed. PF erstatter ikke obligatorisk 100 % PASS.
+- Senere udviklingsidé: hierarkisk 1000-trins-test-raket, ikke 1000 særskilte CI-kørsler. Endnu ikke specificeret eller implementeret.
+- **Samlet H1: STOP**, indtil T4/T5-journal og uafhængig T6 in-memory/persisted-state-sammenligning er verificeret. **AP3: STOP**. Ingen ændring på `main`.
