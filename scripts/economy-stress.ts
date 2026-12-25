@@ -32,7 +32,7 @@ import type { Player, PlayerPosition } from '../src/types/player';
 const profiles = {
   cautious: { target:11, reserve:3000000, coach:0, academy:0, facility:1, loan:false },
   balanced: { target:13, reserve:2000000, coach:2, academy:2, facility:2, loan:false },
-  balancedYouth: { target:13, reserve:2000000, coach:2, academy:2, facility:2, loan:false },
+  balancedYouth: { target:14, reserve:500000, coach:2, academy:2, facility:2, loan:false },
   aggressive: { target:18, reserve:500000, coach:5, academy:5, facility:5, loan:true },
 } as const;
 type Strategy=keyof typeof profiles;
@@ -168,6 +168,19 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       const emergency=squad().length<11;
       const p=available(emergency).find(p=>emergency||state.budget-price(p)>=profile.reserve);
       if(!p||!buy(p))break;
+    }
+    // Comparison-only lifecycle policy: recruit younger replacements before
+    // veteran retirement, rather than waiting until the squad falls below 11.
+    // Keep an upper bound of 20; do not force spending below the cash reserve.
+    if(strategy==='balancedYouth'){
+      const veterans=squad().filter(p=>p.age>=35).length;
+      const desired=Math.min(20,Math.max(profile.target,profile.target+Math.min(veterans,6)));
+      while(squad().length<desired){
+        const p=available(false).find(p=>p.age<30&&state.budget-price(p)>=profile.reserve);
+        if(!p||!buy(p))break;
+      }
+      if(division===3)console.log(JSON.stringify({lifecycleRecruitment:true,season:state.season,
+        squadSize:squad().length,veterans,desired,cash:state.budget,reserve:profile.reserve}));
     }
     // Preserve an explicit diagnostic for affordable but unfilled positions.
     if(squad().length>=11&&missingRole()&&state.budget>0&&target>=11){
