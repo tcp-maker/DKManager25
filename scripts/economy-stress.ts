@@ -349,7 +349,19 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
         if(Object.keys(state.squad.players).length>=profile.target)break;
         if(action(()=>actions.signAcademyPlayer(candidate.player.id))===null)academySignings++;
       }
+      // AP3-U2 diagnostics: distinguish manager purchasing decisions from
+      // underlying retirement, market affordability and cash constraints.
+      if(division===3)console.log(JSON.stringify({rosterAudit:true,phase:'before-fill',
+        club:club.name,season:state.season,strategy,stadiumPolicy,
+        cash:state.budget,squadSize:Object.keys(state.squad.players).length,
+        squadByPosition:Object.fromEntries(positions.map(pos=>[pos,Object.values(state.squad.players).filter(p=>p.position===pos).length])),
+        marketMinPrice:Math.min(...Object.values(state.transferMarket).map(price)),
+        affordablePlayers:Object.values(state.transferMarket).filter(p=>price(p)<=state.budget).length}));
       fill(profile.target);
+      if(division===3)console.log(JSON.stringify({rosterAudit:true,phase:'after-fill',
+        club:club.name,season:state.season,strategy,stadiumPolicy,
+        cash:state.budget,squadSize:Object.keys(state.squad.players).length,
+        squadByPosition:Object.fromEntries(positions.map(pos=>[pos,Object.values(state.squad.players).filter(p=>p.position===pos).length]))}));
       action(()=>actions.setCoachLevel(profile.coach));
       action(()=>actions.setAcademyLevel(profile.academy));
       for(const [which,costs] of [['training',TRAINING_FACILITY_COSTS],['medical',MEDICAL_FACILITY_COSTS]] as const){
