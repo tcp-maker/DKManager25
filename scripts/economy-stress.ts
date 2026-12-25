@@ -427,7 +427,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       leaguePath:state.seasonHistory.map(entry=>({season:entry.season,division:entry.leagueName,position:entry.finalPosition,points:entry.standings.find(r=>r.teamId===club.id)?.points})),
     }:{})};
 }
-const divisionArg=process.argv[2],strategyArg=process.argv[3],careerSeed=process.argv[4],maxSeasons=process.argv[5]===undefined?20:Number(process.argv[5]);
+const divisionArg=process.argv[2],strategyArg=process.argv[3],careerSeed=process.argv[4]==='no-career'?undefined:process.argv[4],maxSeasons=process.argv[5]===undefined?20:Number(process.argv[5]);
 assert.ok(Number.isInteger(maxSeasons)&&maxSeasons>=1&&maxSeasons<=20);
 const legacy442=process.argv[6]==='legacy442';
 assert.ok(process.argv[6]===undefined||legacy442);
