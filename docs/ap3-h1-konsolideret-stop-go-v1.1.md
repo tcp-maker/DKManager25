@@ -99,3 +99,35 @@ Tidligere konsoliderede audits: **36/36 PASS** på tre commits (`8acf5896`, `5dc
 3. Verificér at negativ fejlindsprøjtning giver en rød samlet gate, ikke blot en forventet nonzero-kommando indlejret i et grønt job.
 4. Gennemfør H1-evidensrevision, H2–H6 og alle P1–P10 (inkl. P10), med særskilt analyse af beståede **og** fejlede resultater efter hver 100 % afsluttet testserie.
 5. Ingen integration på `main` uden samlet dokumenteret AP3-accept og udtrykkelig godkendelse.
+
+## Analyse III – rå økonomiske scenarieresultater (run 51856197909)
+
+**Datakilde:** Sidste `{\"result\":...}`-post i GitHub-jobloggen for hver af de 12 afsluttede jobs i [run 51856197909](https://github.com/tcp-maker/DKManager25/actions/runs/51856197909), commit `24088381`. Det er **faktiske simuleringsresultater**, ikke alene grønne jobstatusser. Alle 12 rapporterer `status: complete`, sæson 20, og `finalDebt: 0`.
+
+| Startdivision (indeks) | Strategi | Kontanter efter sæson 20 (kr.) | Trupspillere | Primære kvoteafvisninger |
+|---|---|---:|---:|---:|
+| 0 | cautious | 169.130.400 | 11 | 3 |
+| 0 | balanced | 165.260.600 | **7** | 3 |
+| 0 | aggressive | 111.769.941 | 16 | 3 |
+| 1 | cautious | 163.630.500 | 11 | 3 |
+| 1 | balanced | 172.728.700 | 11 | 3 |
+| 1 | aggressive | 58.090.190 | 17 | 3 |
+| 2 | cautious | 164.433.100 | 11 | 3 |
+| 2 | balanced | 161.126.200 | **10** | 3 |
+| 2 | aggressive | **-3.611.591** | 17 | 3 |
+| 3 | cautious | 161.246.450 | 11 | 3 |
+| 3 | balanced | 142.368.900 | 11 | 3 |
+| 3 | aggressive | 80.105.185 | 17 | 3 |
+
+### Faglige observationer og afvigelser
+1. **Markant formueakkumulation:** 11 af 12 scenarier slutter med positiv kontantbeholdning; ni slutter med over 100 mio. kr. I alle fire cautious-scenarier ligger slutkontanter mellem 161 og 169 mio. kr. Det er en **balancehypotese**, der skal undersøges mod forventet indtægts-/omkostningsudvikling og ikke blot accepteres som korrekt, fordi CI er grønt.
+2. **Negativ kontantbeholdning uden gæld:** Division 2 / aggressive slutter med **-3.611.591 kr.**, samtidig med `finalDebt: 0` og `status: complete`. Det er ikke automatisk en kodefejl, men kræver eksplicit undersøgelse af kredit-/konkursregler og økonomisk acceptkriterium. Andre aggressive scenarier havde også betydeligt negativ kontantbeholdning i tidlige sæsoner.
+3. **Trupbalance:** Division 0 / balanced slutter med **7 spillere**, division 2 / balanced med **10 spillere**. Disse kan være forenelige med kampminimum på fire, men skal undersøges mod målet om sportslig holdbarhed, positionsdækning og økonomisk trupbalance. En grøn test betyder ikke, at en trup på syv er tilfredsstillende.
+4. **Lagringsstress:** Alle 12 scenarier registrerer tre afviste primærskrivninger under simuleret 5 MiB-kvote, men slutter med læsbar gemning og grønt job. Antallet af alle kvoteafvisninger er langt større, ca. 480–597 pr. scenarie. Dette er **observerede retry-/kvotehændelser**, ikke nødvendigvis tabte gemninger; kræver vurdering af lagerstrategi og performance.
+5. **20 sæsoner er fuldført** i alle 12 scenarier, men dette er ikke i sig selv et bevis for god økonomisk balance, uafhængig lagringskontrol eller opfyldelse af H2–H6.
+
+### Konsekvens for næste test- og analysecyklus
+- Indfør eksplicitte, fagligt begrundede grænser/alarmer for kontantakkumulation, negativ likviditet, trupsammensætning og gentagne kvoteafvisninger, **før** ændring af satser eller gameplay.
+- Reproducer og isolér de tre konkrete observationer: division 2/aggressive (negativ slutlikviditet), division 0/balanced (syv spillere), og cautious-strategiernes store slutformuer.
+- Gennemfør årsagsanalyse med økonomiske checkpointdata og relevante regelimplementeringer. Registrér fund som **undersøgelsespunkter**, ikke dokumenterede fejl, indtil acceptregler og mekanismer er verificeret.
+- **GO/STOP uændret:** økonomiaudit-jobs PASS, økonomisk balance ikke fagligt frikendt, H1 STOP, AP3 STOP, ingen integration på main.
