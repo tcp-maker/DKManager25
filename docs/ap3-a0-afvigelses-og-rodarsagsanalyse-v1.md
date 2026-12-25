@@ -1,0 +1,67 @@
+# DKManager25 – AP3 / A0: samlet afvigelses-, rodårsags- og konsekvensanalyse
+Dato: 2026-12-25. Version 1.0. Arbejdsgren: `test/ap3-final-remediation-qa`.
+
+## Mandat og beslutningsregel
+A0 er overligger for A1–A4 og eventuelle efterfølgende A5+. A0 er **ikke** en ny AP og ændrer ikke AP1–AP12 eller 4-trinsprocessen (udvikling → samlet QA/test → samlet godkendelse → integration). Et grønt CI-job er ikke en automatisk faglig balancegodkendelse. Ingen integration på `main` uden eksplicit samlet accept.
+
+**Beslutning:** A0 = STOP (åbne observationer); H1 = STOP; AP3 = STOP. Testserierne forbliver registreret som PASS, hvor de faktisk er bestået.
+
+## Datagrundlag
+- Økonomiaudits: [51853983196](https://github.com/tcp-maker/DKManager25/actions/runs/51853983196), [51854006384](https://github.com/tcp-maker/DKManager25/actions/runs/51854006384), [51854022430](https://github.com/tcp-maker/DKManager25/actions/runs/51854022430), [51856076256](https://github.com/tcp-maker/DKManager25/actions/runs/51856076256), [51856197909](https://github.com/tcp-maker/DKManager25/actions/runs/51856197909): **60/60 jobs PASS**, fem kørsler af 12 scenarier, ikke 60 forskellige scenarier.
+- Seneste audit [51856197909](https://github.com/tcp-maker/DKManager25/actions/runs/51856197909), commit `24088381`: alle 12 joblogs' sidste `result`-post er kontrolleret. Samtlige afslutter sæson 20, status `complete`, `finalDebt=0`. Rå observationer findes også i [H1-konsolideringen](./ap3-h1-konsolideret-stop-go-v1.1.md).
+- H1-lagring [51856197886](https://github.com/tcp-maker/DKManager25/actions/runs/51856197886): 3/3 jobs PASS, uden at alle H1-acceptkrav dermed er opfyldt.
+
+## Analyseprotokol (anvendes på alle A-afvigelser)
+1. **Observation:** Angiv job/run/SHA, reproducerbare input, forventet og faktisk udfald, samt sæson/uge.
+2. **Verifikation:** Genskab samme scenarie; sammenlign mindst én målrettet variation, når relevant. Skeln fejl, advarsel og accepteret modeladfærd.
+3. **Rodårsag:** Afprøv separat kodefejl, parameterubalance, modelbegrænsning og testhul; noter understøttende og modstridende evidens.
+4. **Konsekvens:** Vurder påvirkning på likviditet, insolvens, trupbalance, progression, lagringsintegritet og spilleroplevelse; undersøg krydsvirkninger.
+5. **Tiltag:** Fastlæg målbare acceptkriterier **før** ændring. Ret kun verificerede årsager; registrér eventuelle designbeslutninger.
+6. **Gentest:** Målrettet reproduktion → samlet A1–A4 regression → relevant H1/H2–H6-gate → analyse af både PASS og FAIL.
+7. **Beslutning:** Klassificér som bekræftet kodefejl, bekræftet ubalance, acceptabel variation eller uafklaret. En enkelt kritisk uafklaret afvigelse holder A0 i STOP.
+
+### Foreløbig prioriteringsmetode
+Vurder K (konsekvens), U (udbredelse), V (varighed), S (evidenssikkerhed) hver 0–5. Prioriteringsindikator `A=0,35K+0,25U+0,20V+0,20S`. Scoren er et **arbejdsværktøj**, ikke en statistisk fejlrisiko; lav evidenssikkerhed må ikke maskere mulig alvorlig skade. Brug foreløbig *høj undersøgelsesprioritet* for A1–A4, men fastsæt ikke numeriske delscorer uden verificerede kriterier.
+
+## A2 – Negativ likviditet uden registreret gæld (første rodårsagsspor)
+**Observeret:** Startdivision 2, aggressiv strategi, sæson 20: `cash=-3.611.591`, `finalDebt=0`, `equity=14.753.409`, `players=17`, `status=complete`. Checkpoints: sæson 1 `cash=-9.227.864`; sæson 5 `-11.957.534`; sæson 10 `-7.835.821`; sæson 15 `-3.599.116`; sæson 20 `-3.611.591`. Negativ likviditet er altså langvarig, ikke blot én slutmåling.
+
+**Foreløbig teknisk undersøgelse:** `scripts/economy-stress.ts` registrerer `negativeWeeks`, men den afsluttende R1/R2-gate kræver læsbar lagring, korrekt økonomijournal/gæld og ingen *solvent* klub blokeret af en uspillelig trup. Der ses ingen generel assertion om, at en gennemført karriere skal have ikke-negativ kontantbeholdning. `src/context/GameContext.tsx` benytter særskilt insolvens-/konkursvurdering og viderefører `economy.isBankrupt` som permanent tilstand. **Derfor er `cash<0` og `debt=0` ikke i sig selv bevis for kodefejl**: kontanter og lånegæld er forskellige regnskabsstørrelser, og konkurs kan afhænge af flere forhold end likviditet.
+
+**Åbne hypoteser:** (H2.1) negativ likviditet er tilsigtet inden for insolvensmodellen; (H2.2) kredit-/konkursregler tillader utilsigtet langvarigt underskud; (H2.3) aggressiv investeringsadfærd skaber urealistisk likviditet; (H2.4) CI mangler en faglig likviditetsgate. Ingen hypotese er endnu endeligt bekræftet.
+
+**Næste reproduktion:** Log `budget`, `economy.debt`, `economy.isBankrupt`, bestyrelsesstatus, kriseuger, egenkapital, løbende pengestrømme og investeringer ved hvert sæsonskifte i division 2/aggressive; sammenhold med tilsvarende cautious/balanced. Inspicér den faktiske insolvensregel og dokumentér dens tilsigtede grænser, før der indføres ny assertion.
+
+## A1 – Formueakkumulation
+**Observeret:** Ni af 12 scenarier slutter med over 100 mio. kr. kontant; cautious på tværs af fire startdivisioner slutter mellem ca. 161 og 169 mio. kr. I division 3/balanced stiger driftsmarginen fra `-0,106` i sæson 1 til `0,682` i sæson 20, mens løn/indtægt falder fra `0,873` til `0,173`.
+
+**Hypoteser:** Indtægter vokser hurtigere end løn og øvrige omkostninger; transfer- og stadioninvesteringer absorberer for lidt kapital; sportslig progression skaber ubalanceret indtægt. **Ikke afgjort** om akkumulering er uhensigtsmæssig: forventede 20-årsøkonomiske mål skal først fastlægges.
+
+**Næste test:** Beregn pr. sæson vækst i indtægter, lønninger, drift, transfers, investeringer, cash/equity og trupværdi. Sammenlign strategi og division; opstil alternative acceptable intervaller før kalibrering.
+
+## A3 – Trupbalance
+**Observeret:** Division 0/balanced slutter med **7** spillere og 165.260.600 kr. i kontanter; division 2/balanced med **10** spillere og 161.126.200 kr. i kontanter. Spillet kan tillade kampstart med minimum fire spillere, men dette er ikke lig med sportslig eller langsigtet trupbalance.
+
+**Relevant kodeobservation:** `scripts/economy-stress.ts` forsøger at fylde op til 11 før kamp, når klubben er solvent og har råd, og kontrollerer 11/positionsdækning i visse tilfælde. En kommentar i scriptet angiver, at **pensionering efter sidste sæson kan reducere sluttruppen legitimt**. Sluttrup på syv beviser derfor ikke uden videre en fejl i ugentlig holdopstilling. Der skal måles **før kamp** og **efter sæsonafslutning** separat.
+
+**Næste test:** Log trupstørrelse og positionsdækning før hver kamp og efter pensionering; antal tilgængelige transfers, økonomisk råderum og antal ubesatte roller. Afklar om sluttrup på syv er en terminal sæson-effekt eller vedvarende underskud.
+
+## A4 – Lagringskvote og retry
+**Observeret:** I de 12 seneste auditjobs ses **3 primære kvoteafvisninger pr. scenario** og omtrent 480–597 samlede kvoteafvisninger pr. scenario. Samtlige afslutter med læsbar primær gemning og PASS. Det tyder på håndteret kvotepres, men kan indebære performance- og lagringsrisici.
+
+**Næste test:** Opdel afvisninger i primær gemning, backup og historik; mål retry, varighed, slettet valgfri historik og uafhængig før/efter-tilstand. Udfør negativ gate-kontrol. H1-T6 skal verificere separat in-memory-reference mod persisted state, ikke blot to dekodninger af samme gemning.
+
+## A0 – Tværgående årsagshypoteser
+- **A1 ↔ A3:** Høje kontanter og lille trup kan skyldes transferbeslutninger eller terminal pensionering, ikke nødvendigvis for lavt transferbudget.
+- **A1 ↔ A2:** Forskellen mellem cautious/balanced og aggressive kan afspejle investeringsprofil snarere end et fælles regnskabsbrud.
+- **A2 ↔ A4:** Langvarig økonomisimulering kan øge lagringsvolumen, men ingen direkte årsagssammenhæng er påvist.
+- **Testhul på tværs:** Grøn CI-gate validerer primært indbyggede assertions; faglige balancegrænser og uafhængig state-integritet kræver egne gates.
+
+## Næste kontroller og leverancer
+1. A2: instrumenteret reproduktion af insolvensforløb, dokumenteret konkursregel, årsagsafgørelse.
+2. A1: 20-års økonomiske vækst- og pengestrømsprofiler, acceptable grænser.
+3. A3: før-kamp vs. efter-sæson trup- og positionsanalyse.
+4. A4/H1: kvote-/retry-klassifikation og uafhængig state-integritetsgate.
+5. A0: tværgående sammenholdelse, én samlet regressionstest, beslutning og eksplicit brugeraccept.
+
+**Status ved oprettelse:** Analysemodel etableret og indledende kode-/logbaseret diagnose udført. Ingen spilbalanceparametre ændret. Ingen nye målrettede reproduktionskørsler startet. H1/AP3 fortsat STOP; `main` uændret.
