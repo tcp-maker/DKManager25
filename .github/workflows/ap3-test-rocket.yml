@@ -6,6 +6,7 @@ on:
       - test/ap3-multiproblem-diagnostics
     paths:
       - 'scripts/ap3-multiproblem-check.cjs'
+      - 'scripts/ap3-individual-p-check.cjs'
       - 'scripts/economy-stress.ts'
       - 'docs/AP3-E2-FLERPROBLEMANALYSE.md'
       - 'scripts/economy-stress.ts'
@@ -63,6 +64,7 @@ jobs:
           fi
           node scripts/ap3-r3-audit-classifier.cjs ap3-t2.log 5 || exit $?
           node scripts/ap3-multiproblem-check.cjs ap3-t2.log 5
+          node scripts/ap3-individual-p-check.cjs ap3-t2.log  # P1-P9 individually; non-PASS is not silently approved
       - name: Preserve diagnostic log
         if: always()
         uses: actions/upload-artifact@v4
