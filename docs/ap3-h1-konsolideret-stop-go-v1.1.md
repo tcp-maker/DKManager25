@@ -1,0 +1,45 @@
+# DKManager25 – AP3/H1 konsolideret test- og STOP/GO-rapport v1.1
+Dato: 2026-12-25. QA-gren: `test/ap3-final-remediation-qa`. Ingen integration på `main`.
+
+## Beslutning
+**H1-T6: GO (36/36 scenarier, afsluttende gate bestået). H1 samlet: STOP – udestående dæknings- og uafhængighedskrav. AP3 samlet: STOP.**
+En bestået matrix må ikke forveksles med afsluttet H1-accept eller en reparation i produktionskoden.
+
+## Verificeret evidens
+| Kontrol | Kørsel | Kode-SHA | Resultat |
+|---|---|---|---|
+| Selvstændig H1-lagringskvalifikation | [51849594428](https://github.com/tcp-maker/DKManager25/actions/runs/51849594428) | `e020c0bf` | 12/12 deltests PASS; 2/2 jobs SUCCESS inkl. foreløbig gate |
+| Ny H1-T6 karrierematrix | [51849802513](https://github.com/tcp-maker/DKManager25/actions/runs/51849802513) | `5859a5c7` | 36/36 scenarier PASS; 37/37 jobs SUCCESS inkl. gate |
+| Samtidig økonomisk audit | [51849802559](https://github.com/tcp-maker/DKManager25/actions/runs/51849802559) | `5859a5c7` | 12/12 jobs SUCCESS |
+| Tidligere H1-T6 baseline | [51846339315](https://github.com/tcp-maker/DKManager25/actions/runs/51846339315) | `aed95b6b` | 36/36 scenarier + gate PASS |
+
+Alle angivne resultater er afsluttede GitHub-kørsler. Tal fra forskellige kodeversioner er ikke unikke acceptkriterier. Den sidste nye T6-test, division 3 / cautious / 20 sæsoner, er bestået. Ingen fejlede jobs i de angivne kørsler.
+
+## Før/efter og fejl kontra testhul
+- Oprindelig R1-alarm talte midlertidigt afviste primærskrivninger som fejl, selv når lagringslaget frigjorde valgfri historik/backup og lykkedes ved retry. Testassertion blev rettet i `scripts/economy-stress.ts` (commit `b582ee52`), uden at det i sig selv ændrede produktets lagringskode.
+- H1-fixtures og workflows blev udbygget til 12 beståede selvstændige kontroller: korruption, gendannelse, kvote, historikrotation, backupfejl, dobbelt eviction, permanent kvotefejl og præcis kvotegrænse.
+- Seneste T6-kode (`5859a5c7`) kontrollerer ved hvert `sync()` at aktiv gemning kan dekodes, og at to aflæsninger af den gemte tilstand er identiske. **Det er ikke uafhængig lighed mellem den faktiske in-memory tilstand og den gemte tilstand efter hver handling.** Derfor kan dette krav ikke erklæres fuldt opfyldt.
+- 36/36 bestået beviser, at de definerede scenarier bestod, ikke at alle mulige datatab eller klientplatforme er udelukket.
+
+## Dækning og resterende accept
+| Krav | Status | Begrundelse |
+|---|---|---|
+| H1-T1 codec, aktiv gemning, backup, reset | PASS for implementerede fixtures | 12/12 samlet lagringssuite |
+| H1-T2 korruption | PASS for implementerede fixtures | Fejldetektion og backup-restore afprøvet |
+| H1-T3 kvote-retry | PASS for implementerede fixtures | Gendannelse efter recoverable kvotefejl |
+| H1-T4 afbrudt/fejlet skrivning | DELVIST DÆKKET | Backupfejl, dobbelt eviction, permanent kvotefejl og gyldig backup er afprøvet; fuld uafhængig afbrydelsesdækning og evidensjournal mangler |
+| H1-T5 kvotegrænser og historik | DELVIST DÆKKET | Præcis grænse og rotation af tre snapshots er afprøvet; samlet før/efter-bytejournal, under/på/over og lille/stor kodet state ikke fuldt dokumenteret |
+| H1-T6 36 karrierescenarier | PASS | 36/36 + gate SUCCESS på SHA `5859a5c7` |
+| H1-T6 uafhængig state-lighed ved hver relevant gemning | INCOMPLETE | To dekodninger af samme persistente data er ikke uafhængigt forventet state |
+| Negativ test-af-test | INCOMPLETE | Intern fanget assertion dokumenterer ikke, at den samlede CI-gate går STOP ved injiceret fejl |
+| Praktisk klientplatform-dækning | IKKE DOKUMENTERET AF DISSE RUNS | Browserens simulerede 5 MiB localStorage er ikke automatisk iOS PWA/Capacitor-verifikation |
+
+## Risici og næste beslutningspunkt
+1. Frys H1-resultaterne og bevar alle gamle rapporter som historik; denne v1.1 supplerer v1.0.
+2. Luk H1-T4/T5's resterende dækningshuller med reproducerbare fixtures og målte lagerbytes.
+3. Implementér en **uafhængig** reference for forventet in-memory game state ved relevante T6-gemninger; ikke blot to dekodninger af samme data.
+4. Afprøv en kontrolleret negativ fixture, som faktisk giver STOP i workflow-gaten.
+5. Gentest ændret kode/test på QA-grenen og udgiv en endelig, versioneret H1 GO/STOP-rapport.
+6. Først efter dokumenteret H1 GO åbnes H2 formelt. H3 bør senere indeholde følsomhedsanalyse af spillerkoefficienter, uden at ændre dem på mistanke alene.
+
+**Godkendelsesstatus:** Ingen samlet H1 GO; ingen H2–H6 GO; ingen AP3-accept; ingen ændring på `main`. Kun QA-dokumentation konsolideret.
