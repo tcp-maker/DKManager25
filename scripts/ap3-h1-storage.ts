@@ -72,6 +72,46 @@ await check('H1-T3: 5 MiB quota retry preserves exact active save',async()=>{
   assert.equal(values.get(BACKUP),baseline,'backup must survive history-only recovery');
   await deleteStoredGameState();
 });
+await check('H1-T4: permanent quota failure preserves previous active save',async()=>{
+  await deleteStoredGameState();quota=5*1024*1024;
+  await saveStoredGameState(state(10));
+  const baseline=values.get(KEY)!;
+  quota=0;
+  await assert.rejects(saveStoredGameState({...state(11),payload:'z'.repeat(100)}),/QuotaExceededError/);
+  assert.equal(values.get(KEY),baseline,'failed save must not overwrite previous active save');
+  assert.deepEqual(loadStoredGameResult(),{status:'valid',state:state(10)});
+  quota=5*1024*1024;
+  await deleteStoredGameState();
+});
+await check('H1-T5: quota boundary and repeated save/reload',async()=>{
+  await deleteStoredGameState();quota=5*1024*1024;
+  const first={...state(20),payload:'a'.repeat(1000)};
+  const second={...state(21),payload:'b'.repeat(1500)};
+  const firstBytes=encodeGameSave(first).length*2;
+  quota=firstBytes-1;
+  await assert.rejects(saveStoredGameState(first),/QuotaExceededError/);
+  assert.equal(loadStoredGameResult().status,'missing');
+  quota=firstBytes;
+  await saveStoredGameState(first);
+  assert.deepEqual(loadStoredGameResult(),{status:'valid',state:first});
+  quota=5*1024*1024;
+  await saveStoredGameState(second);
+  assert.deepEqual(loadStoredGameResult(),{status:'valid',state:second});
+  await saveStoredGameState(first);
+  assert.deepEqual(loadStoredGameResult(),{status:'valid',state:first});
+  await deleteStoredGameState();
+});
+await check('H1-T6 smoke: repeated saves with deterministic season states',async()=>{
+  await deleteStoredGameState();quota=5*1024*1024;
+  for(const season of [5,10,20]){
+    for(let week=1;week<=10;week++){
+      const expected={...state(season),week,leagueMatches:Array.from({length:week*10},(_,i)=>({id:i,score:i%4}))};
+      await saveStoredGameState(expected);
+      assert.deepEqual(loadStoredGameResult(),{status:'valid',state:expected},`season ${season} week ${week}`);
+    }
+  }
+  await deleteStoredGameState();
+});
 for(const entry of checks)console.log(JSON.stringify(entry));
 const failed=checks.filter(x=>x.status==='FAIL');
 console.log(JSON.stringify({suite:'AP3-H1-R1',passed:checks.length-failed.length,total:checks.length,failed:failed.length}));
