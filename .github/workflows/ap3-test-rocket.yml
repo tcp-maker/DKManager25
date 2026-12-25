@@ -8,6 +8,8 @@ on:
       - 'scripts/ap3-multiproblem-check.cjs'
       - 'scripts/economy-stress.ts'
       - 'docs/AP3-E2-FLERPROBLEMANALYSE.md'
+      - 'scripts/economy-stress.ts'
+      - 'docs/AP3-E2-FLERPROBLEMANALYSE.md'
       - '.github/workflows/ap3-test-rocket.yml'
   workflow_dispatch:
 
