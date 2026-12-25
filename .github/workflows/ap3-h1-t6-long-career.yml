@@ -24,7 +24,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Run real-career save and quota assertions
-        run: NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} '' ${{ matrix.seasons }}
+        run: NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} no-career ${{ matrix.seasons }}
   gate:
     name: H1-T6 36 scenario aggregate STOP/GO
     needs: h1_t6
