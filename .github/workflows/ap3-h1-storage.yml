@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 jobs:
   h1_storage:
-    name: H1 R1 - three independent checks
+    name: H1 R1 - extended independent storage checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,7 +17,7 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - name: H1 T1/T2/T3 - run all checks, collect failures
+      - name: H1 extended suite - run all checks, collect failures
         run: NODE_OPTIONS=--expose-gc npx --yes tsx scripts/ap3-h1-storage.ts
   gate_h1_preliminary:
     name: H1 preliminary STOP/GO - not final H1 acceptance
