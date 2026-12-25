@@ -145,3 +145,30 @@ jobs:
             ap3-*-isolated.log
             ap3-p6-p7-isolated.json
           if-no-files-found: warn
+
+  p1-p9-consolidated:
+    name: P1-P9 – consolidate isolated evidence and enforce phase gate
+    needs: [p1-p4-season-boundary, p6-p7-isolated]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ap3-p1-p4-season-boundary
+          path: evidence/boundary
+      - uses: actions/download-artifact@v4
+        with:
+          name: ap3-p6-p7-isolated
+          path: evidence/isolated
+      - name: Consolidate all nine independent P verdicts
+        run: |
+          set -euo pipefail
+          node scripts/ap3-sequential-p-tests.cjs evidence/boundary/ap3-p1-p4-six-seasons.log evidence/isolated/ap3-p6-p7-isolated.json
+      - name: Preserve consolidated phase-gate report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ap3-p1-p9-consolidated-gate
+          path: ap3-p1-p10-results.json
+          if-no-files-found: warn
