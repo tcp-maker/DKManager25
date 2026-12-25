@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Sequential P1..P10 diagnostic execution. Stop only on a broken subtest,
-// not on a valid FAIL/INCONCLUSIVE finding about the game.
+// AP3 cumulative rocket: P1, P1+P2, ... P1+...+P9.
+// A game defect is a recorded finding; only a broken subtest halts execution.
+// P10 is an optional additional interaction test and cannot be auto-approved.
 const fs=require('node:fs'),cp=require('node:child_process');
 const log=process.argv[2];
 if(!log||!fs.existsSync(log)){console.error('TEST_ERROR: simulation log missing');process.exit(2);}
@@ -8,23 +9,22 @@ const run=cp.spawnSync(process.execPath,['scripts/ap3-individual-p-check.cjs',lo
 if(run.error||run.status===null||![0,1].includes(run.status)){console.error('TEST_ERROR: individual analyzer failed',run.stderr||run.error);process.exit(2);}
 let report;
 try{report=JSON.parse(run.stdout.trim().split('\n').at(-1));}catch(e){console.error('TEST_ERROR: invalid analyzer JSON',run.stdout,run.stderr);process.exit(2);}
-const verdicts=report.verdicts;
-if(!Array.isArray(verdicts)||verdicts.length!==9){console.error('TEST_ERROR: missing P1-P9 verdicts');process.exit(2);}
-const completed=[];
-for(let n=1;n<=10;n++){
- const id='P'+n;
- let v;
- if(n<10){
-  v=verdicts[n-1];
-  if(v.id!==id||!['PASS','FAIL','INCONCLUSIVE'].includes(v.status)||!v.evidence){console.error('TEST_ERROR at '+id+': malformed or missing verdict');process.exit(2);}
- }else{
-  const passed=completed.filter(x=>x.status==='PASS').length;
-  v={id,status:passed===9?'INCONCLUSIVE':'NOT_READY',reason:passed===9?'P10 combined interaction test not yet implemented; no automatic PASS':'P1-P9 not all passed; P10 cannot be accepted',evidence:{individualPassed:passed,individualTotal:9}};
+if(!Array.isArray(report.verdicts)||report.verdicts.length!==9){console.error('TEST_ERROR: missing P1-P9 verdicts');process.exit(2);}
+const stages=[];
+for(let n=1;n<=9;n++){
+ const checks=report.verdicts.slice(0,n);
+ const expected=Array.from({length:n},(_,i)=>'P'+(i+1));
+ if(checks.some((v,i)=>v.id!==expected[i]||!['PASS','FAIL','INCONCLUSIVE'].includes(v.status)||!v.evidence)){
+  console.error('TEST_ERROR: invalid evidence at cumulative stage '+n);process.exit(2);
  }
- completed.push(v);
- console.log('SUBTEST '+id+' '+v.status+' '+JSON.stringify(v.evidence));
- // Game defects are valid results; do not stop the sequence for FAIL or INCONCLUSIVE.
+ const stage={stage:n,scope:expected,verdicts:checks,passed:checks.filter(v=>v.status==='PASS').length,required:n,
+  status:checks.every(v=>v.status==='PASS')?'PASS':checks.some(v=>v.status==='FAIL')?'FAIL':'INCONCLUSIVE'};
+ stages.push(stage);
+ console.log('CUMULATIVE STAGE '+n+' '+expected.join('+')+' '+stage.status+' ('+stage.passed+'/'+n+')');
 }
-const summary={diagnostic:'AP3-P1-P10-sequential-v1',completed:completed.length,passed:completed.filter(x=>x.status==='PASS').length,required:10,allPassed:completed.every(x=>x.status==='PASS'),verdicts:completed};
+const summary={diagnostic:'AP3-cumulative-P1-P9-v2',stages,passedStages:stages.filter(s=>s.status==='PASS').length,
+ requiredStages:9,allPassed:stages.every(s=>s.status==='PASS'),
+ p10:{status:'OPTIONAL_NOT_RUN',reason:'Add a separate P10 interaction test if required; never count as PASS without execution'},
+ note:'Cumulative verdict aggregation from one simulation; dedicated interaction scenarios still required for full cross-test coverage'};
 fs.writeFileSync('ap3-p1-p10-results.json',JSON.stringify(summary,null,2)+'\n');
-console.log('AP3 P1-P10 RESULT '+JSON.stringify({completed:summary.completed,passed:summary.passed,required:10,allPassed:summary.allPassed}));
+console.log('AP3 CUMULATIVE RESULT '+JSON.stringify({passedStages:summary.passedStages,requiredStages:9,allPassed:summary.allPassed,p10:summary.p10.status}));
