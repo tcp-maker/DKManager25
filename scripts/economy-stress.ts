@@ -148,11 +148,11 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   // Comparison-only affordability policy: recurring wages must fit actual
   // forecast income. This does not grant money or change gameplay rules.
   const sustainablePurchase=(candidate:Player)=>{
-    if(strategy!=='balancedYouth')return true;
+    if(strategy!=='balancedYouth'&&!(strategy==='balanced'&&stadiumPolicy!=='legacy'))return true;
     const forecast=getWeekForecast(state);
     const wages=Object.values(state.squad.players).reduce((sum,p)=>sum+estimateWeeklySalary(p),0);
     const projected=wages+estimateWeeklySalary(candidate);
-    if(forecast.averageWeekIncome>0&&projected<=forecast.averageWeekIncome*0.70)return true;
+    if(forecast.averageWeekIncome>0&&projected<=forecast.averageWeekIncome*(strategy==='balanced'?0.75:0.70))return true;
     // Emergency completion of a playable XI only: if the normal 70% wage
     // ceiling is already exhausted, permit the cheapest viable replacement
     // only when real cash can cover 26 weeks of projected operating losses.
@@ -160,7 +160,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     const currentCount=Object.keys(state.squad.players).length;
     if(currentCount>=11||candidate.age>=35)return false;
     const weeklyDeficit=Math.max(0,estimateWeeklySalary(candidate)-forecast.net);
-    return state.budget-price(candidate)>=profile.reserve&&
+    return state.budget-price(candidate)>=(strategy==='balanced'?500000:profile.reserve)&&
       state.budget-price(candidate)>=26*weeklyDeficit;
   };
   const buy=(candidate:Player)=>{
@@ -178,7 +178,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       // Youth comparison: establish an affordable playable XI before ranking
       // players by quality. Avoid spending the initial budget on ten costly
       // recruits and then being unable to afford the final required position.
-      .sort((a,b)=>strategy==='balancedYouth'&&squad().length<11
+      .sort((a,b)=>(strategy==='balancedYouth'||strategy==='balanced'&&stadiumPolicy!=='legacy')&&squad().length<11
         ?price(a)-price(b)||estimateWeeklySalary(a)-estimateWeeklySalary(b)||a.id.localeCompare(b.id)
         :rank(a,strategy)-rank(b,strategy)||a.id.localeCompare(b.id));
     // A playable eleven requires positions as well as headcount. When a role is
