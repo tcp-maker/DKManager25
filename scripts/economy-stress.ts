@@ -328,6 +328,21 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       fill(11);
       if(Object.keys(state.squad.players).length<8){blocked=true;break;}
     }
+    // R2: assess the playable squad before the match, not after end-of-season
+    // retirement (which can legitimately shrink a completed career's roster).
+    // A solvent club with enough affordable transfer options must retain a
+    // full eleven and coverage in each position group.
+    if(state.budget>0 && !state.economy.isBankrupt){
+      const availablePlayers=Object.values(state.transferMarket).filter(p=>p.age<35 && price(p)<=state.budget);
+      const squadPlayers=Object.values(state.squad.players);
+      const missing=positions.filter(pos=>!squadPlayers.some(p=>p.position===pos));
+      if(availablePlayers.length>=11){
+        assert.ok(squadPlayers.length>=11,
+          `R2: solvent playable squad below eleven at season ${season}, week ${week}: ${squadPlayers.length}`);
+        assert.deepEqual(missing,[],
+          `R2: missing positional coverage at season ${season}, week ${week}`);
+      }
+    }
     if(!careerMode)action(()=>actions.setStartingLineup(legacy442?recommendLegacy442(Object.values(state.squad.players)):getRecommendedLineup(Object.values(state.squad.players))));
     const fixture=getCurrentFixture(state)!;
     assert.ok(fixture, key);
