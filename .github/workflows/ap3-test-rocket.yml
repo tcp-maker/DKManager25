@@ -11,6 +11,7 @@ on:
       - 'scripts/ap3-k1-p10-interaction.cjs'
       - 'scripts/ap3-k2-p10-interaction.cjs'
       - 'scripts/ap3-k3-p10-interaction.cjs'
+      - 'scripts/ap3-k4-p10-interaction.cjs'
       - 'scripts/ap3-season-boundary-check.cjs'
       - 'scripts/ap3-p6-p7-isolated.cjs'
       - 'scripts/economy-stress.ts'
@@ -264,4 +265,34 @@ jobs:
           path: |
             ap3-k3-*.log
             ap3-k3-p10-results.json
+          if-no-files-found: warn
+
+  k4-p10-interaction:
+    name: K4 + P10 – cumulative P1/P2/P3/P4 season-boundary interaction
+    needs: k3-p10-interaction
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run fresh six-season cumulative P1-P4 scenarios
+        shell: bash
+        run: |
+          set -euo pipefail
+          for strategy in cautious balanced; do
+            NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts 0 "$strategy" ap3-k4-p10 6 > "ap3-k4-$strategy.log" 2>&1 || { tail -n 70 "ap3-k4-$strategy.log"; exit 2; }
+          done
+          node scripts/ap3-k4-p10-interaction.cjs ap3-k4-cautious.log ap3-k4-balanced.log
+      - name: Preserve K4 and P10 interaction evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ap3-k4-p10-interaction
+          path: |
+            ap3-k4-*.log
+            ap3-k4-p10-results.json
           if-no-files-found: warn
