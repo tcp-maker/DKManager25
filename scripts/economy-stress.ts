@@ -97,6 +97,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   let weeks=0,minCash=initial.budget,maxDebt=0,negativeWeeks=0,peakBytes=Buffer.byteLength(getSaved()),peakUtf16=getSaved().length*2,blocked=false;
   let loanTotal=0,interest=0,pokal=0,gate=0,operating=0,win=0,draw=0,loss=0;
   let lastSeason=0;
+  let finalMatchSquad: number | null = null;
   let cupPlayed=0,shootouts=0,penaltyKicks=0,academySignings=0,retired=0,reloads=0,formationEffect=0,styleEffect=0,expectedPoints=0,expected442=0;
   let rolePenaltySlots=0,totalSlots=0;
   const shapeCounts=Object.fromEntries(FORMATIONS.map(f=>[f,0])) as Record<Formation,number>;
@@ -489,6 +490,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     if(difference>0)win++;else if(difference===0)draw++;else loss++;
     const cup=getUpcomingCupFixture(state);
     if(cup)play(cup,true);
+    if(season===maxSeasons && week===22) finalMatchSquad=Object.keys(state.squad.players).length;
     const forecast=getWeekForecast(state);
     const oldIds=Object.keys(state.squad.players);
     const sequence=state.economy.transactionSequence, openingDebt=state.economy.debt;
@@ -523,50 +525,9 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
         assert.equal(state.leagueMatches.filter(r=>r.season===season&&r.isUserMatch).length,22);
         assert.equal(state.cupSeasons.find(cup=>cup.season===season)?.matches.length,47);
       }
-      // A 20-season run may end immediately after the final season rollover.
-  // Retirement is applied at that boundary, while the normal manager
-  // recruitment happens at the *start* of the next loop iteration.
-  // Verify a legal, affordable replacement squad before judging the final
-  // snapshot; never create players, change prices, or inject money.
-  if(stadiumPolicy!=='legacy' && !blocked && !state.economy.isBankrupt &&
-      (state.season>maxSeasons || (season===maxSeasons && week===22))){
-    const before=Object.values(state.squad.players);
-    const cashBefore=state.budget;
-    if(before.length<11 && state.economy.debt===0 &&
-       state.budget<Math.min(...Object.values(state.transferMarket).map(price)))loan();
-    if(strategy==='balancedYouth'){
-      const forecast=getWeekForecast(state);
-      const currentWages=before.reduce((sum,p)=>sum+estimateWeeklySalary(p),0);
-      const candidates=Object.values(state.transferMarket);
-      const eligible=candidates.filter(p=>p.age<35&&price(p)<=state.budget);
-      const wageCeiling=forecast.averageWeekIncome*0.70;
-      const reasons={overWageCeiling:0,emergencyCashRunwayInsufficient:0,age35Plus:0,unaffordable:0,sustainable:0};
-      for(const p of candidates){
-        if(p.age>=35){reasons.age35Plus++;continue;}
-        if(price(p)>state.budget){reasons.unaffordable++;continue;}
-        if(forecast.averageWeekIncome>0&&currentWages+estimateWeeklySalary(p)<=wageCeiling){reasons.sustainable++;continue;}
-        reasons.overWageCeiling++;
-        const deficit=Math.max(0,estimateWeeklySalary(p)-forecast.net);
-        if(before.length>=11||state.budget-price(p)<profile.reserve||state.budget-price(p)<26*deficit)
-          reasons.emergencyCashRunwayInsufficient++;
-        else reasons.sustainable++;
-      }
-      console.log(JSON.stringify({finalRolloverPurchaseAudit:true,division,stadiumPolicy,strategy,
-        season:state.season,squadBefore:before.length,cash:state.budget,
-        weeklySquadWages:currentWages,averageWeekIncome:forecast.averageWeekIncome,
-        wageCeiling,forecastNet:forecast.net,marketSize:candidates.length,
-        eligibleUnder35:eligible.length,reasons,
-        availableByPosition:Object.fromEntries(positions.map(pos=>[pos,eligible.filter(p=>p.position===pos).length]))}));
-    }
-    fill(profile.target);
-    const after=Object.values(state.squad.players);
-    console.log(JSON.stringify({finalRolloverRecruitment:true,division,stadiumPolicy,strategy,
-      season:state.season,playersBefore:before.length,playersAfter:after.length,
-      cashBefore,cashAfter:state.budget,
-      positionsAfter:Object.fromEntries(positions.map(pos=>[pos,after.filter(p=>p.position===pos).length])),
-      affordableMarket:Object.values(state.transferMarket).filter(p=>price(p)<=state.budget).length}));
-  }
-  const account=getAccountingEntries(state.economy);
+      // Retirement can reduce the squad after the last match. Once the career
+      // is complete, the game correctly forbids further transfers.
+      const account=getAccountingEntries(state.economy);
       assert.equal(initial.budget+account.reduce((sum,t)=>sum+(t.type==='income'?t.amount:-t.amount),0),state.budget,
         `lifetime reconciles ${club.name} ${strategy} ${key}`);
       assert.equal(state.economy.historyIncompleteThroughSeason,0);
@@ -583,7 +544,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   const lastSeasonSummary=calculateSeasonSummary(account,state.season);
   return {club:club.name,division:LEAGUES[division].name,strategy,status:state.economy.isBankrupt?'bankrupt':isCareerComplete(state)?'complete':blocked?'blocked':state.season>maxSeasons?'partial':'other',
     economicCheckpoints,stadiumPolicy,
-    weeks,season:state.season,finalDivision:state.selectedClub?.league,cash:state.budget,minCash,maxDebt,negativeWeeks,
+    weeks,season:state.season,finalMatchSquad,finalDivision:state.selectedClub?.league,cash:state.budget,minCash,maxDebt,negativeWeeks,
     finalDebt:state.economy.debt,equity:summary.equity,loanTotal,interest,pokal,gate,operating,win,draw,loss,
     fans:state.fanCount,stadium:state.stadiumCapacity,players:Object.keys(state.squad.players).length,
     lastSeasonNet:lastSeasonSummary.net,transactions:state.economy.transactionSequence,archivedWeeks:state.economy.archivedWeeks.length,
@@ -612,7 +573,7 @@ for(const division of divisions)for(const strategy of strategies){
   // An incomplete career is a failed dynamic balance scenario, not a green test.
   if(stadiumPolicy!=='legacy'){
     assert.equal(result.status,'complete',`career must complete: ${result.club}, division ${division}, stadium ${stadiumPolicy}, status ${result.status}, season ${result.season}`);
-    assert.ok(result.players>=11,`unplayable final squad: ${result.club}, division ${division}, stadium ${stadiumPolicy}, players ${result.players}`);
+    assert.ok(result.finalMatchSquad!==null && result.finalMatchSquad>=11,`unplayable squad before final match: ${result.club}, division ${division}, stadium ${stadiumPolicy}, players ${result.finalMatchSquad}`);
     assert.equal(result.primaryQuotaFailures,0,`primary save exceeded storage quota: ${result.club}, division ${division}, stadium ${stadiumPolicy}, failures ${result.primaryQuotaFailures}`);
     assert.equal(result.quotaRejectedWrites,0,`storage quota rejected backup/history writes: ${result.club}, division ${division}, stadium ${stadiumPolicy}, failures ${result.quotaRejectedWrites}`);
   }
