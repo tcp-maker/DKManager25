@@ -1,0 +1,43 @@
+name: AP3 H1 T6 long-career storage matrix
+on:
+  push:
+    branches: [test/ap3-final-remediation-qa]
+    paths:
+      - scripts/economy-stress.ts
+      - .github/workflows/ap3-h1-t6-long-career.yml
+  workflow_dispatch:
+jobs:
+  h1_t6:
+    name: H1-T6 D${{ matrix.division }} ${{ matrix.strategy }} ${{ matrix.seasons }} seasons
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        division: [0, 1, 2, 3]
+        strategy: [cautious, balanced, aggressive]
+        seasons: [5, 10, 20]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run real-career save and quota assertions
+        run: NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} '' ${{ matrix.seasons }}
+  gate:
+    name: H1-T6 36 scenario aggregate STOP/GO
+    needs: h1_t6
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate all matrix jobs
+        env:
+          MATRIX_RESULT: ${{ needs.h1_t6.result }}
+        run: |
+          if [ "$MATRIX_RESULT" = success ]; then
+            echo "T6 MATRIX GO: 36/36 independent jobs passed. Final H1 GO remains STOP pending T4/T5 coverage and review." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "STOP: H1-T6 matrix incomplete or failed: $MATRIX_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
