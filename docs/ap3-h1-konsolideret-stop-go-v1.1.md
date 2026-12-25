@@ -51,3 +51,20 @@ Alle angivne resultater er afsluttede GitHub-kørsler. Tal fra forskellige kodev
 - Faglig terminologi: foreslået *pålidelighedsfaktor* (PF) = 0,90 som **foreløbig kvalitativ** vurdering af testmetoden, ikke en empirisk 90 %-sandsynlighed. PF erstatter ikke obligatorisk 100 % PASS.
 - Senere udviklingsidé: hierarkisk 1000-trins-test-raket, ikke 1000 særskilte CI-kørsler. Endnu ikke specificeret eller implementeret.
 - **Samlet H1: STOP**, indtil T4/T5-journal og uafhængig T6 in-memory/persisted-state-sammenligning er verificeret. **AP3: STOP**. Ingen ændring på `main`.
+
+## Konsolideret slutresultat – tre økonomiske audits, 36/36 PASS (2026-12-25)
+
+**Afgrænsning:** Dette er slutstatus for de tre økonomiske scenarieaudits, ikke en samlet H1- eller AP3-godkendelse. Hver audit består af 12 divisions-/strategikombinationer; de 36 jobs repræsenterer **12 scenarier gentaget på tre forskellige commits**, ikke 36 unikke scenarier.
+
+| GitHub Actions-run | Commit | Jobs bestået | Fejlet | Endelig workflow-konklusion |
+|---|---|---:|---:|---|
+| [51853983196](https://github.com/tcp-maker/DKManager25/actions/runs/51853983196) | `8acf5896` | 12/12 | 0 | success |
+| [51854006384](https://github.com/tcp-maker/DKManager25/actions/runs/51854006384) | `5dc3d159` | 12/12 | 0 | success |
+| [51854022430](https://github.com/tcp-maker/DKManager25/actions/runs/51854022430) | `e1e99c1a` | 12/12 | 0 | success |
+| **Samlet** | **3 commits** | **36/36 (100 %)** | **0** | **Alle tre afsluttet SUCCESS** |
+
+**Faglig vurdering:** Alle obligatoriske jobs i denne afgrænsede økonomiauditserie er grønne på tværs af tre successive QA-commits. Det understøtter gentagelighed og fravær af påviste regressioner i netop de dækkede scenarier, men dokumenterer ikke automatisk optimal økonomisk balance, fuld uafhængig lagringsintegritet, P1–P10 eller komplet AP3-accept.
+
+**Opfølgning:** (1) Luk H1-T4/T5-restkrav og uafhængig T6 in-memory-versus-persisted-kontrol. (2) Gennemfør samlet H1-evidensrevision og STOP/GO. (3) Fortsæt H2–H6 og udfør P1–P10, herunder P10. (4) Indhent samlet AP3-godkendelse før enhver integration på `main`.
+
+**Beslutning:** Økonomiauditserie **PASS 36/36**. H1 samlet **STOP**. AP3 samlet **STOP**. `main` uændret.
