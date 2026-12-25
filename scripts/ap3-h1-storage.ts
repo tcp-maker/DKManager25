@@ -7,10 +7,12 @@ const KEY='dkmanager25_gamestate', BACKUP=KEY+'_backup', HISTORY=KEY+'_history_v
 const values=new Map<string,string>();
 let quota=5*1024*1024, rejected=0;
 let rejectBackupOnce=false;
+let rejectPrimaryOnce=false;
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
   getItem:(key:string)=>values.get(key)??null,
   removeItem:(key:string)=>{values.delete(key);},
   setItem:(key:string,value:string)=>{
+    if(key===KEY&&rejectPrimaryOnce){rejectPrimaryOnce=false;throw Object.assign(new Error('INJECTED_PRIMARY_INTERRUPTION'),{name:'InterruptedWriteError'});}
     if(key===BACKUP&&rejectBackupOnce){rejectBackupOnce=false;throw Object.assign(new Error('Injected backup write failure'),{name:'QuotaExceededError'});}
     const bytes=[...values].reduce((n,[k,v])=>n+(k===key?0:v.length*2),0)+value.length*2;
     if(bytes>quota){rejected++;const e=new Error('QuotaExceededError');e.name='QuotaExceededError';throw e;}
@@ -233,6 +235,26 @@ await check('H1-T5d: physical 5 MiB UTF-16 boundary under/at/over with byte jour
   }
   console.log(JSON.stringify({test:'H1-T5d',quotaBytes:limit,journal}));
   await deleteStoredGameState();quota=limit;
+});
+
+await check('H1-T4e: interrupted primary write retains previous independent state',async()=>{
+  await deleteStoredGameState();quota=5*1024*1024;
+  const expectedBefore={...state(101),payload:'before-interruption'};
+  const expectedAfter={...state(102),payload:'after-interruption'};
+  await saveStoredGameState(expectedBefore);
+  const rawBefore=values.get(KEY)!;
+  const bytesBefore=[...values.values()].reduce((n,v)=>n+v.length*2,0);
+  rejectPrimaryOnce=true;
+  await assert.rejects(saveStoredGameState(expectedAfter),/INJECTED_PRIMARY_INTERRUPTION/);
+  assert.equal(rejectPrimaryOnce,false,'injected interruption was not exercised');
+  assert.equal(values.get(KEY),rawBefore,'primary bytes must be unchanged after interruption');
+  assert.deepEqual(loadStoredGameResult(),{status:'valid',state:expectedBefore},'independently constructed expected state must survive');
+  const bytesAfter=[...values.values()].reduce((n,v)=>n+v.length*2,0);
+  assert.ok(bytesAfter>=rawBefore.length*2);
+  console.log(JSON.stringify({test:'H1-T4e',primaryBytesBefore:rawBefore.length*2,primaryBytesAfter:values.get(KEY)!.length*2,totalBytesBefore:bytesBefore,totalBytesAfter:bytesAfter}));
+  await saveStoredGameState(expectedAfter);
+  assert.deepEqual(loadStoredGameResult(),{status:'valid',state:expectedAfter},'subsequent retry must save new state');
+  await deleteStoredGameState();
 });
 
 // Controlled negative fixture: the suite MUST exit nonzero and the CI gate MUST reject it.
