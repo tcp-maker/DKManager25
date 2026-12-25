@@ -16,6 +16,7 @@ on:
       - 'scripts/ap3-k6-p10-interaction.cjs'
       - 'scripts/ap3-k7-p10-interaction.cjs'
       - 'scripts/ap3-k8-p10-interaction.cjs'
+      - 'scripts/ap3-k9-p10-interaction.cjs'
       - 'scripts/ap3-season-boundary-check.cjs'
       - 'scripts/ap3-p6-p7-isolated.cjs'
       - 'scripts/economy-stress.ts'
@@ -420,4 +421,35 @@ jobs:
           path: |
             ap3-k8-*.log
             ap3-k8-p10-results.json
+          if-no-files-found: warn
+
+  k9-p10-interaction:
+    name: K9 + P10 – cumulative P1-P9 cross-division season-six recovery
+    needs: k8-p10-interaction
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run fresh six-season strategy and independent division boundary scenarios
+        shell: bash
+        run: |
+          set -euo pipefail
+          for strategy in cautious balanced balancedYouth; do
+            NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts 0 "$strategy" ap3-k9-p10 6 > "ap3-k9-$strategy.log" 2>&1 || { tail -n 70 "ap3-k9-$strategy.log"; exit 2; }
+          done
+          NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts 1 cautious ap3-k9-p10 6 > ap3-k9-other-division.log 2>&1 || { tail -n 70 ap3-k9-other-division.log; exit 2; }
+          node scripts/ap3-k9-p10-interaction.cjs ap3-k9-cautious.log ap3-k9-balanced.log ap3-k9-balancedYouth.log ap3-k9-other-division.log
+      - name: Preserve K9/P10 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ap3-k9-p10-interaction
+          path: |
+            ap3-k9-*.log
+            ap3-k9-p10-results.json
           if-no-files-found: warn
