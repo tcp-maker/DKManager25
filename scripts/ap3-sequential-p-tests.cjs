@@ -10,21 +10,37 @@ if(run.error||run.status===null||![0,1].includes(run.status)){console.error('TES
 let report;
 try{report=JSON.parse(run.stdout.trim().split('\n').at(-1));}catch(e){console.error('TEST_ERROR: invalid analyzer JSON',run.stdout,run.stderr);process.exit(2);}
 if(!Array.isArray(report.verdicts)||report.verdicts.length!==9){console.error('TEST_ERROR: missing P1-P9 verdicts');process.exit(2);}
-const stages=[];
+// Phase 1: assess all nine individual tests. Domain FAIL/INCONCLUSIVE is
+// recorded without stopping the diagnostic run; malformed tests stop immediately.
+const individual=[];
 for(let n=1;n<=9;n++){
- const checks=report.verdicts.slice(0,n);
- const expected=Array.from({length:n},(_,i)=>'P'+(i+1));
- if(checks.some((v,i)=>v.id!==expected[i]||!['PASS','FAIL','INCONCLUSIVE'].includes(v.status)||!v.evidence)){
-  console.error('TEST_ERROR: invalid evidence at cumulative stage '+n);process.exit(2);
+ const v=report.verdicts[n-1],id='P'+n;
+ if(!v||v.id!==id||!['PASS','FAIL','INCONCLUSIVE'].includes(v.status)||!v.evidence){
+  console.error('TEST_ERROR: invalid individual subtest '+id);process.exit(2);
  }
- const stage={stage:n,scope:expected,verdicts:checks,passed:checks.filter(v=>v.status==='PASS').length,required:n,
-  status:checks.every(v=>v.status==='PASS')?'PASS':checks.some(v=>v.status==='FAIL')?'FAIL':'INCONCLUSIVE'};
- stages.push(stage);
- console.log('CUMULATIVE STAGE '+n+' '+expected.join('+')+' '+stage.status+' ('+stage.passed+'/'+n+')');
+ individual.push(v);
+ console.log('INDIVIDUAL '+id+' '+v.status);
 }
-const summary={diagnostic:'AP3-cumulative-P1-P9-v2',stages,passedStages:stages.filter(s=>s.status==='PASS').length,
- requiredStages:9,allPassed:stages.every(s=>s.status==='PASS'),
- p10:{status:'OPTIONAL_NOT_RUN',reason:'Add a separate P10 interaction test if required; never count as PASS without execution'},
- note:'Cumulative verdict aggregation from one simulation; dedicated interaction scenarios still required for full cross-test coverage'};
+const individualPassed=individual.filter(v=>v.status==='PASS').length;
+const individualGate=individualPassed===9;
+const stages=[];
+if(individualGate){
+ // Phase 2: cumulative verification; this reuses existing diagnostic evidence.
+ // Independent interaction scenarios remain necessary before full acceptance.
+ for(let n=1;n<=9;n++){
+  const checks=individual.slice(0,n),scope=checks.map(v=>v.id);
+  const stage={stage:n,scope,verdicts:checks,passed:checks.filter(v=>v.status==='PASS').length,
+   required:n,status:checks.every(v=>v.status==='PASS')?'PASS':'INCONCLUSIVE'};
+  stages.push(stage);
+  console.log('CUMULATIVE STAGE '+n+' '+scope.join('+')+' '+stage.status);
+ }
+}else{
+ console.log('PHASE 2 BLOCKED: individual P1-P9 '+individualPassed+'/9 PASS; no cumulative tests executed');
+}
+const summary={diagnostic:'AP3-two-phase-rocket-v3',individual,individualPassed,individualRequired:9,
+ phase1Passed:individualGate,phase2Status:individualGate?'DIAGNOSTIC_ONLY':'BLOCKED',
+ stages,phase2IndependentInteractionTestsComplete:false,
+ p10:{status:'OPTIONAL_NOT_RUN',reason:'Activate where additional interactions require testing'},
+ allPassed:false,note:'Phase 2 requires separate interaction scenarios, not only aggregation of individual verdicts'};
 fs.writeFileSync('ap3-p1-p10-results.json',JSON.stringify(summary,null,2)+'\n');
-console.log('AP3 CUMULATIVE RESULT '+JSON.stringify({passedStages:summary.passedStages,requiredStages:9,allPassed:summary.allPassed,p10:summary.p10.status}));
+console.log('AP3 TWO-PHASE RESULT '+JSON.stringify({individualPassed,individualRequired:9,phase2Status:summary.phase2Status,stagesExecuted:stages.length,p10:summary.p10.status}));
