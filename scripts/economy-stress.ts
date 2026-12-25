@@ -357,6 +357,25 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
         squadByPosition:Object.fromEntries(positions.map(pos=>[pos,Object.values(state.squad.players).filter(p=>p.position===pos).length])),
         marketMinPrice:Math.min(...Object.values(state.transferMarket).map(price)),
         affordablePlayers:Object.values(state.transferMarket).filter(p=>price(p)<=state.budget).length}));
+      if(division===3){
+        const market=Object.values(state.transferMarket);
+        const snapshot=Object.values(state.squad.players);
+        const affordable=market.filter(p=>price(p)<=state.budget);
+        console.log(JSON.stringify({rootCauseAudit:true,phase:'pre-recruitment',
+          season:state.season,stadiumPolicy,strategy,cash:state.budget,
+          squadAges:snapshot.map(p=>({age:p.age,position:p.position,asi:p.asi,
+            value:p.value,weeklySalary:estimateWeeklySalary(p)})),
+          marketByAge:{under30:market.filter(p=>p.age<30).length,
+            age30to34:market.filter(p=>p.age>=30&&p.age<35).length,
+            age35plus:market.filter(p=>p.age>=35).length},
+          affordableByAge:{under30:affordable.filter(p=>p.age<30).length,
+            age30to34:affordable.filter(p=>p.age>=30&&p.age<35).length,
+            age35plus:affordable.filter(p=>p.age>=35).length},
+          cheapestByAge:Object.fromEntries(['under30','age30to34','age35plus'].map((bucket,i)=>{
+            const eligible=market.filter(p=>i===0?p.age<30:i===1?p.age>=30&&p.age<35:p.age>=35);
+            return [bucket,eligible.length?Math.min(...eligible.map(price)):null];
+          }))}));
+      }
       fill(profile.target);
       if(division===3)console.log(JSON.stringify({rosterAudit:true,phase:'after-fill',
         club:club.name,season:state.season,strategy,stadiumPolicy,
