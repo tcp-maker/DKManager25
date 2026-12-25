@@ -3,14 +3,14 @@
 // A game defect is a recorded finding; only a broken subtest halts execution.
 // P10 is an optional additional interaction test and cannot be auto-approved.
 const fs=require('node:fs'),cp=require('node:child_process');
-const log=process.argv[2];
+const log=process.argv[2],isolated=process.argv[3];
 if(!log||!fs.existsSync(log)){console.error('TEST_ERROR: simulation log missing');process.exit(2);}
 const run=cp.spawnSync(process.execPath,['scripts/ap3-individual-p-check.cjs',log],{encoding:'utf8'});
 if(run.error||run.status===null||![0,1].includes(run.status)){console.error('TEST_ERROR: individual analyzer failed',run.stderr||run.error);process.exit(2);}
 let report;
 try{report=JSON.parse(run.stdout.trim().split('\n').at(-1));}catch(e){console.error('TEST_ERROR: invalid analyzer JSON',run.stdout,run.stderr);process.exit(2);}
 if(!Array.isArray(report.verdicts)||report.verdicts.length!==9){console.error('TEST_ERROR: missing P1-P9 verdicts');process.exit(2);}
-// Phase 1: assess all nine individual tests. Domain FAIL/INCONCLUSIVE is
+// Merge independently produced P6/P7 evidence only when explicitly supplied.\nif(isolated){\n let data;try{data=JSON.parse(fs.readFileSync(isolated,'utf8'));}catch(e){console.error('TEST_ERROR: invalid isolated evidence',e.message);process.exit(2);}\n if(data.diagnostic!=='AP3-isolated-P6-P7'||!['PASS','FAIL'].includes(data.P6?.status)||!['PASS','FAIL'].includes(data.P7?.status)){console.error('TEST_ERROR: incomplete P6/P7 evidence');process.exit(2);}\n for(const n of [6,7]){const v=report.verdicts[n-1],p=data['P'+n];if(v.id!=='P'+n){console.error('TEST_ERROR: P verdict order mismatch');process.exit(2);}v.status=p.status;v.evidence={isolated:p,original:v.evidence};v.reason='Independent isolated scenario; see isolated test evidence';}\n}\n// Phase 1: assess all nine individual tests. Domain FAIL/INCONCLUSIVE is
 // recorded without stopping the diagnostic run; malformed tests stop immediately.
 const individual=[];
 for(let n=1;n<=9;n++){
