@@ -383,6 +383,13 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   assert.equal(initial.budget+account.reduce((n,t)=>n+(t.type==='income'?t.amount:-t.amount),0),state.budget);
   assert.equal(loanTotal-sum('loan_repayment'),state.economy.debt);
   const lastSeasonSummary=calculateSeasonSummary(account,state.season);
+  // R1/R2 remediation gate: successful process exit must not conceal a lost
+  // primary save or a solvent club blocked by an unplayable squad.
+  const finalSaved=loadStoredGameResult();
+  assert.equal(finalSaved.status,'valid','R1: final primary career save must remain readable');
+  assert.equal(primaryQuotaFailures,0,'R1: primary save writes must never exceed storage quota');
+  assert.ok(!(blocked && state.budget>0),
+    'R2: solvent club must not become blocked by an unplayable squad');
   return {club:club.name,division:LEAGUES[division].name,strategy,status:state.economy.isBankrupt?'bankrupt':isCareerComplete(state)?'complete':blocked?'blocked':state.season>maxSeasons?'partial':'other',
     economicCheckpoints,
     weeks,season:state.season,finalDivision:state.selectedClub?.league,cash:state.budget,minCash,maxDebt,negativeWeeks,
