@@ -102,13 +102,20 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   const styleCounts=Object.fromEntries(PLAY_STYLES.map(style=>[style,0])) as Record<Tactics['style'],number>;
   const seed=seededRandom(`${seedLabel}:${club.id}`);
   Math.random=seed;
+  let verifiedSavePoints=0;
   const sync=()=>{
     // A rejected initial write is recoverable when storage.ts removes optional
     // snapshots and retries. Verify the final active save, not transient errors.
     const raw=getSaved();
     assert.ok(raw,'active career save is missing');
-    state=read();
+    const decoded=read();
+    const loaded=loadStoredGameResult();
+    assert.equal(loaded.status,'valid','H1-T6: active save must decode at each synchronization');
+    assert.deepEqual(loaded.state,decoded,
+      'H1-T6: persisted save must match independent codec decoding at each synchronization');
+    state=decoded;
     assert.ok(state && state.selectedClub,'active career save is invalid');
+    verifiedSavePoints++;
     return state;
   };
   const action=(fn:()=>unknown)=>{const result=fn();sync();return result;};
@@ -408,7 +415,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   assert.deepEqual(finalSaved.state, state,
     'R1: final persisted career must match the in-memory career after quota recovery');
   console.log(JSON.stringify({storageRecovery:true,primaryQuotaRetries:primaryQuotaFailures,
-    quotaRejectedWrites,activeSaveReadable:finalSaved.status==='valid'}));
+    quotaRejectedWrites,activeSaveReadable:finalSaved.status==='valid',verifiedSavePoints}));
   assert.ok(!(blocked && state.budget>0),
     'R2: solvent club must not become blocked by an unplayable squad');
   return {club:club.name,division:LEAGUES[division].name,strategy,status:state.economy.isBankrupt?'bankrupt':isCareerComplete(state)?'complete':blocked?'blocked':state.season>maxSeasons?'partial':'other',
