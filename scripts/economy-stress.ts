@@ -151,7 +151,16 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     const forecast=getWeekForecast(state);
     const wages=Object.values(state.squad.players).reduce((sum,p)=>sum+estimateWeeklySalary(p),0);
     const projected=wages+estimateWeeklySalary(candidate);
-    return forecast.averageWeekIncome>0&&projected<=forecast.averageWeekIncome*0.70;
+    if(forecast.averageWeekIncome>0&&projected<=forecast.averageWeekIncome*0.70)return true;
+    // Emergency completion of a playable XI only: if the normal 70% wage
+    // ceiling is already exhausted, permit the cheapest viable replacement
+    // only when real cash can cover 26 weeks of projected operating losses.
+    // This is a test-manager decision, not a change to game economy rules.
+    const currentCount=Object.keys(state.squad.players).length;
+    if(currentCount>=11||candidate.age>=35)return false;
+    const weeklyDeficit=Math.max(0,estimateWeeklySalary(candidate)-forecast.net);
+    return state.budget-price(candidate)>=profile.reserve&&
+      state.budget-price(candidate)>=26*weeklyDeficit;
   };
   const buy=(candidate:Player)=>{
     if(!sustainablePurchase(candidate))return false;
