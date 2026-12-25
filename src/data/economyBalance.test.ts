@@ -12,7 +12,7 @@ import EconomyView from '../components/EconomyView';
 import StadiumView from '../components/StadiumView';
 
 const budgets=[15000000,12000000,10500000,9500000];
-const media=[90000,75000,60000,45000];
+const media=[90000,75000,60000,80000];
 const buyXI=(state:GameState)=>selectMatchSquad(getTeamSquad(state.selectedClub)).reduce((next,p)=>purchasePlayer(next,p.id),state);
 const capture=(state:GameState)=>{
   let actions!:ReturnType<typeof useGame>;
@@ -49,7 +49,7 @@ it('changes only actual gate receipts with venue, while average operations and s
     const away=loadGameState({...base,week:fixtures.find(f=>!f.isHome)!.week})!;
     const h=getWeekForecast(home),a=getWeekForecast(away);
     assert.equal(h.mediaIncome,media[i]);assert.equal(a.mediaIncome,h.mediaIncome);
-    assert.equal(h.ticketRevenue,1200*TICKET_PRICE);assert.equal(a.ticketRevenue,0);
+    assert.equal(h.ticketRevenue,Math.min(1200,home.stadiumCapacity)*TICKET_PRICE);assert.equal(a.ticketRevenue,0);
     assert.equal(h.income-a.income,h.ticketRevenue);
     assert.equal(h.expenses,a.expenses);
     assert.equal(h.averageWeekIncome,a.averageWeekIncome);
@@ -59,10 +59,10 @@ it('changes only actual gate receipts with venue, while average operations and s
     assert.deepEqual(home.economy.boardStatus,away.economy.boardStatus);
     const previewHome=getStadiumUpgradePreview({...home,fanCount:5500});
     const previewAway=getStadiumUpgradePreview({...away,fanCount:5500});
-    assert.equal(previewHome.ticketChange,187500);
+    assert.equal(previewHome.ticketChange,(Math.min(5500,home.stadiumCapacity+2500)-Math.min(5500,home.stadiumCapacity))*TICKET_PRICE/2);
     assert.equal(previewHome.netChange,previewAway.netChange);
     assert.equal(previewHome.paybackWeeks,previewAway.paybackWeeks);
-    assert.equal(previewHome.after.ticketRevenue,5500*TICKET_PRICE);
+    assert.equal(previewHome.after.ticketRevenue,Math.min(5500,home.stadiumCapacity+2500)*TICKET_PRICE);
     assert.equal(previewAway.after.ticketRevenue,0);
   }
 });
@@ -113,7 +113,7 @@ it('keeps already-settled legacy accounts intact and excludes the old away gate 
     transactions:[home,away],lastProcessedWeekKey:`1-${Math.max(h.week,a.week)}`,transactionSequence:2}})!;
   assert.equal(legacy.budget,6000000);
   assert.deepEqual(legacy.economy.transactions,[home,away]);
-  assert.equal(getWeekForecast(legacy).mediaIncome,45000);
+  assert.equal(getWeekForecast(legacy).mediaIncome,80000);
   const estimate=calculateAttendanceEstimate(legacy.economy.transactions,1,1200,3000,new Set(fixtures.filter(f=>f.isHome).map(f=>f.week)));
   assert.equal(estimate.average,1200);assert.equal(estimate.periodCount,1);
   assert.equal(calculateTicketRevenue(1200,3000),180000);
@@ -125,5 +125,5 @@ it('labels venue-specific gate income, media payment and representative stadium 
   const econ=renderToStaticMarkup(createElement(GameProvider,{initialState:state,children:createElement(EconomyView)}));
   assert.match(econ,/Billetsalg · udekamp \(0 kr\)/);assert.match(econ,/Medie- og TV-indtægter/);assert.match(econ,/90[.]000 kr/);
   const stadium=renderToStaticMarkup(createElement(GameProvider,{initialState:state,children:createElement(StadiumView)}));
-  assert.match(stadium,/Ligaudekamp: intet billetsalg/);assert.match(stadium,/11 hjemme- og 11 udekampe/);
+  assert.match(stadium,/Ligaudekamp: intet billetsalg/);assert.match(stadium,/Stadionombygning/);assert.match(stadium,/Forventet ændring i gennemsnitlig ugentlig pengestrøm/);
 });

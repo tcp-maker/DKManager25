@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { getHeapSpaceStatistics, getHeapStatistics } from 'node:v8';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createNewClubGameState, GameProvider, getCurrentFixture, getCurrentWeekMatch, getCurrentCupRecord, getMatchTacticalSetup, getUpcomingCupFixture, loadGameState, MATCH_DURATION_MS, useGame, type GameState } from '../src/context/GameContext';
+import { createNewClubGameState, GameProvider, getCurrentFixture, getCurrentWeekMatch, getCurrentCupRecord, getMatchTacticalSetup, getUpcomingCupFixture, hasPlayableStartingLineup, loadGameState, MATCH_DURATION_MS, useGame, type GameState } from '../src/context/GameContext';
 import { LEAGUES, simulateDetailedMatch, type ScheduledMatch } from '../src/data/leagues';
 import { getRecommendedLineup } from '../src/components/MatchView';
 import { recommendLegacy442 } from './legacy-lineup';
@@ -32,6 +32,7 @@ import type { Player, PlayerPosition } from '../src/types/player';
 const profiles = {
   cautious: { target:11, reserve:3000000, coach:0, academy:0, facility:1, loan:false },
   balanced: { target:13, reserve:2000000, coach:2, academy:2, facility:2, loan:false },
+  balancedYouth: { target:14, reserve:500000, coach:0, academy:0, facility:1, loan:false },
   aggressive: { target:18, reserve:500000, coach:5, academy:5, facility:5, loan:true },
 } as const;
 type Strategy=keyof typeof profiles;
@@ -83,9 +84,10 @@ const capture=(state:GameState)=>{
 const price=(p:Player)=>p.askingPrice??p.value;
 const rank=(p:Player,strategy:Strategy)=>strategy==='cautious'
   ? (price(p)+22*estimateWeeklySalary(p))/Math.max(p.asi,1)
+  : strategy==='balancedYouth' ? (price(p)+11*estimateWeeklySalary(p))/Math.max(p.asi,1)**2 * (p.age>=35?12:p.age>=30?3:p.age<23?0.85:1)
   : strategy==='balanced' ? (price(p)+11*estimateWeeklySalary(p))/Math.max(p.asi,1)**2 : -p.asi;
 
-export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeasons=20,legacy442=false){
+export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeasons=20,legacy442=false,stadiumPolicy:'legacy'|'hold'|'expand'|'adapt'='legacy'){
   const careerMode=careerSeed!==undefined;
   const seedLabel=careerMode?`career-stress-v1:${careerSeed}`:'economic-stress-v1';
   const club=LEAGUES[division].teams[0],profile=profiles[strategy];
@@ -95,6 +97,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   let weeks=0,minCash=initial.budget,maxDebt=0,negativeWeeks=0,peakBytes=Buffer.byteLength(getSaved()),peakUtf16=getSaved().length*2,blocked=false;
   let loanTotal=0,interest=0,pokal=0,gate=0,operating=0,win=0,draw=0,loss=0;
   let lastSeason=0;
+  let finalMatchSquad: number | null = null;
   let cupPlayed=0,shootouts=0,penaltyKicks=0,academySignings=0,retired=0,reloads=0,formationEffect=0,styleEffect=0,expectedPoints=0,expected442=0;
   let rolePenaltySlots=0,totalSlots=0;
   const shapeCounts=Object.fromEntries(FORMATIONS.map(f=>[f,0])) as Record<Formation,number>;
@@ -117,23 +120,103 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       stadiumBookValue:state.economy.stadiumBookValue,squadValue:calculateSquadValue(state.squad.players)}).amount;
     if(available>0)action(()=>actions.takeLoan(available));
   };
-  const buy=(candidate:Player)=>{const result=action(()=>actions.addPlayer(candidate));return result===true;};
+  const economicDiagnosis=(reason:string)=>{
+    const forecast=getWeekForecast(state);
+    const players=Object.values(state.squad.players);
+    const market=Object.values(state.transferMarket);
+    const loanOffer=calculateLoanOffer({cash:state.budget,debt:state.economy.debt,
+      stadiumBookValue:state.economy.stadiumBookValue,squadValue:calculateSquadValue(state.squad.players)}).amount;
+    return {economicDiagnosis:true,reason,club:club.name,division,stadiumPolicy,strategy,
+      season:state.season,week:state.week,cash:state.budget,debt:state.economy.debt,
+      equity:forecast.equity,loanOffer,loansEnabledByTestProfile:profile.loan,
+      reserveTarget:profile.reserve,weeklyNet:forecast.net,
+      projectedCashAfterSettlement:forecast.cashAfterSettlement,
+      weeklySquadWages:players.reduce((sum,p)=>sum+estimateWeeklySalary(p),0),
+      squadSize:players.length,playersByPosition:Object.fromEntries(positions.map(pos=>
+        [pos,players.filter(p=>p.position===pos).length])),
+      playerAges:players.map(p=>({id:p.id,age:p.age,position:p.position})),
+      marketSize:market.length,affordableMarket:market.filter(p=>price(p)<=state.budget).length,
+      affordableUnder35:market.filter(p=>p.age<35&&price(p)<=state.budget).length,
+      affordableAge35Plus:market.filter(p=>p.age>=35&&price(p)<=state.budget).length,
+      minimumMarketPrice:market.length?Math.min(...market.map(price)):null,
+      affordableByPosition:Object.fromEntries(positions.map(pos=>
+        [pos,market.filter(p=>p.position===pos&&price(p)<=state.budget).length])),
+      activeSaveUtf16MiB:Math.round(getSaved().length*2/1048576*100)/100,
+      storageUtf16MiB:Math.round([...storage.values()].reduce((n,v)=>n+v.length*2,0)/1048576*100)/100,
+      quotaRejectedWrites,primaryQuotaFailures,archiveFootprint:archiveFootprint(state)};
+  };
+  // Comparison-only affordability policy: recurring wages must fit actual
+  // forecast income. This does not grant money or change gameplay rules.
+  const sustainablePurchase=(candidate:Player)=>{
+    if(strategy!=='balancedYouth'&&strategy!=='balanced')return true;
+    const forecast=getWeekForecast(state);
+    const wages=Object.values(state.squad.players).reduce((sum,p)=>sum+estimateWeeklySalary(p),0);
+    const projected=wages+estimateWeeklySalary(candidate);
+    if(forecast.averageWeekIncome>0&&projected<=forecast.averageWeekIncome*(0.70))return true;
+    // Emergency completion of a playable XI only: if the normal 70% wage
+    // ceiling is already exhausted, permit the cheapest viable replacement
+    // only when real cash can cover 26 weeks of projected operating losses.
+    // This is a test-manager decision, not a change to game economy rules.
+    const currentCount=Object.keys(state.squad.players).length;
+    if(currentCount>=11||candidate.age>=35)return false;
+    const weeklyDeficit=Math.max(0,estimateWeeklySalary(candidate)-forecast.net);
+    return state.budget-price(candidate)>=(profile.reserve)&&
+      state.budget-price(candidate)>=26*weeklyDeficit;
+  };
+  const buy=(candidate:Player)=>{
+    if(!sustainablePurchase(candidate))return false;
+    const result=action(()=>actions.addPlayer(candidate));return result===true;
+  };
   const fill=(target:number)=>{
     // Fill real position gaps before extra reserves. Young players limit
     // short-term retirement costs. Never credit money or modify player data.
-    const available=()=>Object.values(state.transferMarket).filter(p=>p.age<35&&price(p)<=state.budget)
-      .sort((a,b)=>rank(a,strategy)-rank(b,strategy)||a.id.localeCompare(b.id));
+    const squad=()=>Object.values(state.squad.players);
+    const count=(position:PlayerPosition)=>squad().filter(p=>p.position===position).length;
+    const missingRole=()=>positions.some(position=>count(position)<lineupTargets[position]);
+    const available=(emergency:boolean)=>Object.values(state.transferMarket)
+      .filter(p=>(emergency||p.age<35)&&price(p)<=state.budget&&sustainablePurchase(p))
+      // Youth comparison: establish an affordable playable XI before ranking
+      // players by quality. Avoid spending the initial budget on ten costly
+      // recruits and then being unable to afford the final required position.
+      .sort((a,b)=>(strategy==='balancedYouth'||strategy==='balanced')&&squad().length<11
+        ?price(a)-price(b)||estimateWeeklySalary(a)-estimateWeeklySalary(b)||a.id.localeCompare(b.id)
+        :rank(a,strategy)-rank(b,strategy)||a.id.localeCompare(b.id));
+    // A playable eleven requires positions as well as headcount. When a role is
+    // missing, do not stop at eleven or reject affordable veterans outright.
     for(const position of positions){
-      while(Object.values(state.squad.players).filter(p=>p.position===position).length<lineupTargets[position]&&Object.keys(state.squad.players).length<target){
-        const missing=Object.keys(state.squad.players).length<8;
-        const p=available().find(p=>p.position===position&&(missing||state.budget-price(p)>=profile.reserve));
+      while(count(position)<lineupTargets[position]&&squad().length<target){
+        const emergency=squad().length<11;
+        const p=available(emergency).find(p=>p.position===position&&
+          (emergency||state.budget-price(p)>=profile.reserve));
         if(!p||!buy(p))break;
       }
     }
-    while(Object.keys(state.squad.players).length<target){
-      const size=Object.keys(state.squad.players).length;
-      const p=available().find(p=>size<8||state.budget-price(p)>=profile.reserve);
+    while(squad().length<target){
+      const emergency=squad().length<11;
+      const p=available(emergency).find(p=>emergency||state.budget-price(p)>=profile.reserve);
       if(!p||!buy(p))break;
+    }
+    // AP3 R1/R2 candidate fix: balanced uses sustainable youth recruitment.
+    // The youth comparison strategy screens each affordable candidate for
+    // recurring wages before ranking; a rejected expensive candidate must
+    // never prevent trying a cheaper sustainable player.
+    if(strategy==='balancedYouth'||strategy==='balanced'){
+      const veterans=squad().filter(p=>p.age>=35).length;
+      const desired=Math.min(20,Math.max(profile.target,profile.target+Math.min(veterans,6)));
+      while(squad().length<desired){
+        const p=available(false).find(p=>p.age<30&&state.budget-price(p)>=profile.reserve);
+        if(!p||!buy(p))break;
+      }
+      if(division===3)console.log(JSON.stringify({lifecycleRecruitment:true,season:state.season,
+        squadSize:squad().length,veterans,desired,cash:state.budget,reserve:profile.reserve}));
+    }
+    // Preserve an explicit diagnostic for affordable but unfilled positions.
+    if(squad().length>=11&&missingRole()&&state.budget>0&&target>=11){
+      const gaps=Object.fromEntries(positions.map(position=>[position,
+        Math.max(0,lineupTargets[position]-count(position))]));
+      if(Object.values(gaps).some(Boolean))
+        console.log(JSON.stringify({lineupPositionGaps:true,club:club.name,season:state.season,
+          week:state.week,stadiumPolicy,gaps,squadSize:squad().length}));
     }
   };
   const prepareMatch=(fixture:ScheduledMatch)=>{
@@ -194,7 +277,11 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     Date.now=()=>now;
     Math.random=seededRandom(`${seedLabel}:${club.id}:${state.season}:${fixture.id}`);
     try{
-      assert.equal(action(()=>actions.startMatch(fixture.id)),true);
+      // Diagnose the rejected kickoff without relaxing gameplay rules.
+      const playable=hasPlayableStartingLineup(state);
+      const starters=state.startingLineup.filter(id=>id&&state.squad.players[id]);
+      assert.ok(playable,`unplayable lineup before kickoff: club=${club.name} division=${division} season=${state.season} week=${state.week} cup=${isCup} squad=${Object.keys(state.squad.players).length} starters=${starters.length} formation=${state.formation} cash=${state.budget} fixture=${fixture.id}`);
+      assert.equal(action(()=>actions.startMatch(fixture.id)),true,`kickoff rejected despite playable lineup: club=${club.name} division=${division} season=${state.season} week=${state.week} cup=${isCup} fixture=${fixture.id}`);
       const pending=state.pendingMatch!;
       const record=pending.records.find(r=>r.isUserMatch)!;
       assert.deepEqual(record.tactics,setup.snapshot);
@@ -305,7 +392,38 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
         if(Object.keys(state.squad.players).length>=profile.target)break;
         if(action(()=>actions.signAcademyPlayer(candidate.player.id))===null)academySignings++;
       }
+      // AP3-U2 diagnostics: distinguish manager purchasing decisions from
+      // underlying retirement, market affordability and cash constraints.
+      if(division===3)console.log(JSON.stringify({rosterAudit:true,phase:'before-fill',
+        club:club.name,season:state.season,strategy,stadiumPolicy,
+        cash:state.budget,squadSize:Object.keys(state.squad.players).length,
+        squadByPosition:Object.fromEntries(positions.map(pos=>[pos,Object.values(state.squad.players).filter(p=>p.position===pos).length])),
+        marketMinPrice:Math.min(...Object.values(state.transferMarket).map(price)),
+        affordablePlayers:Object.values(state.transferMarket).filter(p=>price(p)<=state.budget).length}));
+      if(division===3){
+        const market=Object.values(state.transferMarket);
+        const snapshot=Object.values(state.squad.players);
+        const affordable=market.filter(p=>price(p)<=state.budget);
+        console.log(JSON.stringify({rootCauseAudit:true,phase:'pre-recruitment',
+          season:state.season,stadiumPolicy,strategy,cash:state.budget,
+          squadAges:snapshot.map(p=>({age:p.age,position:p.position,asi:p.asi,
+            value:p.value,weeklySalary:estimateWeeklySalary(p)})),
+          marketByAge:{under30:market.filter(p=>p.age<30).length,
+            age30to34:market.filter(p=>p.age>=30&&p.age<35).length,
+            age35plus:market.filter(p=>p.age>=35).length},
+          affordableByAge:{under30:affordable.filter(p=>p.age<30).length,
+            age30to34:affordable.filter(p=>p.age>=30&&p.age<35).length,
+            age35plus:affordable.filter(p=>p.age>=35).length},
+          cheapestByAge:Object.fromEntries(['under30','age30to34','age35plus'].map((bucket,i)=>{
+            const eligible=market.filter(p=>i===0?p.age<30:i===1?p.age>=30&&p.age<35:p.age>=35);
+            return [bucket,eligible.length?Math.min(...eligible.map(price)):null];
+          }))}));
+      }
       fill(profile.target);
+      if(division===3)console.log(JSON.stringify({rosterAudit:true,phase:'after-fill',
+        club:club.name,season:state.season,strategy,stadiumPolicy,
+        cash:state.budget,squadSize:Object.keys(state.squad.players).length,
+        squadByPosition:Object.fromEntries(positions.map(pos=>[pos,Object.values(state.squad.players).filter(p=>p.position===pos).length]))}));
       action(()=>actions.setCoachLevel(profile.coach));
       action(()=>actions.setAcademyLevel(profile.academy));
       for(const [which,costs] of [['training',TRAINING_FACILITY_COSTS],['medical',MEDICAL_FACILITY_COSTS]] as const){
@@ -316,17 +434,54 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
           action(()=>which==='training'?actions.upgradeTrainingFacility():actions.upgradeMedicalFacility());
         }
       }
-      const preview=getStadiumUpgradePreview(state);
-      if(state.budget-STADIUM_UPGRADE_COST>=profile.reserve&&
-        (strategy==='aggressive'&&state.stadiumCapacity<5500||state.fanCount>=state.stadiumCapacity&&preview.paybackWeeks!==null&&preview.paybackWeeks<=44)){
-        actions=capture(state);action(()=>actions.upgradeStadium());
+      // AP3-U2: compare stadium decisions under identical career seeds.
+      // 'legacy' preserves the existing AP2/AP3 career regression behavior.
+      if(stadiumPolicy==='legacy'){
+        const preview=getStadiumUpgradePreview(state);
+        if(state.budget-STADIUM_UPGRADE_COST>=profile.reserve&&
+          (strategy==='aggressive'&&state.stadiumCapacity<5500||state.fanCount>=state.stadiumCapacity&&preview.paybackWeeks!==null&&preview.paybackWeeks<=44)){
+          actions=capture(state);action(()=>actions.upgradeStadium());
+        }
+      }else if(stadiumPolicy!=='hold'){
+        const demand=state.fanCount;
+        const capacity=state.stadiumCapacity;
+        // Adapt: reduce surplus capacity when demand falls below half the seats.
+        // Never sell seats for cash; the real action posts demolition and write-down.
+        if(stadiumPolicy==='adapt'&&capacity-demand>=1000&&demand<capacity/2&&capacity>1000){
+          const seats=([2500,2000,1500,1000,500] as const).find(step=>
+            capacity-step>=Math.max(500,demand+500)&&state.budget-step*100>=profile.reserve);
+          if(seats){actions=capture(state);assert.equal(action(()=>actions.changeStadium('reduce',seats)),null);}
+        }else if(demand>capacity&&state.budget-500000>=profile.reserve){
+          actions=capture(state);assert.equal(action(()=>actions.changeStadium('expand',500)),null);
+        }
       }
     }
     if(isGameOver(state))break;
-    if(Object.keys(state.squad.players).length<8){
-      if(profile.loan&&state.economy.lastLoanWeekKey!==key)loan();
+    // A real match needs eleven players, not eight. Try legal market purchases
+    // before kickoff without gifting cash, players, or relaxing the match rules.
+    if(Object.keys(state.squad.players).length<11){
+      // Emergency liquidity is a legal in-game loan, not a simulator cash injection.
+      // All profiles may use it only to avoid an unplayable squad.
+      if(state.economy.lastLoanWeekKey!==key && (profile.loan||state.budget<Math.min(...Object.values(state.transferMarket).map(price))))loan();
       fill(11);
-      if(Object.keys(state.squad.players).length<8){blocked=true;break;}
+      if(Object.keys(state.squad.players).length<11){
+        console.log(JSON.stringify(economicDiagnosis('roster-shortage')));
+        const market=Object.values(state.transferMarket);
+        console.log(JSON.stringify({
+          rosterBlock:true,club:club.name,division,stadiumPolicy,strategy,season,week,
+          squadSize:Object.keys(state.squad.players).length,cash:state.budget,
+          reserve:profile.reserve,marketSize:market.length,
+          affordableMarket:market.filter(p=>price(p)<=state.budget).length,
+          affordableByPosition:Object.fromEntries(positions.map(position=>[
+            position,market.filter(p=>p.position===position&&price(p)<=state.budget).length,
+          ])),
+          missingByPosition:Object.fromEntries(positions.map(position=>[
+            position,Math.max(0,lineupTargets[position]-Object.values(state.squad.players).filter(p=>p.position===position).length),
+          ])),
+        }));
+        blocked=true;
+        break;
+      }
     }
     if(!careerMode)action(()=>actions.setStartingLineup(legacy442?recommendLegacy442(Object.values(state.squad.players)):getRecommendedLineup(Object.values(state.squad.players))));
     const fixture=getCurrentFixture(state)!;
@@ -335,6 +490,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     if(difference>0)win++;else if(difference===0)draw++;else loss++;
     const cup=getUpcomingCupFixture(state);
     if(cup)play(cup,true);
+    if(season===maxSeasons && week===22) finalMatchSquad=Object.keys(state.squad.players).length;
     const forecast=getWeekForecast(state);
     const oldIds=Object.keys(state.squad.players);
     const sequence=state.economy.transactionSequence, openingDebt=state.economy.debt;
@@ -357,6 +513,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     weeks++;minCash=Math.min(minCash,state.budget);maxDebt=Math.max(maxDebt,state.economy.debt);
     if(state.budget<0)negativeWeeks++;
     peakBytes=Math.max(peakBytes,Buffer.byteLength(getSaved()));peakUtf16=Math.max(peakUtf16,getSaved().length*2);
+    if(week===22 && [1,5,10,15,20].includes(season)) console.log(JSON.stringify(economicDiagnosis('season-checkpoint')));
     if(week===22||isGameOver(state)){
       retired+=oldIds.filter(id=>!state.squad.players[id]).length;
       assert.equal(new Set(Object.values(state.leagueMembership).flat()).size,48);
@@ -368,6 +525,8 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
         assert.equal(state.leagueMatches.filter(r=>r.season===season&&r.isUserMatch).length,22);
         assert.equal(state.cupSeasons.find(cup=>cup.season===season)?.matches.length,47);
       }
+      // Retirement can reduce the squad after the last match. Once the career
+      // is complete, the game correctly forbids further transfers.
       const account=getAccountingEntries(state.economy);
       assert.equal(initial.budget+account.reduce((sum,t)=>sum+(t.type==='income'?t.amount:-t.amount),0),state.budget,
         `lifetime reconciles ${club.name} ${strategy} ${key}`);
@@ -384,8 +543,8 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   assert.equal(loanTotal-sum('loan_repayment'),state.economy.debt);
   const lastSeasonSummary=calculateSeasonSummary(account,state.season);
   return {club:club.name,division:LEAGUES[division].name,strategy,status:state.economy.isBankrupt?'bankrupt':isCareerComplete(state)?'complete':blocked?'blocked':state.season>maxSeasons?'partial':'other',
-    economicCheckpoints,
-    weeks,season:state.season,finalDivision:state.selectedClub?.league,cash:state.budget,minCash,maxDebt,negativeWeeks,
+    economicCheckpoints,stadiumPolicy,
+    weeks,season:state.season,finalMatchSquad,finalDivision:state.selectedClub?.league,cash:state.budget,minCash,maxDebt,negativeWeeks,
     finalDebt:state.economy.debt,equity:summary.equity,loanTotal,interest,pokal,gate,operating,win,draw,loss,
     fans:state.fanCount,stadium:state.stadiumCapacity,players:Object.keys(state.squad.players).length,
     lastSeasonNet:lastSeasonSummary.net,transactions:state.economy.transactionSequence,archivedWeeks:state.economy.archivedWeeks.length,
@@ -402,12 +561,22 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
 const divisionArg=process.argv[2],strategyArg=process.argv[3],careerSeed=process.argv[4],maxSeasons=process.argv[5]===undefined?20:Number(process.argv[5]);
 assert.ok(Number.isInteger(maxSeasons)&&maxSeasons>=1&&maxSeasons<=20);
 const legacy442=process.argv[6]==='legacy442';
-assert.ok(process.argv[6]===undefined||legacy442);
+const stadiumPolicy=process.argv[7]??'legacy';
+assert.ok(['legacy','hold','expand','adapt'].includes(stadiumPolicy));
+assert.ok(process.argv[6]===undefined||legacy442||process.argv[6]==='nolegacy');
 const divisions=divisionArg===undefined?[0,1,2,3]:[Number(divisionArg)];
 const strategies=strategyArg===undefined?Object.keys(profiles) as Strategy[]:[strategyArg as Strategy];
 for(const division of divisions)for(const strategy of strategies){
   assert.ok(LEAGUES[division]&&profiles[strategy]);
-  console.log(JSON.stringify({result:run(division,strategy,careerSeed,maxSeasons,legacy442)}));
+  const result=run(division,strategy,careerSeed,maxSeasons,legacy442,stadiumPolicy as 'legacy'|'hold'|'expand'|'adapt');
+  console.log(JSON.stringify({result}));
+  // An incomplete career is a failed dynamic balance scenario, not a green test.
+  if(stadiumPolicy!=='legacy'){
+    assert.equal(result.status,'complete',`career must complete: ${result.club}, division ${division}, stadium ${stadiumPolicy}, status ${result.status}, season ${result.season}`);
+    assert.ok(result.finalMatchSquad!==null && result.finalMatchSquad>=11,`unplayable squad before final match: ${result.club}, division ${division}, stadium ${stadiumPolicy}, players ${result.finalMatchSquad}`);
+    assert.equal(result.primaryQuotaFailures,0,`primary save exceeded storage quota: ${result.club}, division ${division}, stadium ${stadiumPolicy}, failures ${result.primaryQuotaFailures}`);
+    assert.equal(result.quotaRejectedWrites,0,`storage quota rejected backup/history writes: ${result.club}, division ${division}, stadium ${stadiumPolicy}, failures ${result.quotaRejectedWrites}`);
+  }
 }
 
 // AP3 regression: exercise real browser save, automatic history, explicit snapshot,

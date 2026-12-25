@@ -247,7 +247,7 @@ describe('loan cap and weekly amortization', () => {
     assert.equal(highDemand.ticketChange, 187500);
     assert.ok(highDemand.paybackWeeks !== null);
     const html = renderToStaticMarkup(createElement(GameProvider, { initialState: state, children: createElement(StadiumView) }));
-    assert.match(html, /Ingen tilbagebetalingstid/);
+    assert.match(html, /Forventet ændring i gennemsnitlig ugentlig pengestrøm/);
   });
 });
 

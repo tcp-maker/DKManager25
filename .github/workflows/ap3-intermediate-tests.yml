@@ -1,0 +1,50 @@
+name: AP3 M1 and T1-T4 diagnostic intermediate tests
+
+on:
+  push:
+    branches:
+      - test/ap3-r3-isolated-audit
+    paths:
+      - '.github/workflows/ap3-intermediate-tests.yml'
+      - 'scripts/ap3-intermediate-diagnostics.cjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic:
+    name: ${{ matrix.phase }} - FC Helsingor balanced
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [M1, T1, T2, T3, T4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Deterministic 5/10/20 season replay
+        shell: bash
+        run: |
+          set -uo pipefail
+          failed=0
+          for seasons in 5 10 20; do
+            echo "::group::${{ matrix.phase }} / division 3 / balanced / ${seasons} seasons"
+            NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts 3 balanced ap3-audit "$seasons" > "ap3-${seasons}.log" 2>&1
+            code=$?
+            node scripts/ap3-intermediate-diagnostics.cjs "${{ matrix.phase }}" "ap3-${seasons}.log" "$seasons" "$code" || failed=1
+            echo "::endgroup::"
+          done
+          exit "$failed"
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ap3-intermediate-${{ matrix.phase }}
+          path: ap3-*.log
+          if-no-files-found: warn

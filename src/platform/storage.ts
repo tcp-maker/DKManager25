@@ -8,6 +8,17 @@ const HISTORY_KEY = `${STORAGE_KEY}_history_v1`;
 // Keep at most three uncompressed historical career snapshots; older entries rotate out.
 const HISTORY_LIMIT = 3;
 const HISTORY_INTERVAL_MS = 24 * 60 * 60 * 1000;
+// Conservative browser-localStorage budget used only to avoid optional writes
+// that would crowd out the active career. Actual quota exceptions remain handled.
+const BROWSER_STORAGE_BUDGET_BYTES = 5 * 1024 * 1024;
+const fitsBrowserBudget = (key: string, value: string): boolean => {
+  if (isNativePlatform()) return true;
+  const keys = [STORAGE_KEY, BACKUP_KEY, HISTORY_KEY];
+  const occupied = keys.reduce((total, existingKey) =>
+    total + (existingKey === key ? 0 : (localStorage.getItem(existingKey)?.length ?? 0) * 2), 0);
+  return occupied + value.length * 2 <= BROWSER_STORAGE_BUDGET_BYTES;
+};
+
 // A quota rejection disables automatic history writes for this session.
 // Explicit snapshots still attempt a write and report any failure.
 let automaticHistoryQuotaFull = false;
@@ -50,7 +61,9 @@ const appendBrowserHistory = (raw: string): void => {
     if (history.length && now - Date.parse(history[0].createdAt) < HISTORY_INTERVAL_MS) return;
     if (decodeStoredSave(raw, 'browser').status !== 'valid') throw new Error('Ugyldig spilfil');
     const item: HistoryItem = { id: `${now}-${Math.random().toString(36).slice(2, 8)}`, createdAt: new Date(now).toISOString(), raw };
-    localStorage.setItem(HISTORY_KEY, JSON.stringify([item, ...history].slice(0, HISTORY_LIMIT)));
+    const historyValue = JSON.stringify([item, ...history].slice(0, HISTORY_LIMIT));
+    if (!fitsBrowserBudget(HISTORY_KEY, historyValue)) { automaticHistoryQuotaFull = true; return; }
+    localStorage.setItem(HISTORY_KEY, historyValue);
   } catch (error) {
     if (isQuotaError(error)) {
       automaticHistoryQuotaFull = true;
@@ -196,8 +209,14 @@ export const saveStoredGameState = (state: unknown): Promise<void> => {
       const previous = localStorage.getItem(STORAGE_KEY);
       // Backups are best-effort; never let a backup quota error block the active career.
       if (previous !== null && decodeStoredSave(previous, 'browser').status === 'valid') {
-        try { localStorage.setItem(BACKUP_KEY, previous); }
+        try { if (fitsBrowserBudget(BACKUP_KEY, previous)) localStorage.setItem(BACKUP_KEY, previous); }
         catch (error) { console.warn('Sikkerhedskopi kunne ikke gemmes', error); }
+      }
+      // Evict optional copies before a predictable quota rejection.
+      if (!fitsBrowserBudget(STORAGE_KEY, serializedState)) {
+        localStorage.removeItem(HISTORY_KEY);
+        automaticHistoryQuotaFull = true;
+        if (!fitsBrowserBudget(STORAGE_KEY, serializedState)) localStorage.removeItem(BACKUP_KEY);
       }
       try {
         localStorage.setItem(STORAGE_KEY, serializedState);

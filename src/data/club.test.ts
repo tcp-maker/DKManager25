@@ -236,7 +236,7 @@ describe('club/squad presentation with an existing saved squad', () => {
     const clubMarkup = renderSaved(ClubView);
     const stadiumMarkup = renderSaved(StadiumView);
     assert.match(clubMarkup, /Klubfaciliteter/);
-    assert.match(stadiumMarkup, /Stadion Udvidelse/);
+    assert.match(stadiumMarkup, /Stadionombygning/);
     assert.doesNotMatch(stadiumMarkup, /Træningsanlæg|Medicinsk anlæg|Facilitets Standard/);
   });
 
