@@ -483,7 +483,25 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
         assert.equal(state.leagueMatches.filter(r=>r.season===season&&r.isUserMatch).length,22);
         assert.equal(state.cupSeasons.find(cup=>cup.season===season)?.matches.length,47);
       }
-      const account=getAccountingEntries(state.economy);
+      // A 20-season run may end immediately after the final season rollover.
+  // Retirement is applied at that boundary, while the normal manager
+  // recruitment happens at the *start* of the next loop iteration.
+  // Verify a legal, affordable replacement squad before judging the final
+  // snapshot; never create players, change prices, or inject money.
+  if(stadiumPolicy!=='legacy' && !blocked && !state.economy.isBankrupt && state.season>maxSeasons){
+    const before=Object.values(state.squad.players);
+    const cashBefore=state.budget;
+    if(before.length<11 && state.economy.debt===0 &&
+       state.budget<Math.min(...Object.values(state.transferMarket).map(price)))loan();
+    fill(profile.target);
+    const after=Object.values(state.squad.players);
+    console.log(JSON.stringify({finalRolloverRecruitment:true,division,stadiumPolicy,strategy,
+      season:state.season,playersBefore:before.length,playersAfter:after.length,
+      cashBefore,cashAfter:state.budget,
+      positionsAfter:Object.fromEntries(positions.map(pos=>[pos,after.filter(p=>p.position===pos).length])),
+      affordableMarket:Object.values(state.transferMarket).filter(p=>price(p)<=state.budget).length}));
+  }
+  const account=getAccountingEntries(state.economy);
       assert.equal(initial.budget+account.reduce((sum,t)=>sum+(t.type==='income'?t.amount:-t.amount),0),state.budget,
         `lifetime reconciles ${club.name} ${strategy} ${key}`);
       assert.equal(state.economy.historyIncompleteThroughSeason,0);
