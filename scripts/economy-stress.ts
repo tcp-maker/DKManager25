@@ -148,11 +148,11 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   // Comparison-only affordability policy: recurring wages must fit actual
   // forecast income. This does not grant money or change gameplay rules.
   const sustainablePurchase=(candidate:Player)=>{
-    if(strategy!=='balancedYouth'&&!(strategy==='balanced'&&stadiumPolicy!=='legacy'))return true;
+    if(strategy!=='balancedYouth'&&strategy!=='balanced')return true;
     const forecast=getWeekForecast(state);
     const wages=Object.values(state.squad.players).reduce((sum,p)=>sum+estimateWeeklySalary(p),0);
     const projected=wages+estimateWeeklySalary(candidate);
-    if(forecast.averageWeekIncome>0&&projected<=forecast.averageWeekIncome*(strategy==='balanced'?0.75:0.70))return true;
+    if(forecast.averageWeekIncome>0&&projected<=forecast.averageWeekIncome*(0.70))return true;
     // Emergency completion of a playable XI only: if the normal 70% wage
     // ceiling is already exhausted, permit the cheapest viable replacement
     // only when real cash can cover 26 weeks of projected operating losses.
@@ -160,7 +160,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     const currentCount=Object.keys(state.squad.players).length;
     if(currentCount>=11||candidate.age>=35)return false;
     const weeklyDeficit=Math.max(0,estimateWeeklySalary(candidate)-forecast.net);
-    return state.budget-price(candidate)>=(strategy==='balanced'?500000:profile.reserve)&&
+    return state.budget-price(candidate)>=(profile.reserve)&&
       state.budget-price(candidate)>=26*weeklyDeficit;
   };
   const buy=(candidate:Player)=>{
@@ -178,7 +178,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       // Youth comparison: establish an affordable playable XI before ranking
       // players by quality. Avoid spending the initial budget on ten costly
       // recruits and then being unable to afford the final required position.
-      .sort((a,b)=>(strategy==='balancedYouth'||strategy==='balanced'&&stadiumPolicy!=='legacy')&&squad().length<11
+      .sort((a,b)=>(strategy==='balancedYouth'||strategy==='balanced')&&squad().length<11
         ?price(a)-price(b)||estimateWeeklySalary(a)-estimateWeeklySalary(b)||a.id.localeCompare(b.id)
         :rank(a,strategy)-rank(b,strategy)||a.id.localeCompare(b.id));
     // A playable eleven requires positions as well as headcount. When a role is
@@ -196,11 +196,11 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       const p=available(emergency).find(p=>emergency||state.budget-price(p)>=profile.reserve);
       if(!p||!buy(p))break;
     }
-    // Keep the original balanced strategy unchanged as the control group.
+    // AP3 R1/R2 candidate fix: balanced uses sustainable youth recruitment.
     // The youth comparison strategy screens each affordable candidate for
     // recurring wages before ranking; a rejected expensive candidate must
     // never prevent trying a cheaper sustainable player.
-    if(strategy==='balancedYouth'){
+    if(strategy==='balancedYouth'||strategy==='balanced'){
       const veterans=squad().filter(p=>p.age>=35).length;
       const desired=Math.min(20,Math.max(profile.target,profile.target+Math.min(veterans,6)));
       while(squad().length<desired){
