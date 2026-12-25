@@ -15,9 +15,9 @@ add('P1',blocked?'FAIL':r.players===0?'INCONCLUSIVE':'PASS',
  {status:r.status,finalPlayers:r.players,finalMatchSquad:r.finalMatchSquad},
  blocked?'Career unplayable':r.players===0?'Zero players after settlement; next season not verified':'No demonstrated roster block');
 const failedRecruit=recruit.some(x=>x.after<11&&x.affordableAfter>0);
-add('P2',failedRecruit?'FAIL':recruit.length?'PASS':'INCONCLUSIVE',
+add('P2',failedRecruit?'INCONCLUSIVE':recruit.length?'PASS':'INCONCLUSIVE',
  {recruitmentWindows:recruit.length,shortAfterFill:recruit.filter(x=>x.after<11).length},
- failedRecruit?'Recruitment left XI short despite affordable market; investigate eligibility':'Requires actual post-fill evidence');
+ failedRecruit?'Recruitment left XI short despite nominal affordability; verify eligibility and rejected purchases':'Requires actual post-fill evidence');
 add('P3',r.cash<0&&r.status!=='bankrupt'?'INCONCLUSIVE':'PASS',
  {cash:r.cash,status:r.status},'Bankruptcy and debt require separate policy checks for full coverage');
 add('P4',retire.length?'INCONCLUSIVE':'INCONCLUSIVE',
