@@ -104,10 +104,13 @@ jobs:
             exit "$code"
           fi
           node scripts/ap3-season-boundary-check.cjs ap3-p1-p4-six-seasons.log
+          node scripts/ap3-sequential-p-tests.cjs ap3-p1-p4-six-seasons.log
       - name: Preserve season-boundary evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ap3-p1-p4-season-boundary
-          path: ap3-p1-p4-six-seasons.log
+          path: |
+            ap3-p1-p4-six-seasons.log
+            ap3-p1-p10-results.json
           if-no-files-found: warn
