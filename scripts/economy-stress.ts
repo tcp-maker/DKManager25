@@ -528,7 +528,8 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   // recruitment happens at the *start* of the next loop iteration.
   // Verify a legal, affordable replacement squad before judging the final
   // snapshot; never create players, change prices, or inject money.
-  if(stadiumPolicy!=='legacy' && !blocked && !state.economy.isBankrupt && state.season>maxSeasons){
+  if(stadiumPolicy!=='legacy' && !blocked && !state.economy.isBankrupt &&
+      (state.season>maxSeasons || (season===maxSeasons && week===22))){
     const before=Object.values(state.squad.players);
     const cashBefore=state.budget;
     if(before.length<11 && state.economy.debt===0 &&
