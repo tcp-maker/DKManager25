@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - test/ap3-economy-scenarios
+      - test/ap3-final-remediation-qa
   workflow_dispatch:
 
 permissions:
