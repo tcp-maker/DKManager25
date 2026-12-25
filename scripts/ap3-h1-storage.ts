@@ -205,7 +205,12 @@ await check('H1-T5d: physical 5 MiB UTF-16 boundary under/at/over with byte jour
   const base={...state(91),payload:''};
   const overhead=encodeGameSave(base).length*2;
   assert.ok(overhead<limit && overhead%2===0);
-  const exactChars=(limit-overhead)/2;
+  // Derive the target using the actual codec, which can switch formats for large saves.
+  const probeChars=Math.floor((limit-overhead)/2);
+  const probeBytes=encodeGameSave({...base,payload:'x'.repeat(probeChars)}).length*2;
+  const exactChars=probeChars+(limit-probeBytes)/2;
+  assert.ok(Number.isInteger(exactChars) && exactChars>0);
+  assert.equal(encodeGameSave({...base,payload:'x'.repeat(exactChars)}).length*2,limit);
   const journal: Array<{case:string;before:number;after:number;rejected:number;activeBytes:number}> = [];
   for(const [label,delta,shouldPass] of [['under',-1,true],['at',0,true],['over',1,false]] as const){
     await deleteStoredGameState();quota=limit;
