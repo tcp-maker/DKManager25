@@ -164,7 +164,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     const count=(position:PlayerPosition)=>squad().filter(p=>p.position===position).length;
     const missingRole=()=>positions.some(position=>count(position)<lineupTargets[position]);
     const available=(emergency:boolean)=>Object.values(state.transferMarket)
-      .filter(p=>(emergency||p.age<35)&&price(p)<=state.budget)
+      .filter(p=>(emergency||p.age<35)&&price(p)<=state.budget&&sustainablePurchase(p))
       .sort((a,b)=>rank(a,strategy)-rank(b,strategy)||a.id.localeCompare(b.id));
     // A playable eleven requires positions as well as headcount. When a role is
     // missing, do not stop at eleven or reject affordable veterans outright.
@@ -181,9 +181,10 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       const p=available(emergency).find(p=>emergency||state.budget-price(p)>=profile.reserve);
       if(!p||!buy(p))break;
     }
-    // Comparison-only lifecycle policy: recruit younger replacements before
-    // veteran retirement, rather than waiting until the squad falls below 11.
-    // Keep an upper bound of 20; do not force spending below the cash reserve.
+    // Keep the original balanced strategy unchanged as the control group.
+    // The youth comparison strategy screens each affordable candidate for
+    // recurring wages before ranking; a rejected expensive candidate must
+    // never prevent trying a cheaper sustainable player.
     if(strategy==='balancedYouth'){
       const veterans=squad().filter(p=>p.age>=35).length;
       const desired=Math.min(20,Math.max(profile.target,profile.target+Math.min(veterans,6)));
