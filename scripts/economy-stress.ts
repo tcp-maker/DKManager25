@@ -394,13 +394,13 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       }
       // AP3-U2 diagnostics: distinguish manager purchasing decisions from
       // underlying retirement, market affordability and cash constraints.
-      if(division===3)console.log(JSON.stringify({rosterAudit:true,phase:'before-fill',
+      if(true)console.log(JSON.stringify({rosterAudit:true,phase:'before-fill',
         club:club.name,season:state.season,strategy,stadiumPolicy,
         cash:state.budget,squadSize:Object.keys(state.squad.players).length,
         squadByPosition:Object.fromEntries(positions.map(pos=>[pos,Object.values(state.squad.players).filter(p=>p.position===pos).length])),
         marketMinPrice:Math.min(...Object.values(state.transferMarket).map(price)),
         affordablePlayers:Object.values(state.transferMarket).filter(p=>price(p)<=state.budget).length}));
-      if(division===3){
+      if(true){
         const market=Object.values(state.transferMarket);
         const snapshot=Object.values(state.squad.players);
         const affordable=market.filter(p=>price(p)<=state.budget);
@@ -419,8 +419,13 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
             return [bucket,eligible.length?Math.min(...eligible.map(price)):null];
           }))}));
       }
+      const recruitmentOpening={squad:Object.keys(state.squad.players).length,cash:state.budget};
       fill(profile.target);
-      if(division===3)console.log(JSON.stringify({rosterAudit:true,phase:'after-fill',
+      console.log(JSON.stringify({recruitmentOutcome:true,club:club.name,division,season:state.season,strategy,
+        before:recruitmentOpening.squad,after:Object.keys(state.squad.players).length,
+        cashBefore:recruitmentOpening.cash,cashAfter:state.budget,
+        affordableAfter:Object.values(state.transferMarket).filter(p=>price(p)<=state.budget).length}));
+      if(true)console.log(JSON.stringify({rosterAudit:true,phase:'after-fill',
         club:club.name,season:state.season,strategy,stadiumPolicy,
         cash:state.budget,squadSize:Object.keys(state.squad.players).length,
         squadByPosition:Object.fromEntries(positions.map(pos=>[pos,Object.values(state.squad.players).filter(p=>p.position===pos).length]))}));
@@ -515,7 +520,12 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     peakBytes=Math.max(peakBytes,Buffer.byteLength(getSaved()));peakUtf16=Math.max(peakUtf16,getSaved().length*2);
     if(week===22 && [1,5,10,15,20].includes(season)) console.log(JSON.stringify(economicDiagnosis('season-checkpoint')));
     if(week===22||isGameOver(state)){
-      retired+=oldIds.filter(id=>!state.squad.players[id]).length;
+      const retiredThisSettlement=oldIds.filter(id=>!state.squad.players[id]).length;
+      retired+=retiredThisSettlement;
+      if(retiredThisSettlement>0||Object.keys(state.squad.players).length<11)
+        console.log(JSON.stringify({retirementAudit:true,club:club.name,division,strategy,
+          season,week,before:oldIds.length,after:Object.keys(state.squad.players).length,
+          retired:retiredThisSettlement,cash:state.budget}));
       assert.equal(new Set(Object.values(state.leagueMembership).flat()).size,48);
       assert.ok(Object.values(state.leagueMembership).every(ids=>ids.length===12));
       const archive=state.seasonHistory.find(entry=>entry.season===season);
