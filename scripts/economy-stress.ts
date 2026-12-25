@@ -165,7 +165,12 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     const missingRole=()=>positions.some(position=>count(position)<lineupTargets[position]);
     const available=(emergency:boolean)=>Object.values(state.transferMarket)
       .filter(p=>(emergency||p.age<35)&&price(p)<=state.budget&&sustainablePurchase(p))
-      .sort((a,b)=>rank(a,strategy)-rank(b,strategy)||a.id.localeCompare(b.id));
+      // Youth comparison: establish an affordable playable XI before ranking
+      // players by quality. Avoid spending the initial budget on ten costly
+      // recruits and then being unable to afford the final required position.
+      .sort((a,b)=>strategy==='balancedYouth'&&squad().length<11
+        ?price(a)-price(b)||estimateWeeklySalary(a)-estimateWeeklySalary(b)||a.id.localeCompare(b.id)
+        :rank(a,strategy)-rank(b,strategy)||a.id.localeCompare(b.id));
     // A playable eleven requires positions as well as headcount. When a role is
     // missing, do not stop at eleven or reject affordable veterans outright.
     for(const position of positions){
