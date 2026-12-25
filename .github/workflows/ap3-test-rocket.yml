@@ -1,0 +1,68 @@
+name: AP3 Testraket – T1 og diagnostisk T2
+
+on:
+  push:
+    branches:
+      - test/ap3-multiproblem-diagnostics
+    paths:
+      - 'scripts/ap3-multiproblem-check.cjs'
+      - '.github/workflows/ap3-test-rocket.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  t1-classifier:
+    name: T1 – verify diagnostic gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic positive, critical, bankruptcy and malformed cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ap3-rocket
+          printf '%s\n' '{"result":{"club":"Test","division":"Test","strategy":"cautious","status":"complete","finalMatchSquad":11,"players":13,"cash":100000,"economicCheckpoints":[]}}' > /tmp/ap3-rocket/healthy.log
+          printf '%s\n' '{"result":{"club":"Test","division":"Test","strategy":"cautious","status":"complete","finalMatchSquad":11,"players":0,"cash":100000,"economicCheckpoints":[]}}' > /tmp/ap3-rocket/empty-roster.log
+          printf '%s\n' '{"result":{"club":"Test","division":"Test","strategy":"aggressive","status":"bankrupt","finalMatchSquad":null,"players":9,"cash":-500000,"economicCheckpoints":[]}}' > /tmp/ap3-rocket/bankrupt.log
+          printf '%s\n' 'invalid data' > /tmp/ap3-rocket/invalid.log
+          node scripts/ap3-multiproblem-check.cjs /tmp/ap3-rocket/healthy.log 5
+          if node scripts/ap3-multiproblem-check.cjs /tmp/ap3-rocket/empty-roster.log 5; then echo 'FAIL: critical squad not detected'; exit 1; fi
+          node scripts/ap3-multiproblem-check.cjs /tmp/ap3-rocket/bankrupt.log 5
+          if node scripts/ap3-multiproblem-check.cjs /tmp/ap3-rocket/invalid.log 5; then echo 'FAIL: invalid log accepted'; exit 1; fi
+          echo 'T1 synthetic checks passed'
+
+  t2-cautious-smoke:
+    name: T2 – 5-season cautious diagnostic
+    needs: t1-classifier
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Simulate cautious club in division 0
+        shell: bash
+        run: |
+          set -uo pipefail
+          NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts 0 cautious ap3-rocket 5 > ap3-t2.log 2>&1
+          sim_code=$?
+          if [ "$sim_code" -ne 0 ]; then
+            echo "Simulation failed with exit $sim_code"
+            tail -n 100 ap3-t2.log
+            exit "$sim_code"
+          fi
+          node scripts/ap3-r3-audit-classifier.cjs ap3-t2.log 5 || exit $?
+          node scripts/ap3-multiproblem-check.cjs ap3-t2.log 5
+      - name: Preserve diagnostic log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ap3-t2-cautious-5-season-log
+          path: ap3-t2.log
+          if-no-files-found: warn
