@@ -200,6 +200,36 @@ await check('H1-T5c: exact 5 MiB boundary with encoded active state',async()=>{
   await deleteStoredGameState();quota=5*1024*1024;
 });
 
+await check('H1-T5d: physical 5 MiB UTF-16 boundary under/at/over with byte journal',async()=>{
+  const limit=5*1024*1024;
+  const base={...state(91),payload:''};
+  const overhead=encodeGameSave(base).length*2;
+  assert.ok(overhead<limit && overhead%2===0);
+  const exactChars=(limit-overhead)/2;
+  const journal: Array<{case:string;before:number;after:number;rejected:number;activeBytes:number}> = [];
+  for(const [label,delta,shouldPass] of [['under',-1,true],['at',0,true],['over',1,false]] as const){
+    await deleteStoredGameState();quota=limit;
+    const expected={...base,payload:'x'.repeat(exactChars+delta)};
+    const encoded=encodeGameSave(expected);
+    const activeBytes=encoded.length*2;
+    assert.equal(activeBytes,limit+delta*2);
+    const before=[...values.values()].reduce((sum,v)=>sum+v.length*2,0);
+    const rejectsBefore=rejected;
+    if(shouldPass){
+      await saveStoredGameState(expected);
+      assert.deepEqual(loadStoredGameResult(),{status:'valid',state:expected});
+    }else{
+      await assert.rejects(saveStoredGameState(expected),/QuotaExceededError/);
+      assert.equal(loadStoredGameResult().status,'missing');
+    }
+    const after=[...values.values()].reduce((sum,v)=>sum+v.length*2,0);
+    assert.equal(after,shouldPass?activeBytes:0);
+    journal.push({case:label,before,after,rejected:rejected-rejectsBefore,activeBytes});
+  }
+  console.log(JSON.stringify({test:'H1-T5d',quotaBytes:limit,journal}));
+  await deleteStoredGameState();quota=limit;
+});
+
 // Controlled negative fixture: the suite MUST exit nonzero and the CI gate MUST reject it.
 // This branch is used only by the separate negative-control workflow step.
 if(process.env.H1_INJECT_FAILURE==='1'){
