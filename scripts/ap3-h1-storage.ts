@@ -54,7 +54,7 @@ await check('H1-T3: 5 MiB quota retry preserves exact active save',async()=>{
   // Fill optional storage with compressibility-resistant data; do not modify game state.
   // Leave enough capacity for the current primary and a second save after optional cleanup.
   const baseline=values.get(KEY)!;
-  const payload='x'.repeat(1_100_000);
+  const payload='x'.repeat(2_620_000);
   values.set(HISTORY,payload);
   const target=state(4);
   await saveStoredGameState(target);
