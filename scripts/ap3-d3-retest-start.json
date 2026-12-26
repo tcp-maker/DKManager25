@@ -1,0 +1,19 @@
+{
+  "name": "AP3 gentest 9.1",
+  "authorized": true,
+  "base": "X1",
+  "arms": [
+    "Y1",
+    "Y2",
+    "Y3"
+  ],
+  "divisions": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "careerSeed": "ap3-r3r4-wide-diagnostic-01",
+  "plannedJobs": 16,
+  "scope": "diagnostic only; no release or product policy changes"
+}
