@@ -1,0 +1,45 @@
+name: AP3 R2 controlled root-cause subtests
+on:
+  push:
+    branches: [test/ap3-r2-isolated-root-causes]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  policy:
+    name: R2-${{ matrix.track }} – reference versus counterfactual
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        track: [A1, A2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run isolated policy controls
+        run: node --test --test-name-pattern='^${{ matrix.track }}\\.' scripts/ap3-r2-core.test.ts
+  kickoff:
+    name: R2-B – actual kickoff versus reference test gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx --yes tsx --test scripts/ap3-r2-kickoff.test.ts
+  diagnostic-gate:
+    name: R2 diagnostic evidence gate (NOT AP3 release)
+    needs: [policy, kickoff]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all three isolated experimental tracks
+        run: |
+          test '${{ needs.policy.result }}' = success
+          test '${{ needs.kickoff.result }}' = success
+          echo 'Diagnostic controls passed. No gameplay, balance-policy or release approval implied.'

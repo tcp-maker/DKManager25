@@ -8,6 +8,7 @@
  * Outcomes are illustrative scenarios, not a population-wide statistical forecast.
  */
 import assert from 'node:assert/strict';
+import { referenceNeedsPosition, referenceSustainablePurchase, referenceBelowEleven, referenceNaturalGateApplies, referenceMissingNaturalPositions } from './ap3-r2-policy';
 import { isDeepStrictEqual } from 'node:util';
 import { getHeapSpaceStatistics, getHeapStatistics } from 'node:v8';
 import { createElement } from 'react';
@@ -189,17 +190,10 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     if(strategy!=='balancedYouth'&&strategy!=='balanced')return true;
     const forecast=getWeekForecast(state);
     const wages=Object.values(state.squad.players).reduce((sum,p)=>sum+estimateWeeklySalary(p),0);
-    const projected=wages+estimateWeeklySalary(candidate);
-    if(forecast.averageWeekIncome>0&&projected<=forecast.averageWeekIncome*(0.70))return true;
-    // Emergency completion of a playable XI only: if the normal 70% wage
-    // ceiling is already exhausted, permit the cheapest viable replacement
-    // only when real cash can cover 26 weeks of projected operating losses.
-    // This is a test-manager decision, not a change to game economy rules.
-    const currentCount=Object.keys(state.squad.players).length;
-    if(currentCount>=11||candidate.age>=35)return false;
-    const weeklyDeficit=Math.max(0,estimateWeeklySalary(candidate)-forecast.net);
-    return state.budget-price(candidate)>=(profile.reserve)&&
-      state.budget-price(candidate)>=26*weeklyDeficit;
+    return referenceSustainablePurchase({cash:state.budget,price:price(candidate),wages,
+      candidateWage:estimateWeeklySalary(candidate),averageWeekIncome:forecast.averageWeekIncome,
+      weeklyNet:forecast.net,headcount:Object.keys(state.squad.players).length,
+      candidateAge:candidate.age,reserve:profile.reserve});
   };
   const buy=(candidate:Player)=>{
     if(!sustainablePurchase(candidate))return false;
@@ -222,7 +216,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     // A playable eleven requires positions as well as headcount. When a role is
     // missing, do not stop at eleven or reject affordable veterans outright.
     for(const position of positions){
-      while(count(position)<lineupTargets[position]&&squad().length<target){
+      while(referenceNeedsPosition(count(position),lineupTargets[position],squad().length,target)){
         const emergency=squad().length<11;
         const p=available(emergency).find(p=>p.position===position&&
           (emergency||state.budget-price(p)>=profile.reserve));
@@ -518,12 +512,12 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     }
     // A real match needs eleven players, not eight. Try legal market purchases
     // before kickoff without gifting cash, players, or relaxing the match rules.
-    if(Object.keys(state.squad.players).length<11){
+    if(referenceBelowEleven(Object.keys(state.squad.players).length)){
       // Emergency liquidity is a legal in-game loan, not a simulator cash injection.
       // All profiles may use it only to avoid an unplayable squad.
       if(state.economy.lastLoanWeekKey!==key && (profile.loan||state.budget<Math.min(...Object.values(state.transferMarket).map(price))))loan();
       fill(11);
-      if(Object.keys(state.squad.players).length<11){
+      if(referenceBelowEleven(Object.keys(state.squad.players).length)){
         console.log(JSON.stringify(economicDiagnosis('roster-shortage')));
         const market=Object.values(state.transferMarket);
         console.log(JSON.stringify({
@@ -549,9 +543,9 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     if(state.budget>0 && !state.economy.isBankrupt){
       const availablePlayers=Object.values(state.transferMarket).filter(p=>p.age<35 && price(p)<=state.budget);
       const squadPlayers=Object.values(state.squad.players);
-      const missing=positions.filter(pos=>!squadPlayers.some(p=>p.position===pos));
-      if(availablePlayers.length>=11){
-        assert.ok(squadPlayers.length>=11,
+      const missing=referenceMissingNaturalPositions(positions,squadPlayers);
+      if(referenceNaturalGateApplies(availablePlayers.length)){
+        assert.ok(!referenceBelowEleven(squadPlayers.length),
           `R2: solvent playable squad below eleven at season ${season}, week ${week}: ${squadPlayers.length}`);
         assert.deepEqual(missing,[],
           `R2: missing positional coverage at season ${season}, week ${week}`);
