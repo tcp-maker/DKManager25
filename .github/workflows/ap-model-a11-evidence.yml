@@ -45,7 +45,29 @@ jobs:
           JS
       - name: Verify revision and expected job coverage fixtures
         run: node scripts/ap-model-a11-evidence.mjs --verify-self-test
+      - name: Verify actual audit against fixed revision and job matrix
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/ap-model-a11-evidence.mjs tcp-maker/DKManager25 51872179857 > actual-revision.json
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {verifyEvidence} from './scripts/ap-model-a11-evidence.mjs';
+          const record=JSON.parse(readFileSync('actual-revision.json','utf8')).runs[0];
+          const expected={repository:'tcp-maker/DKManager25',runId:51872179857,attempt:1,revision:'7914b4b0a4b54fe5dff2a9381220d90601429140',jobNames:[0,1,2,3].flatMap(d=>['cautious','balanced','aggressive'].map(s=>'scenarios ('+d+', '+s+')'))};
+          assert.equal(verifyEvidence(record,expected),true);
+          console.log('PASS actual fixed revision and matrix');
+          assert.equal(verifyEvidence(record,{...expected,revision:'0'.repeat(40)}),false);
+          console.log('PASS actual evidence wrong expected revision rejected');
+          assert.equal(verifyEvidence(record,{...expected,jobNames:expected.jobNames.slice(1)}),false);
+          console.log('PASS actual evidence incomplete expected matrix rejected');
+          assert.equal(verifyEvidence(record,{...expected,attempt:2}),false);
+          console.log('PASS actual evidence wrong attempt rejected');
+          JS
       - uses: actions/upload-artifact@v4
         with:
           name: a11-actual-evidence
-          path: evidence.json
+          path: |
+            evidence.json
+            actual-revision.json
