@@ -1,0 +1,49 @@
+name: A1.1 AP(n) gate prototype
+on:
+  push:
+    branches: [test/ap3-final-remediation-qa]
+    paths:
+      - .github/workflows/ap-model-a11-gate.yml
+  workflow_dispatch:
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify synthetic gate fixtures
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const required = ['V1','V2','V3','V4','V5','V6','V7'];
+          const revision = 'fixture-revision';
+          const valid = required.map(id => ({id, status:'pass', revision, evidence:'synthetic:'+id}));
+          function gate(records, blockers, approved) {
+            return blockers.length === 0 && approved === true &&
+              required.every(id => {
+                const matches = records.filter(r => r.id === id);
+                return matches.length === 1 && matches[0].status === 'pass' &&
+                  matches[0].revision === revision &&
+                  typeof matches[0].evidence === 'string' && matches[0].evidence.trim().length > 0;
+              });
+          }
+          const cases = [
+            ['complete',valid,[],true,true],
+            ['missing',valid.slice(1),[],true,false],
+            ['failed',valid.map(r=>r.id==='V3'?{...r,status:'fail'}:r),[],true,false],
+            ['pending',valid.map(r=>r.id==='V4'?{...r,status:'pending'}:r),[],true,false],
+            ['revision',valid.map(r=>r.id==='V5'?{...r,revision:'old'}:r),[],true,false],
+            ['evidence',valid.map(r=>r.id==='V6'?{...r,evidence:''}:r),[],true,false],
+            ['blocker',valid,['unresolved'],true,false],
+            ['approval',valid,[],false,false],
+            ['duplicate',[...valid,valid[0]],[],true,false]
+          ];
+          let passed=0;
+          for(const [name,records,blockers,approved,expected] of cases){
+            try {assert.equal(gate(records,blockers,approved),expected);passed++;console.log('PASS '+name)}
+            catch(e){console.error('FAIL '+name,e)}
+          }
+          console.log(JSON.stringify({suite:'A1.1 synthetic gate',passed,total:cases.length}));
+          if(passed!==cases.length)process.exitCode=1;
+          JS
