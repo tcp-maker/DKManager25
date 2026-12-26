@@ -87,10 +87,12 @@ tests.push(
 
 // Second-stage synthetic experiment: dynamic board, loan interest and principal.
 // Explicit experimental parameters; not a production settlement implementation.
-function dynamicCredit(k:CreditVariant,flows:number[],initial:CreditInput,loanRate:number,repayment:number,wageBill=100000){
- let cash=initial.cash,debt=initial.debt,interest=0,overdraftInterest=0,principal=0,borrowed=0,negativeWeeks=0,crisisWeeks=0;
+function dynamicCredit(k:CreditVariant,flows:number[],initial:CreditInput,loanRate:number,repayment:number,wageBill=100000,stopAtBankruptcy=false){
+ let cash=initial.cash,debt=initial.debt,interest=0,overdraftInterest=0,principal=0,borrowed=0,negativeWeeks=0,crisisWeeks=0,elapsed=0,bankrupt=false;
  const assets=initial.squadValue+initial.stadiumBookValue;
  for(const flow of flows){
+  if(stopAtBankruptcy&&solv(cash,initial.squadValue,initial.stadiumBookValue,debt).isBankrupt){bankrupt=true;break;}
+  elapsed++;
   const level=board({cash,debt,equity:cash+assets-debt,wageBill,projectedIncome:300000,weeklyCashflow:flow}).level;
   const crisis=level==='Krise';if(crisis)crisisWeeks++;
   const p=creditExperiment(k,{...initial,cash,debt,crisis});
@@ -99,8 +101,9 @@ function dynamicCredit(k:CreditVariant,flows:number[],initial:CreditInput,loanRa
   cash+=flow;
   const paid=Math.min(debt,repayment,Math.max(0,cash));cash-=paid;debt-=paid;principal+=paid;
   if(cash<0)negativeWeeks++;
+  if(stopAtBankruptcy&&solv(cash,initial.squadValue,initial.stadiumBookValue,debt).isBankrupt){bankrupt=true;break;}
  }
- return {cash,debt,interest,overdraftInterest,principal,borrowed,negativeWeeks,crisisWeeks,equity:cash+assets-debt};
+ return {cash,debt,interest,overdraftInterest,principal,borrowed,negativeWeeks,crisisWeeks,elapsed,bankrupt,equity:cash+assets-debt};
 }
 tests.push(
 ['KD1-interest',()=>{const x=dynamicCredit('K0',[0],{...creditFixture,cash:100000,debt:110000},0.01,0);assert.equal(x.interest,1100);assert.equal(x.cash,98900)}],
@@ -138,6 +141,17 @@ for(const weeks of [22,44,440]){
   }]);
  }
 }
+
+// Bankruptcy-aware synthetic trajectories using existing production solvency function.
+const severeFlows=Array(440).fill(-200000);
+tests.push(
+['KB1-initial-bankruptcy',()=>{const x=dynamicCredit('K0',[100000],{...creditFixture,cash:-1500000},0.2/22,10000,300000,true);assert.equal(x.bankrupt,true);assert.equal(x.elapsed,0);assert.equal(x.interest,0)}],
+['KB2-boundary',()=>{const x=dynamicCredit('K0',[-1],{...creditFixture,cash:-1499999},0,0,300000,true);assert.equal(x.elapsed,1);assert.equal(x.bankrupt,true)}],
+['KB3-stop-matrix',()=>{for(const k of ['K0','K1','K2','K3'] as const)for(const recoveryPlan of [false,true]){const x=dynamicCredit(k,severeFlows,{...creditFixture,recoveryPlan},0.2/22,10000,300000,true);assert.ok(x.bankrupt);assert.ok(x.elapsed<440);assert.equal(x.equity,900000-200000*x.elapsed-x.interest-x.overdraftInterest);console.log(JSON.stringify({kind:'bankruptcy-credit-trajectory',variant:k,recoveryPlan,...x}))}}],
+['KB4-no-post-bankruptcy',()=>{for(const k of ['K0','K1','K2','K3'] as const){const a=dynamicCredit(k,severeFlows,creditFixture,0.2/22,10000,300000,true);const b=dynamicCredit(k,severeFlows.slice(0,a.elapsed),creditFixture,0.2/22,10000,300000,true);assert.deepEqual(a,b)}}],
+['KB5-recovery',()=>{for(const k of ['K0','K1','K2','K3'] as const){const x=dynamicCredit(k,[-200000,-200000,...Array(438).fill(30000)],creditFixture,0.2/22,10000,300000,true);assert.equal(x.bankrupt,false);assert.equal(x.elapsed,440);assert.equal(x.debt,0)}}],
+['KB6-negative-control',()=>{const x=dynamicCredit('K0',severeFlows,creditFixture,0.2/22,10000,300000,false);assert.throws(()=>assert.ok(x.bankrupt&&x.elapsed<440),{name:'AssertionError'})}]
+);
 
 let passed=0;
 for(const [id,test] of tests){try{test();passed++;console.log('PASS A2-T1.'+id)}catch(e){console.error('FAIL A2-T1.'+id,e)}}
