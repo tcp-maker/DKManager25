@@ -1,0 +1,51 @@
+{
+  "kind": "AP3-R4-breadth-start-v1",
+  "gentest": "10.5",
+  "approvedStart": true,
+  "preparedCommit": "fae7f975b6f5e0457b85971bd80b4f6657b8e0fe",
+  "variant": "5A",
+  "mode": "A120",
+  "fee": 120,
+  "referenceCapacity": 500,
+  "seed": "ap3-r3r4-y3-validation-02",
+  "scopes": [
+    "league-only",
+    "league-cup"
+  ],
+  "cases": [
+    {
+      "strategy": "cautious",
+      "division": 1
+    },
+    {
+      "strategy": "cautious",
+      "division": 2
+    },
+    {
+      "strategy": "balanced",
+      "division": 1
+    },
+    {
+      "strategy": "balanced",
+      "division": 2
+    },
+    {
+      "strategy": "aggressive",
+      "division": 0
+    },
+    {
+      "strategy": "aggressive",
+      "division": 1
+    },
+    {
+      "strategy": "aggressive",
+      "division": 2
+    },
+    {
+      "strategy": "aggressive",
+      "division": 3
+    }
+  ],
+  "seasons": 20,
+  "scopeNote": "Diagnostic only. No product changes, main integration or AP3 acceptance."
+}
