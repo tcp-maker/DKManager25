@@ -122,6 +122,23 @@ tests.push(
 ['KC6-matrix',()=>{for(const k of ['K0','K1','K2','K3'] as const){for(const recoveryPlan of [false,true]){const x=dynamicCredit(k,crisisFlows,{...creditFixture,recoveryPlan},0.2/22,10000,300000);assert.ok(x.crisisWeeks>0);assert.equal(x.equity,1100000-x.interest-x.overdraftInterest);console.log(JSON.stringify({kind:'crisis-credit-trajectory',variant:k,recoveryPlan,...x}))}}}]
 );
 
+// Long-horizon synthetic stress matrix, not full game careers.
+for(const weeks of [22,44,440]){
+ for(const profile of ['recovery','persistent','cyclical'] as const){
+  tests.push(['KL-'+weeks+'-'+profile,()=>{
+   const flows=Array.from({length:weeks},(_,i)=>profile==='recovery'?(i<2?-200000:30000):profile==='persistent'?-200000:(i%4<2?-200000:300000));
+   for(const k of ['K0','K1','K2','K3'] as const)for(const recoveryPlan of [false,true]){
+    const x=dynamicCredit(k,flows,{...creditFixture,recoveryPlan},0.2/22,10000,300000);
+    assert.ok(x.crisisWeeks>0,'crisis coverage required');
+    assert.ok(x.debt>=0);assert.ok(x.negativeWeeks<=weeks);assert.ok(x.crisisWeeks<=weeks);
+    assert.equal(x.debt,x.borrowed-x.principal);
+    assert.equal(x.equity,900000+flows.reduce((a,b)=>a+b,0)-x.interest-x.overdraftInterest);
+    console.log(JSON.stringify({kind:'long-credit-trajectory',weeks,profile,variant:k,recoveryPlan,...x}));
+   }
+  }]);
+ }
+}
+
 let passed=0;
 for(const [id,test] of tests){try{test();passed++;console.log('PASS A2-T1.'+id)}catch(e){console.error('FAIL A2-T1.'+id,e)}}
 console.log(JSON.stringify({suite:'A2-T1',passed,total:tests.length}));if(passed!==tests.length)process.exitCode=1;
