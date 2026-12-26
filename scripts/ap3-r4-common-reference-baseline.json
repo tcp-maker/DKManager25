@@ -1,0 +1,652 @@
+{
+  "run": 51971847562,
+  "commit": "04ca08011854c0784da373078f4867f745dc27ab",
+  "seed": "ap3-r3r4-y3-validation-02",
+  "arm": "Z4",
+  "cases": [
+    {
+      "artifact": 17921775410,
+      "name": "Z4-cautious-d0",
+      "logSha256": "1daca20797e063140cfddaead2db96df14f2d0bf5f2bda1eb5b38412a29955af",
+      "verdictSha256": "04831db47332247c238bea64f6d0b7460c046dd4c40f5ef3b5e4b4ebce4cb019",
+      "strategy": "cautious",
+      "division": 0,
+      "profile": {
+        "target": 14,
+        "reserve": 3000000,
+        "coach": 2,
+        "academy": 2,
+        "facility": 1,
+        "loan": false
+      },
+      "status": "complete",
+      "season": 20,
+      "weeks": 440,
+      "materialDiagnostic": "FAIL",
+      "cash": 112413600,
+      "negativeWeeks": 0,
+      "B3": {
+        "id": "B3",
+        "actual": 0,
+        "min": 0,
+        "max": 22,
+        "status": "PASS"
+      },
+      "windows": [
+        {
+          "end": 5,
+          "I": 47991000,
+          "E": 31348000,
+          "weightBalance": 0.20977073066209556,
+          "ordinaryMargin": 0.3467941905773999,
+          "wageRatio": 0.4742347523493988,
+          "reserve": 4.272066174336483,
+          "netCash": 26494500,
+          "B1": {
+            "id": "B1",
+            "actual": 0.20977073066209556,
+            "min": 0,
+            "max": 0.15,
+            "status": "FAIL"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 4.272066174336483,
+            "min": 0.25,
+            "max": 3,
+            "status": "FAIL"
+          },
+          "O": false
+        },
+        {
+          "end": 10,
+          "I": 57755000,
+          "E": 34790400,
+          "weightBalance": 0.24814415411246804,
+          "ordinaryMargin": 0.3976209851960869,
+          "wageRatio": 0.39192797160419013,
+          "reserve": 6.767390731964191,
+          "netCash": 51405100,
+          "B1": {
+            "id": "B1",
+            "actual": 0.24814415411246804,
+            "min": 0,
+            "max": 0.15,
+            "status": "FAIL"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 6.767390731964191,
+            "min": 0.25,
+            "max": 3,
+            "status": "FAIL"
+          },
+          "O": false
+        },
+        {
+          "end": 15,
+          "I": 71968500,
+          "E": 45056200,
+          "weightBalance": 0.22997110866338474,
+          "ordinaryMargin": 0.37394554562065346,
+          "wageRatio": 0.30428312386669165,
+          "reserve": 7.726124485270827,
+          "netCash": 78052400,
+          "B1": {
+            "id": "B1",
+            "actual": 0.22997110866338474,
+            "min": 0,
+            "max": 0.15,
+            "status": "FAIL"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 7.726124485270827,
+            "min": 0.25,
+            "max": 3,
+            "status": "FAIL"
+          },
+          "O": true
+        },
+        {
+          "end": 20,
+          "I": 84322500,
+          "E": 54285800,
+          "weightBalance": 0.21670203010930802,
+          "ordinaryMargin": 0.3562121616413176,
+          "wageRatio": 0.2503104153695633,
+          "reserve": 9.920189202068515,
+          "netCash": 112413600,
+          "B1": {
+            "id": "B1",
+            "actual": 0.21670203010930802,
+            "min": 0,
+            "max": 0.15,
+            "status": "FAIL"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 9.920189202068515,
+            "min": 0.25,
+            "max": 3,
+            "status": "FAIL"
+          },
+          "O": true
+        }
+      ],
+      "stadium": 7000,
+      "r2": {
+        "leagueKickoffs": 440,
+        "cupKickoffs": 44,
+        "belowElevenWeeks": 0,
+        "naturalGapWeeks": 0,
+        "minimumStarters": 11,
+        "missingNaturalWeeks": {
+          "GK": 0,
+          "DF": 0,
+          "MF": 0,
+          "FW": 0
+        },
+        "tacticalRepairMatches": 0
+      },
+      "totalExtra": 39354000,
+      "baseCapacity": 3000,
+      "sporting": {
+        "win": 154,
+        "draw": 127,
+        "loss": 159,
+        "finalDivision": "3. division",
+        "promotions": 1,
+        "relegations": 4,
+        "championships": 0,
+        "cupTitles": 0,
+        "fans": 6990,
+        "academySignings": 3,
+        "retired": 8
+      }
+    },
+    {
+      "artifact": 17921905273,
+      "name": "Z4-cautious-d3",
+      "logSha256": "2dab8eea308c97bed5cf02a4ae68895560ca8c9450bee560bf6ece1b0c0ce387",
+      "verdictSha256": "b6a653118fcd7254634e7ebb7f9578aaf8437da29cee4ac27b3b52add8f17e67",
+      "strategy": "cautious",
+      "division": 3,
+      "profile": {
+        "target": 14,
+        "reserve": 3000000,
+        "coach": 2,
+        "academy": 2,
+        "facility": 1,
+        "loan": false
+      },
+      "status": "complete",
+      "season": 20,
+      "weeks": 440,
+      "materialDiagnostic": "PASS",
+      "cash": 45641300,
+      "negativeWeeks": 0,
+      "B3": {
+        "id": "B3",
+        "actual": 0,
+        "min": 0,
+        "max": 22,
+        "status": "PASS"
+      },
+      "windows": [
+        {
+          "end": 5,
+          "I": 37080500,
+          "E": 32294400,
+          "weightBalance": 0.06898892827232904,
+          "ordinaryMargin": 0.12907323256158898,
+          "wageRatio": 0.5380078477906177,
+          "reserve": 0.8691438203361261,
+          "netCash": 7012600,
+          "B1": {
+            "id": "B1",
+            "actual": 0.06898892827232904,
+            "min": 0,
+            "max": 0.15,
+            "status": "PASS"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 0.8691438203361261,
+            "min": 0.25,
+            "max": 3,
+            "status": "PASS"
+          },
+          "O": false
+        },
+        {
+          "end": 10,
+          "I": 56983500,
+          "E": 47741000,
+          "weightBalance": 0.08825537481678117,
+          "ordinaryMargin": 0.16219607430221028,
+          "wageRatio": 0.36700448375406913,
+          "reserve": 1.6799066322003164,
+          "netCash": 17416600,
+          "B1": {
+            "id": "B1",
+            "actual": 0.08825537481678117,
+            "min": 0,
+            "max": 0.15,
+            "status": "PASS"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 1.6799066322003164,
+            "min": 0.25,
+            "max": 3,
+            "status": "PASS"
+          },
+          "O": false
+        },
+        {
+          "end": 15,
+          "I": 70581000,
+          "E": 61287000,
+          "weightBalance": 0.07047957047957049,
+          "ordinaryMargin": 0.1316784970459472,
+          "wageRatio": 0.2945551919071705,
+          "reserve": 2.269168393548968,
+          "netCash": 30222600,
+          "B1": {
+            "id": "B1",
+            "actual": 0.07047957047957049,
+            "min": 0,
+            "max": 0.15,
+            "status": "PASS"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 2.269168393548968,
+            "min": 0.25,
+            "max": 3,
+            "status": "PASS"
+          },
+          "O": true
+        },
+        {
+          "end": 20,
+          "I": 85878500,
+          "E": 73413800,
+          "weightBalance": 0.07825048668391378,
+          "ordinaryMargin": 0.1451434293798797,
+          "wageRatio": 0.24208620318240304,
+          "reserve": 2.906237662850375,
+          "netCash": 45641300,
+          "B1": {
+            "id": "B1",
+            "actual": 0.07825048668391378,
+            "min": 0,
+            "max": 0.15,
+            "status": "PASS"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 2.906237662850375,
+            "min": 0.25,
+            "max": 3,
+            "status": "PASS"
+          },
+          "O": true
+        }
+      ],
+      "stadium": 7500,
+      "r2": {
+        "leagueKickoffs": 440,
+        "cupKickoffs": 48,
+        "belowElevenWeeks": 0,
+        "naturalGapWeeks": 0,
+        "minimumStarters": 11,
+        "missingNaturalWeeks": {
+          "GK": 0,
+          "DF": 0,
+          "MF": 0,
+          "FW": 0
+        },
+        "tacticalRepairMatches": 0
+      },
+      "totalExtra": 97568400,
+      "baseCapacity": 500,
+      "sporting": {
+        "win": 158,
+        "draw": 141,
+        "loss": 141,
+        "finalDivision": "2. division",
+        "promotions": 3,
+        "relegations": 1,
+        "championships": 0,
+        "cupTitles": 0,
+        "fans": 7690,
+        "academySignings": 3,
+        "retired": 3
+      }
+    },
+    {
+      "artifact": 17922120037,
+      "name": "Z4-balanced-d0",
+      "logSha256": "c6284c93b5565190466ec7da68531edb75bee2211f127fb70b6fe7219f90c241",
+      "verdictSha256": "ae66e3e3ba5a732efb7e5cb317587bbb306a76cc1df3dc308f5728af9f56eb48",
+      "strategy": "balanced",
+      "division": 0,
+      "profile": {
+        "target": 16,
+        "reserve": 2000000,
+        "coach": 3,
+        "academy": 3,
+        "facility": 2,
+        "loan": false
+      },
+      "status": "complete",
+      "season": 20,
+      "weeks": 440,
+      "materialDiagnostic": "FAIL",
+      "cash": 88832100,
+      "negativeWeeks": 0,
+      "B3": {
+        "id": "B3",
+        "actual": 0,
+        "min": 0,
+        "max": 22,
+        "status": "PASS"
+      },
+      "windows": [
+        {
+          "end": 5,
+          "I": 50613000,
+          "E": 43798000,
+          "weightBalance": 0.0721843852940865,
+          "ordinaryMargin": 0.1346492007982139,
+          "wageRatio": 0.6554837689921562,
+          "reserve": 1.3275828523250535,
+          "netCash": 12282000,
+          "B1": {
+            "id": "B1",
+            "actual": 0.0721843852940865,
+            "min": -0.05,
+            "max": 0.1,
+            "status": "PASS"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 1.3275828523250535,
+            "min": 0.25,
+            "max": 3,
+            "status": "PASS"
+          },
+          "O": false
+        },
+        {
+          "end": 10,
+          "I": 64673000,
+          "E": 45500200,
+          "weightBalance": 0.17402417284784322,
+          "ordinaryMargin": 0.29645756343450896,
+          "wageRatio": 0.4583829418768265,
+          "reserve": 3.145740086376129,
+          "netCash": 32048800,
+          "B1": {
+            "id": "B1",
+            "actual": 0.17402417284784322,
+            "min": -0.05,
+            "max": 0.1,
+            "status": "FAIL"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 3.145740086376129,
+            "min": 0.25,
+            "max": 3,
+            "status": "FAIL"
+          },
+          "O": false
+        },
+        {
+          "end": 15,
+          "I": 84974000,
+          "E": 59323000,
+          "weightBalance": 0.1777653035059634,
+          "ordinaryMargin": 0.30186880692917833,
+          "wageRatio": 0.3291948125308918,
+          "reserve": 4.615680175647242,
+          "netCash": 60544800,
+          "B1": {
+            "id": "B1",
+            "actual": 0.1777653035059634,
+            "min": -0.05,
+            "max": 0.1,
+            "status": "FAIL"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 4.615680175647242,
+            "min": 0.25,
+            "max": 3,
+            "status": "FAIL"
+          },
+          "O": true
+        },
+        {
+          "end": 20,
+          "I": 106622500,
+          "E": 81361200,
+          "weightBalance": 0.13438026807643427,
+          "ordinaryMargin": 0.23692278834204789,
+          "wageRatio": 0.3077493024455439,
+          "reserve": 5.032295891776756,
+          "netCash": 88832100,
+          "B1": {
+            "id": "B1",
+            "actual": 0.13438026807643427,
+            "min": -0.05,
+            "max": 0.1,
+            "status": "FAIL"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 5.032295891776756,
+            "min": 0.25,
+            "max": 3,
+            "status": "FAIL"
+          },
+          "O": true
+        }
+      ],
+      "stadium": 9000,
+      "r2": {
+        "leagueKickoffs": 440,
+        "cupKickoffs": 44,
+        "belowElevenWeeks": 0,
+        "naturalGapWeeks": 0,
+        "minimumStarters": 11,
+        "missingNaturalWeeks": {
+          "GK": 0,
+          "DF": 0,
+          "MF": 0,
+          "FW": 0
+        },
+        "tacticalRepairMatches": 0
+      },
+      "totalExtra": 54650400,
+      "baseCapacity": 3000,
+      "sporting": {
+        "win": 193,
+        "draw": 107,
+        "loss": 140,
+        "finalDivision": "Superliga",
+        "promotions": 0,
+        "relegations": 0,
+        "championships": 3,
+        "cupTitles": 1,
+        "fans": 9120,
+        "academySignings": 1,
+        "retired": 11
+      }
+    },
+    {
+      "artifact": 17921950323,
+      "name": "Z4-balanced-d3",
+      "logSha256": "a62233a0fdb91472129c4e3483cd5ed72875bd18d3d75db985b94414b43c01c6",
+      "verdictSha256": "68e76d9ae12d10b7707e7d72530a3bd2bfd487c0711a02ec55296d3f4302d30e",
+      "strategy": "balanced",
+      "division": 3,
+      "profile": {
+        "target": 16,
+        "reserve": 2000000,
+        "coach": 3,
+        "academy": 3,
+        "facility": 2,
+        "loan": false
+      },
+      "status": "complete",
+      "season": 20,
+      "weeks": 440,
+      "materialDiagnostic": "PASS",
+      "cash": 23392800,
+      "negativeWeeks": 0,
+      "B3": {
+        "id": "B3",
+        "actual": 0,
+        "min": 0,
+        "max": 22,
+        "status": "PASS"
+      },
+      "windows": [
+        {
+          "end": 5,
+          "I": 40637500,
+          "E": 38045200,
+          "weightBalance": 0.0329462512089697,
+          "ordinaryMargin": 0.06379083358966472,
+          "wageRatio": 0.5525241464164873,
+          "reserve": 0.31092907954300497,
+          "netCash": 2884800,
+          "B1": {
+            "id": "B1",
+            "actual": 0.0329462512089697,
+            "min": -0.05,
+            "max": 0.1,
+            "status": "PASS"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 0.31092907954300497,
+            "min": 0.25,
+            "max": 3,
+            "status": "PASS"
+          },
+          "O": false
+        },
+        {
+          "end": 10,
+          "I": 58125000,
+          "E": 55640200,
+          "weightBalance": 0.02184147700702851,
+          "ordinaryMargin": 0.042749247311827956,
+          "wageRatio": 0.4295156989247312,
+          "reserve": 0.7032526161306789,
+          "netCash": 8817100,
+          "B1": {
+            "id": "B1",
+            "actual": 0.02184147700702851,
+            "min": -0.05,
+            "max": 0.1,
+            "status": "PASS"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 0.7032526161306789,
+            "min": 0.25,
+            "max": 3,
+            "status": "PASS"
+          },
+          "O": false
+        },
+        {
+          "end": 15,
+          "I": 76442500,
+          "E": 69467200,
+          "weightBalance": 0.047805594830227185,
+          "ordinaryMargin": 0.09124897798999247,
+          "wageRatio": 0.32665075056414955,
+          "reserve": 1.3259406944558634,
+          "netCash": 19352900,
+          "B1": {
+            "id": "B1",
+            "actual": 0.047805594830227185,
+            "min": -0.05,
+            "max": 0.1,
+            "status": "PASS"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 1.3259406944558634,
+            "min": 0.25,
+            "max": 3,
+            "status": "PASS"
+          },
+          "O": true
+        },
+        {
+          "end": 20,
+          "I": 93703000,
+          "E": 88126600,
+          "weightBalance": 0.030668274032390766,
+          "ordinaryMargin": 0.059511435066113144,
+          "wageRatio": 0.3292616031503794,
+          "reserve": 1.2213903073211991,
+          "netCash": 23392800,
+          "B1": {
+            "id": "B1",
+            "actual": 0.030668274032390766,
+            "min": -0.05,
+            "max": 0.1,
+            "status": "PASS"
+          },
+          "B2": {
+            "id": "B2",
+            "actual": 1.2213903073211991,
+            "min": 0.25,
+            "max": 3,
+            "status": "PASS"
+          },
+          "O": true
+        }
+      ],
+      "stadium": 8000,
+      "r2": {
+        "leagueKickoffs": 440,
+        "cupKickoffs": 45,
+        "belowElevenWeeks": 0,
+        "naturalGapWeeks": 0,
+        "minimumStarters": 11,
+        "missingNaturalWeeks": {
+          "GK": 0,
+          "DF": 0,
+          "MF": 0,
+          "FW": 0
+        },
+        "tacticalRepairMatches": 0
+      },
+      "totalExtra": 104145600,
+      "baseCapacity": 500,
+      "sporting": {
+        "win": 177,
+        "draw": 108,
+        "loss": 155,
+        "finalDivision": "Superliga",
+        "promotions": 5,
+        "relegations": 2,
+        "championships": 0,
+        "cupTitles": 0,
+        "fans": 8030,
+        "academySignings": 4,
+        "retired": 3
+      }
+    }
+  ]
+}
