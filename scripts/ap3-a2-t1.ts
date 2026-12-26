@@ -153,6 +153,25 @@ tests.push(
 ['KB6-negative-control',()=>{const x=dynamicCredit('K0',severeFlows,creditFixture,0.2/22,10000,300000,false);assert.throws(()=>assert.ok(x.bankrupt&&x.elapsed<440),{name:'AssertionError'})}]
 );
 
+// Isolated intervention scenarios: assumed operating savings, not actual club actions.
+// Interventions start at a predetermined week; no production policy changes.
+type Intervention='I0'|'I1'|'I2'|'I3';
+function intervention(k:CreditVariant,i:Intervention,flows:number[],start:number,savings:number,cap:number){
+ const adjusted=flows.map((f,n)=>n>=start&&(i==='I1'||i==='I3')?f+savings:f);
+ // Rate cap is applied from inception in this experiment, independently of savings timing.
+ const rate=i==='I2'||i==='I3'?Math.min(creditFixture.weeklyOverdraftRate,cap):creditFixture.weeklyOverdraftRate;
+ return dynamicCredit(k,adjusted,{...creditFixture,weeklyOverdraftRate:rate},0.2/22,10000,300000,true);
+}
+const interventionFlows=Array(44).fill(-200000);
+tests.push(
+['KI1-reference',()=>{assert.deepEqual(intervention('K3','I0',interventionFlows,2,220000,0.005),dynamicCredit('K3',interventionFlows,creditFixture,0.2/22,10000,300000,true))}],
+['KI2-recovery',()=>{const x=intervention('K2','I1',interventionFlows,2,230000,0.005);assert.equal(x.bankrupt,false);assert.equal(x.elapsed,44);assert.ok(x.cash>0)}],
+['KI3-rate-cap',()=>{const a=intervention('K3','I0',interventionFlows,2,0,0.005);const b=intervention('K3','I2',interventionFlows,2,0,0.005);assert.ok(b.overdraftInterest<a.overdraftInterest);assert.ok(b.bankrupt)}],
+['KI4-late-action',()=>{const a=intervention('K2','I1',interventionFlows,10,230000,0.005);assert.ok(a.bankrupt);assert.equal(a.elapsed,7)}],
+['KI5-insufficient-action',()=>{const a=intervention('K2','I1',interventionFlows,2,100000,0.005);assert.ok(a.bankrupt);assert.ok(a.elapsed>7)}],
+['KI6-matrix',()=>{for(const k of ['K0','K1','K2','K3'] as const)for(const i of ['I0','I1','I2','I3'] as const)for(const start of [2,6,10]){const x=intervention(k,i,interventionFlows,start,230000,0.005);const total=interventionFlows.slice(0,x.elapsed).reduce((a,b,n)=>a+b+(n>=start&&(i==='I1'||i==='I3')?230000:0),0);assert.equal(x.equity,900000+total-x.interest-x.overdraftInterest);assert.equal(x.debt,x.borrowed-x.principal);console.log(JSON.stringify({kind:'intervention-credit-trajectory',variant:k,intervention:i,start,...x}))}}]
+);
+
 let passed=0;
 for(const [id,test] of tests){try{test();passed++;console.log('PASS A2-T1.'+id)}catch(e){console.error('FAIL A2-T1.'+id,e)}}
 console.log(JSON.stringify({suite:'A2-T1',passed,total:tests.length}));if(passed!==tests.length)process.exitCode=1;
