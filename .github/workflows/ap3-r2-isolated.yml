@@ -19,7 +19,15 @@ jobs:
         with:
           node-version: 24
       - name: Run isolated policy controls
-        run: node --test --test-name-pattern='^${{ matrix.track }}\\.' scripts/ap3-r2-core.test.ts
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap --test-name-pattern='^${{ matrix.track }}[.]' scripts/ap3-r2-core.test.ts | tee results.tap
+          expected=5
+          if [ '${{ matrix.track }}' = A2 ]; then expected=6; fi
+          grep -qx "# tests $expected" results.tap
+          grep -qx "# pass $expected" results.tap
+          grep -qx "# fail 0" results.tap
   kickoff:
     name: R2-B – actual kickoff versus reference test gates
     runs-on: ubuntu-latest
@@ -31,7 +39,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc --noEmit
-      - run: npx --yes tsx --test scripts/ap3-r2-kickoff.test.ts
+      - name: Require all six actual-game control cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes tsx --test --test-reporter=tap scripts/ap3-r2-kickoff.test.ts | tee results.tap
+          grep -qx '# tests 6' results.tap
+          grep -qx '# pass 6' results.tap
+          grep -qx '# fail 0' results.tap
   diagnostic-gate:
     name: R2 diagnostic evidence gate (NOT AP3 release)
     needs: [policy, kickoff]
