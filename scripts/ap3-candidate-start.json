@@ -1,0 +1,9 @@
+{
+  "kind": "AP3-candidate-start-v1",
+  "approvedStart": true,
+  "preparedCommit": "51935981a74210c0a3c2eaf80faa4957b0f5a67f",
+  "manifestSha256": "11c54cfcb4159a26043e4d50b20a3da6d66df0258ec2ac3a5922473d9b463b1d",
+  "candidate": "A120/common500",
+  "plannedScenarios": 120,
+  "scope": "Isolated candidate test only; no main integration or release approval"
+}
