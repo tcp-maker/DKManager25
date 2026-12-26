@@ -1,7 +1,7 @@
 name: AP3 H1 R1 storage qualification
 on:
   push:
-    branches: [test/ap3-final-remediation-qa]
+    branches: [test/ap3-final-remediation-qa, test/ap3-h1-final-fixtures]
     paths:
       - scripts/ap3-h1-storage.ts
       - .github/workflows/ap3-h1-storage.yml

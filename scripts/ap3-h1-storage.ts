@@ -257,6 +257,161 @@ await check('H1-T4e: interrupted primary write retains previous independent stat
   await deleteStoredGameState();
 });
 
+
+/** H1-T4f/T5e: the actual codec chooses plain JSON or dictionary packing.
+ * The two independently built fixtures deliberately exercise both formats.
+ * Journal bytes model UTF-16 values, not the physical quota of every browser.
+ */
+const measuredBytes = () => [...values].reduce((sum,[,raw])=>sum+raw.length*2,0);
+const storageEvidence = () => ({
+  bytes:measuredBytes(), quota, rejected,
+  byKey:Object.fromEntries([...values].map(([key,raw])=>[key,raw.length*2])),
+  keys:[...values.keys()].sort()
+});
+const encodedFixture = (kind:'small'|'packed',n:number, pressure=false) => ({
+  ...state(n),
+  leagueMatches:Array.from({length:kind==='packed'?(pressure?8000:3000):3},(_,i)=>({
+    id:i,season:n,homeTeam:'Independent H1 fixture home club',
+    awayTeam:'Independent H1 fixture away club',
+    outcome:i%3===0?'Home victory':'Away victory',
+    description:'Reproducible archive match event with a long repeated value for dictionary compression'.repeat(pressure?1:4),
+    eventScore:i%5,week:i%22+1
+  }))
+});
+for(const kind of ['small','packed'] as const){
+  const assertFormat=(expected:ReturnType<typeof encodedFixture>)=>{
+    const encoded=encodeGameSave(expected);
+    const raw=JSON.stringify(expected);
+    if(kind==='packed'){
+      assert.ok(raw.length>=600000,'large fixture must exceed packing threshold');
+      assert.equal(JSON.parse(encoded).format,'dkm-dictionary-1','large fixture must actually use packed codec');
+      assert.ok(encoded.length<raw.length);
+    }else{
+      assert.ok(raw.length<600000);
+      assert.equal(encoded,raw,'small fixture must actually use plain JSON');
+    }
+    assert.deepEqual(decodeGameSave(encoded),expected);
+    return encoded;
+  };
+  await check('H1-T5e '+kind+': below, exactly at and above encoded quota with existing save',async()=>{
+    const journal=[];
+    try{
+      for(const [label,delta,shouldPass] of [['under',2,true],['at',0,true],['over',-2,false]] as const){
+        await deleteStoredGameState();quota=5*1024*1024;
+        const previous=encodedFixture(kind,110),next=encodedFixture(kind,111);
+        const priorRaw=assertFormat(previous),nextRaw=assertFormat(next);
+        await saveStoredGameState(previous);
+        await createInternalSnapshot();
+        assert.equal(values.get(KEY),priorRaw);
+        assert.ok(values.has(HISTORY),'must start with valid history');
+        quota=nextRaw.length*2+delta;
+        const before=storageEvidence();
+        if(shouldPass){
+          await saveStoredGameState(next);
+          assert.deepEqual(loadStoredGameResult(),{status:'valid',state:next});
+          assert.ok(measuredBytes()<=quota);
+        }else{
+          await assert.rejects(saveStoredGameState(next),/QuotaExceededError/);
+          assert.equal(values.get(KEY),priorRaw,'unrecoverable quota failure must not change active bytes');
+          assert.deepEqual(loadStoredGameResult(),{status:'valid',state:previous});
+        }
+        const after=storageEvidence();
+        assert.ok(after.rejected>before.rejected,'fixture must exercise quota rejection');
+        const entry={label,expectedBytes:nextRaw.length*2,before,after,rejections:after.rejected-before.rejected};
+        journal.push(entry);
+        if(!shouldPass){
+          quota=nextRaw.length*2;
+          const retryBefore=storageEvidence();
+          await saveStoredGameState(next);
+          assert.deepEqual(loadStoredGameResult(),{status:'valid',state:next});
+          assert.ok(measuredBytes()<=quota);
+          journal.push({label:'recovery-at-exact-quota',before:retryBefore,after:storageEvidence()});
+        }
+      }
+      console.log(JSON.stringify({test:'H1-T5e',kind,journal}));
+    }finally{quota=5*1024*1024;await deleteStoredGameState();}
+  });
+
+  await check('H1-T4f '+kind+': rotated snapshots, interrupted write and recovery',async()=>{
+    const journal=[];
+    try{
+      await deleteStoredGameState();quota=5*1024*1024;
+      for(let n=121;n<=125;n++){
+        const expected=encodedFixture(kind,n);assertFormat(expected);
+        const before=storageEvidence();
+        await saveStoredGameState(expected);
+        assert.deepEqual(loadStoredGameResult(),{status:'valid',state:expected});
+        await createInternalSnapshot();
+        const histories=await listVersionedSaves();
+        assert.ok(histories.length<=3);
+        assert.ok(histories.every(h=>h.status==='valid'));
+        assert.deepEqual(histories[0].state,expected);
+        if(n>=124)assert.deepEqual(histories.map(h=>(h.state as {season:number}).season),[n,n-1,n-2]);
+        const after=storageEvidence();
+        assert.equal(after.rejected,before.rejected,'rotation fixture should fit physical 5 MiB budget');
+        assert.ok(after.bytes<=quota);
+        journal.push({step:'save-and-snapshot',season:n,before,after,snapshots:histories.map(h=>(h.state as {season:number}).season)});
+      }
+      const previous=encodedFixture(kind,125), next=encodedFixture(kind,126);
+      const oldRaw=values.get(KEY),oldHistory=values.get(HISTORY);
+      assert.ok(oldRaw&&oldHistory);
+      const before=storageEvidence();
+      rejectPrimaryOnce=true;
+      await assert.rejects(saveStoredGameState(next),/INJECTED_PRIMARY_INTERRUPTION/);
+      assert.equal(rejectPrimaryOnce,false);
+      assert.equal(values.get(KEY),oldRaw);
+      assert.equal(values.get(HISTORY),oldHistory,'interrupted primary write must not rotate history');
+      assert.deepEqual(loadStoredGameResult(),{status:'valid',state:previous});
+      // Backup is explicitly refreshed to the previously active state before primary write.
+      assert.deepEqual(loadStoredBackupResult(),{status:'valid',state:previous});
+      journal.push({step:'injected-interruption',before,after:storageEvidence()});
+      const retryBefore=storageEvidence();
+      await saveStoredGameState(next);
+      assert.deepEqual(loadStoredGameResult(),{status:'valid',state:next});
+      assert.deepEqual(loadStoredBackupResult(),{status:'valid',state:previous});
+      assert.deepEqual((await listVersionedSaves()).map(h=>(h.state as {season:number}).season),[125,124,123]);
+      journal.push({step:'retry',before:retryBefore,after:storageEvidence()});
+      console.log(JSON.stringify({test:'H1-T4f',kind,journal}));
+    }finally{rejectPrimaryOnce=false;quota=5*1024*1024;await deleteStoredGameState();}
+  });
+}
+
+
+await check('H1-T5f packed: optional snapshot quota pressure must preserve active state',async()=>{
+  const journal=[];let explicitRejections=0;
+  try{
+    await deleteStoredGameState();quota=5*1024*1024;
+    for(let n=131;n<=135;n++){
+      const expected=encodedFixture('packed',n,true);
+      assert.equal(JSON.parse(encodeGameSave(expected)).format,'dkm-dictionary-1');
+      const saveBefore=storageEvidence();
+      await saveStoredGameState(expected);
+      assert.deepEqual(loadStoredGameResult(),{status:'valid',state:expected});
+      const primary=values.get(KEY),backup=values.get(BACKUP),history=values.get(HISTORY);
+      const before=storageEvidence();
+      let snapshotStatus='saved';
+      try{await createInternalSnapshot();}
+      catch(error){
+        assert.match(String(error),/QuotaExceededError/,'only real quota pressure may reject optional snapshot');
+        explicitRejections++;
+        snapshotStatus='quota-rejected';
+        assert.equal(values.get(HISTORY),history,'failed optional snapshot must not alter existing history');
+      }
+      assert.equal(values.get(KEY),primary);
+      assert.equal(values.get(BACKUP),backup);
+      assert.deepEqual(loadStoredGameResult(),{status:'valid',state:expected});
+      const snapshots=await listVersionedSaves();
+      assert.ok(snapshots.length<=3 && snapshots.every(h=>h.status==='valid'));
+      const after=storageEvidence();
+      assert.ok(after.bytes<=quota);
+      if(snapshotStatus==='quota-rejected')assert.ok(after.rejected>before.rejected);
+      journal.push({season:n,snapshotStatus,saveBefore,before,after,historyCount:snapshots.length});
+    }
+    assert.ok(explicitRejections>0,'large pressured fixture must observe real explicit-snapshot rejection');
+    console.log(JSON.stringify({test:'H1-T5f',explicitRejections,journal}));
+  }finally{quota=5*1024*1024;await deleteStoredGameState();}
+});
+
 // Controlled negative fixture: the suite MUST exit nonzero and the CI gate MUST reject it.
 // This branch is used only by the separate negative-control workflow step.
 if(process.env.H1_INJECT_FAILURE==='1'){
