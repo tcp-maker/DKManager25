@@ -25,6 +25,26 @@ export async function collectRun(repo, runId, request) {
   const allSuccessful=run.status==='completed'&&run.conclusion==='success'&&jobs.length>0&&jobs.every(j=>j.status==='completed'&&j.conclusion==='success');
   return {repository:repo,runId:run.id,attempt:run.run_attempt,revision:run.head_sha,workflowStatus:run.status,workflowConclusion:run.conclusion,jobs,allSuccessful,acceptance:'not-evaluated',collectedAt:new Date().toISOString()};
 }
+// Step 4.2: strict revision and expected job coverage, not material acceptance.
+export function verifyEvidence(record, expected) {
+  const sha=/^[a-f0-9]{40}$/i;
+  if (!record || !expected || !sha.test(expected.revision) ||
+      record.revision!==expected.revision || record.repository!==expected.repository ||
+      String(record.runId)!==String(expected.runId) || record.attempt!==expected.attempt ||
+      record.workflowStatus!=='completed' || record.workflowConclusion!=='success' ||
+      record.allSuccessful!==true || record.acceptance!=='not-evaluated' ||
+      !Array.isArray(record.jobs) || !Array.isArray(expected.jobNames) ||
+      !expected.jobNames.length || record.jobs.length!==expected.jobNames.length) return false;
+  const ids=new Set(), names=new Set();
+  for(const j of record.jobs) {
+    if(!Number.isInteger(j.id)||ids.has(j.id)||typeof j.name!=='string'||names.has(j.name)||
+       j.status!=='completed'||j.conclusion!=='success') return false;
+    ids.add(j.id); names.add(j.name);
+  }
+  return new Set(expected.jobNames).size===expected.jobNames.length &&
+    expected.jobNames.every(n=>names.has(n));
+}
+
 async function main(){
   const [repo,...ids]=process.argv.slice(2);
   if(!repo||!ids.length||!process.env.GITHUB_TOKEN)throw Error('Usage: GITHUB_TOKEN=... node scripts/ap-model-a11-evidence.mjs owner/repo runId ...');
@@ -37,4 +57,13 @@ async function main(){
   for(const id of ids)runs.push(await collectRun(repo,id,request));
   console.log(JSON.stringify({schema:'a11-evidence-v1',runs},null,2));
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(e=>{console.error(e.message);process.exitCode=1});
+if(process.argv[2]!=='--verify-self-test'&&process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(e=>{console.error(e.message);process.exitCode=1});
+
+// Local deterministic checks, executed only with explicit flag.
+if(process.argv[2]==='--verify-self-test'){
+  const {default:assert}=await import('node:assert/strict');
+  const expected={repository:'a/b',runId:1,attempt:1,revision:'a'.repeat(40),jobNames:['one','two']};
+  const record={...expected,workflowStatus:'completed',workflowConclusion:'success',allSuccessful:true,acceptance:'not-evaluated',jobs:[{id:2,name:'one',status:'completed',conclusion:'success'},{id:3,name:'two',status:'completed',conclusion:'success'}]};
+  const cases=[['valid',record,true],['revision',{...record,revision:'b'.repeat(40)},false],['attempt',{...record,attempt:2},false],['repository',{...record,repository:'x/y'},false],['run',{...record,runId:2},false],['missing',{...record,jobs:record.jobs.slice(1)},false],['duplicate',{...record,jobs:[record.jobs[0],record.jobs[0]]},false],['failed',{...record,jobs:[record.jobs[0],{...record.jobs[1],conclusion:'failure'}]},false],['wrong job',{...record,jobs:[record.jobs[0],{...record.jobs[1],name:'other'}]},false],['pending',{...record,workflowStatus:'in_progress'},false]];
+  for(const [name,value,want] of cases){assert.equal(verifyEvidence(value,expected),want);console.log('PASS revision evidence '+name);}
+}
