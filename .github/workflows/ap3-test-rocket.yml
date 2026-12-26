@@ -43,8 +43,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/ap3-rocket
-          printf '%s\n' '{"result":{"club":"Test","division":"Test","strategy":"cautious","status":"complete","finalMatchSquad":11,"players":13,"cash":100000,"economicCheckpoints":[]}}' > /tmp/ap3-rocket/healthy.log
-          printf '%s\n' '{"result":{"club":"Test","division":"Test","strategy":"cautious","status":"complete","finalMatchSquad":11,"players":0,"cash":100000,"economicCheckpoints":[]}}' > /tmp/ap3-rocket/empty-roster.log
+          printf '%s\n' '{"result":{"club":"Test","division":"Test","strategy":"cautious","status":"complete","finalMatchSquad":11,"finalMatchContract":{"playable":true,"starters":11,"chains":{"GK":1,"DF":4,"MF":4,"FW":2}},"players":13,"cash":100000,"economicCheckpoints":[]}}' > /tmp/ap3-rocket/healthy.log
+          printf '%s\n' '{"result":{"club":"Test","division":"Test","strategy":"cautious","status":"complete","finalMatchSquad":11,"finalMatchContract":{"playable":true,"starters":11,"chains":{"GK":1,"DF":4,"MF":4,"FW":2}},"players":0,"cash":100000,"economicCheckpoints":[]}}' > /tmp/ap3-rocket/empty-roster.log
           printf '%s\n' '{"result":{"club":"Test","division":"Test","strategy":"aggressive","status":"bankrupt","finalMatchSquad":null,"players":9,"cash":-500000,"economicCheckpoints":[]}}' > /tmp/ap3-rocket/bankrupt.log
           printf '%s\n' 'invalid data' > /tmp/ap3-rocket/invalid.log
           node scripts/ap3-multiproblem-check.cjs /tmp/ap3-rocket/healthy.log 5

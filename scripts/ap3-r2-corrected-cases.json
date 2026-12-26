@@ -1,0 +1,258 @@
+[
+  {
+    "id": "u2-d0-expand",
+    "division": 0,
+    "seed": "ap3-u2-comparable-seed",
+    "seasons": 20,
+    "stadium": "expand",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420777531,
+    "expectedHeadcount": 14,
+    "expectedCash": 10067100,
+    "expectedNaturalMissing": [
+      "GK"
+    ],
+    "a1Confirmed": true
+  },
+  {
+    "id": "u2-d0-adapt",
+    "division": 0,
+    "seed": "ap3-u2-comparable-seed",
+    "seasons": 20,
+    "stadium": "adapt",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420777559,
+    "expectedHeadcount": 14,
+    "expectedCash": 9337600,
+    "expectedNaturalMissing": [
+      "GK"
+    ],
+    "a1Confirmed": true
+  },
+  {
+    "id": "u2-d0-hold",
+    "division": 0,
+    "seed": "ap3-u2-comparable-seed",
+    "seasons": 20,
+    "stadium": "hold",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420777580,
+    "expectedHeadcount": 14,
+    "expectedCash": 10194600,
+    "expectedNaturalMissing": [
+      "GK"
+    ],
+    "a1Confirmed": true
+  },
+  {
+    "id": "u2-d3-adapt",
+    "division": 3,
+    "seed": "ap3-u2-comparable-seed",
+    "seasons": 20,
+    "stadium": "adapt",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420777596,
+    "expectedHeadcount": 15,
+    "expectedCash": 2803250,
+    "expectedNaturalMissing": [
+      "GK"
+    ],
+    "a1Confirmed": true
+  },
+  {
+    "id": "u2-d3-hold",
+    "division": 3,
+    "seed": "ap3-u2-comparable-seed",
+    "seasons": 20,
+    "stadium": "hold",
+    "reason": "natural",
+    "failureSeason": 10,
+    "originalJob": 160420777621,
+    "expectedHeadcount": 11,
+    "expectedCash": 3396842,
+    "expectedNaturalMissing": [
+      "GK"
+    ],
+    "a1Confirmed": false
+  },
+  {
+    "id": "u2-d2-hold",
+    "division": 2,
+    "seed": "ap3-u2-comparable-seed",
+    "seasons": 20,
+    "stadium": "hold",
+    "reason": "natural",
+    "failureSeason": 15,
+    "originalJob": 160420777644,
+    "expectedHeadcount": 13,
+    "expectedCash": 6497934,
+    "expectedNaturalMissing": [
+      "GK"
+    ],
+    "a1Confirmed": true
+  },
+  {
+    "id": "u2-d3-expand",
+    "division": 3,
+    "seed": "ap3-u2-comparable-seed",
+    "seasons": 20,
+    "stadium": "expand",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420777664,
+    "expectedHeadcount": 15,
+    "expectedCash": 2803250,
+    "expectedNaturalMissing": [
+      "GK"
+    ],
+    "a1Confirmed": true
+  },
+  {
+    "id": "eco-d0-ap3-balance-03",
+    "division": 0,
+    "seed": "ap3-balance-03",
+    "seasons": 20,
+    "stadium": "legacy",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420777932,
+    "expectedHeadcount": 14,
+    "expectedCash": 6921700,
+    "expectedNaturalMissing": [
+      "GK"
+    ],
+    "a1Confirmed": true
+  },
+  {
+    "id": "eco-d0-ap3-balance-01",
+    "division": 0,
+    "seed": "ap3-balance-01",
+    "seasons": 20,
+    "stadium": "legacy",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420777989,
+    "expectedHeadcount": 14,
+    "expectedCash": 5483600,
+    "expectedNaturalMissing": [
+      "GK"
+    ],
+    "a1Confirmed": true
+  },
+  {
+    "id": "eco-d0-ap3-balance-02",
+    "division": 0,
+    "seed": "ap3-balance-02",
+    "seasons": 20,
+    "stadium": "legacy",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420778095,
+    "expectedHeadcount": 14,
+    "expectedCash": 9760900,
+    "expectedNaturalMissing": [
+      "GK"
+    ],
+    "a1Confirmed": true
+  },
+  {
+    "id": "eco-d3-ap3-balance-02",
+    "division": 3,
+    "seed": "ap3-balance-02",
+    "seasons": 20,
+    "stadium": "legacy",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420778405,
+    "expectedHeadcount": 14,
+    "expectedCash": 5349055,
+    "expectedNaturalMissing": [
+      "GK"
+    ],
+    "a1Confirmed": true
+  },
+  {
+    "id": "eco-d1-ap3-balance-02",
+    "division": 1,
+    "seed": "ap3-balance-02",
+    "seasons": 20,
+    "stadium": "legacy",
+    "reason": "natural",
+    "failureSeason": 8,
+    "originalJob": 160420778499,
+    "expectedHeadcount": 15,
+    "expectedCash": 7507292,
+    "expectedNaturalMissing": [
+      "GK"
+    ],
+    "a1Confirmed": true
+  },
+  {
+    "id": "h1-d0-20",
+    "division": 0,
+    "seed": "no-career",
+    "seasons": 20,
+    "stadium": "legacy",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420943522,
+    "expectedHeadcount": 14,
+    "expectedCash": 6228300,
+    "expectedNaturalMissing": [
+      "GK"
+    ],
+    "a1Confirmed": true
+  },
+  {
+    "id": "h1-d0-10",
+    "division": 0,
+    "seed": "no-career",
+    "seasons": 10,
+    "stadium": "legacy",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420943642,
+    "expectedHeadcount": 14,
+    "expectedCash": 6228300,
+    "expectedNaturalMissing": [
+      "GK"
+    ],
+    "a1Confirmed": true
+  },
+  {
+    "id": "h1-d3-20",
+    "division": 3,
+    "seed": "no-career",
+    "seasons": 20,
+    "stadium": "legacy",
+    "reason": "block",
+    "failureSeason": 9,
+    "originalJob": 160420943708,
+    "expectedHeadcount": 10,
+    "expectedCash": 1167842,
+    "expectedNaturalMissing": [
+      "FW"
+    ],
+    "a1Confirmed": false
+  },
+  {
+    "id": "h1-d3-10",
+    "division": 3,
+    "seed": "no-career",
+    "seasons": 10,
+    "stadium": "legacy",
+    "reason": "block",
+    "failureSeason": 9,
+    "originalJob": 160420943768,
+    "expectedHeadcount": 10,
+    "expectedCash": 1167842,
+    "expectedNaturalMissing": [
+      "FW"
+    ],
+    "a1Confirmed": false
+  }
+]

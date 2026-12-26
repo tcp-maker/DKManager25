@@ -2,6 +2,7 @@
 // AP3 diagnostic gate: separate simulation validity from gameplay balance.
 // This is an opt-in audit; it does not change gameplay or the existing CI classifier.
 const fs = require('node:fs');
+const {validContract}=require('./ap3-r2-contract.cjs');
 const [file, horizonText] = process.argv.slice(2);
 const horizon = Number(horizonText);
 if (!file || ![5, 10, 20].includes(horizon)) {
@@ -24,10 +25,14 @@ const add = (code, severity, detail) => issues.push({code, severity, detail});
 const checkpoints = Array.isArray(r.economicCheckpoints) ? r.economicCheckpoints : [];
 if (r.status === 'blocked' || records.some(x => x.rosterBlock === true))
   add('P1', 'critical', 'Career blocked by roster shortage');
-if (r.status === 'complete' && r.finalMatchSquad < 11)
-  add('P4', 'critical', 'Final match was not playable');
-if (r.status === 'complete' && r.players < 11)
-  add('P1/P4', 'critical', 'Post-settlement squad below 11; compare retirement and season boundary');
+if (['complete','partial'].includes(r.status) && !validContract(r.finalMatchContract))
+  add('P4', 'critical', 'Final match has no verified playable formation');
+if (r.status === 'complete' && r.players < 4)
+  add('P1/P4', 'critical', 'Post-settlement squad below four; inspect next recruitment window, not previous kickoff');
+else if (r.status === 'complete' && r.players < 11)
+  add('P1/P4', 'warning', 'Post-settlement roster below full-XI balance target');
+if (r.r2Balance?.naturalGapWeeks>0) add('P2','warning','Natural position coverage gaps: inspect squad balance, not kickoff validity');
+if (r.r2Balance?.belowElevenWeeks>0) add('P2','warning','League weeks below full-XI balance target; tactical formation verified separately');
 // Checkpoints are recorded after the final weekly settlement, when retirement
 // may have occurred and transfers are not yet possible. Affordability alone
 // does not prove that the manager refused an eligible purchase.

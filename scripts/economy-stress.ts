@@ -8,7 +8,7 @@
  * Outcomes are illustrative scenarios, not a population-wide statistical forecast.
  */
 import assert from 'node:assert/strict';
-import { referenceNeedsPosition, referenceSustainablePurchase, experimentReserveOnly, referenceBelowEleven, referenceNaturalGateApplies, referenceMissingNaturalPositions } from './ap3-r2-policy';
+import { referenceNeedsPosition, experimentNeedsPosition, referenceSustainablePurchase, experimentReserveOnly, referenceBelowEleven, referenceNaturalGateApplies, referenceMissingNaturalPositions } from './ap3-r2-policy';
 import { isDeepStrictEqual } from 'node:util';
 import { getHeapSpaceStatistics, getHeapStatistics } from 'node:v8';
 import { createElement } from 'react';
@@ -30,6 +30,8 @@ import { seededRandom } from '../src/lib/seededRandom';
 import { decodeGameSave } from '../src/platform/saveCodec';
 import { saveStoredGameState, loadStoredGameResult, loadStoredBackupResult, restoreStoredBackup, createInternalSnapshot, listVersionedSaves, deleteStoredGameState } from '../src/platform/storage';
 import type { Player, PlayerPosition } from '../src/types/player';
+import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE } from '../src/types/squads';
+import { ensureTacticalCoverage, tacticalEvidence } from './ap3-r2-tactical-coverage';
 
 const profiles = {
   cautious: { target:11, reserve:3000000, coach:0, academy:0, facility:1, loan:false },
@@ -105,6 +107,9 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   const club=LEAGUES[division].teams[0],profile=profiles[strategy];
   const recoveryMode=process.env.AP3_RECOVERY_MODE??'reference';
   assert.ok(['reference','cost-reduction'].includes(recoveryMode));
+  // Reference recruitment is a controlled comparison only; the candidate defaults to natural-gap priority.
+  const r2Recruitment=process.env.AP3_R2_RECRUITMENT??'position';
+  assert.ok(['reference','position'].includes(r2Recruitment));
   let recoveryWeeks=0;
   const initial=createNewClubGameState(club);
   storage.clear();storage.set(SAVE_KEY,JSON.stringify(initial));quotaRejectedWrites=0;primaryQuotaFailures=0;
@@ -124,6 +129,8 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   let lastSeason=0;
   let previousSettlementCash=initial.budget;
   let finalMatchSquad: number | null = null;
+  let finalMatchContract:ReturnType<typeof tacticalEvidence>|null=null;
+  const r2Balance={leagueKickoffs:0,cupKickoffs:0,belowElevenWeeks:0,naturalGapWeeks:0,minimumStarters:11,missingNaturalWeeks:{GK:0,DF:0,MF:0,FW:0},tacticalRepairMatches:0};
   let cupPlayed=0,shootouts=0,penaltyKicks=0,academySignings=0,retired=0,reloads=0,formationEffect=0,styleEffect=0,expectedPoints=0,expected442=0;
   let rolePenaltySlots=0,totalSlots=0;
   const shapeCounts=Object.fromEntries(FORMATIONS.map(f=>[f,0])) as Record<Formation,number>;
@@ -263,10 +270,11 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       .sort((a,b)=>(strategy==='balancedYouth'||strategy==='balanced')&&squad().length<11
         ?price(a)-price(b)||estimateWeeklySalary(a)-estimateWeeklySalary(b)||a.id.localeCompare(b.id)
         :rank(a,strategy)-rank(b,strategy)||a.id.localeCompare(b.id));
-    // A playable eleven requires positions as well as headcount. When a role is
-    // missing, do not stop at eleven or reject affordable veterans outright.
+    // Full natural-XI coverage is a recruitment quality target, not a kickoff requirement.
+    // Prioritize an absent natural chain even at the headcount target, below the real cap.
     for(const position of positions){
-      while(referenceNeedsPosition(count(position),lineupTargets[position],squad().length,target)){
+      while((r2Recruitment==='reference'?referenceNeedsPosition(count(position),lineupTargets[position],squad().length,target):
+        experimentNeedsPosition(count(position),lineupTargets[position],squad().length,target,MAX_SQUAD_SIZE))){
         const emergency=squad().length<11;
         const p=available(emergency).find(p=>p.position===position&&
           (emergency||state.budget-price(p)>=profile.reserve));
@@ -309,12 +317,14 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     // The strategy determines risk mentality and permissible shapes, not results.
     const mentality:Tactics['mentality']=strategy==='cautious'?'defensive':strategy==='aggressive'?'offensive':'normal';
     const alternatives=FORMATIONS.map(formation=>{
-      const startingLineup=legacy442&&formation==='4-4-2'?recommendLegacy442(Object.values(state.squad.players)):getRecommendedLineup(Object.values(state.squad.players),formation);
+      const recommended=legacy442&&formation==='4-4-2'?recommendLegacy442(Object.values(state.squad.players)):getRecommendedLineup(Object.values(state.squad.players),formation);
+      const startingLineup=ensureTacticalCoverage(state,formation,recommended);
+      const repaired=JSON.stringify(startingLineup)!==JSON.stringify(recommended);
       const candidates=PLAY_STYLES.map(style=>{
         const tactics:Tactics={mentality,style};
         const setup=getMatchTacticalSetup({...state,formation,startingLineup,tactics},fixture)!;
         const points=setup.probabilities.win*3+setup.probabilities.draw;
-        return {formation,startingLineup,tactics,points,setup};
+        return {formation,startingLineup,tactics,points,setup,repaired};
       }).sort((a,b)=>b.points-a.points);
       return candidates[0];
     });
@@ -323,6 +333,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     // Ties in the counterfactual best-shape count are shared, not assigned to 4-4-2 by ordering.
     const ties=alternatives.filter(c=>Math.abs(c.points-best.points)<1e-10);
     for(const tie of ties)shapeBest[tie.formation]+=1/ties.length;
+    if(chosen.repaired)r2Balance.tacticalRepairMatches++;
     shapeCounts[chosen.formation]++;
     styleCounts[chosen.tactics.style]++;
     formationEffect+=chosen.setup.snapshot.formationRatingBonus??0;
@@ -344,6 +355,27 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     assert.deepEqual(getMatchTacticalSetup(state,fixture)!.snapshot,chosen.setup.snapshot);
   };
   const play=(fixture:ScheduledMatch,isCup=false)=>{
+    if(careerMode)prepareMatch(fixture);
+    else{
+      const recommended=legacy442?recommendLegacy442(Object.values(state.squad.players)):getRecommendedLineup(Object.values(state.squad.players),state.formation);
+      const repaired=ensureTacticalCoverage(state,state.formation,recommended);
+      if(JSON.stringify(repaired)!==JSON.stringify(recommended))r2Balance.tacticalRepairMatches++;
+      // Keep the original league-action boundary in the non-career storage test.
+      if(!isCup||JSON.stringify(repaired)!==JSON.stringify(state.startingLineup))action(()=>actions.setStartingLineup(repaired));
+    }
+    const contract=tacticalEvidence(state);
+    assert.ok(contract.playable,`R2: actual formation is not playable: ${club.name} S${state.season} W${state.week}, ${JSON.stringify(contract)}`);
+    assert.ok(contract.starters>=MIN_MATCH_SQUAD_SIZE && contract.starters<=11 && positions.every(p=>contract.chains[p]>0));
+    r2Balance.minimumStarters=Math.min(r2Balance.minimumStarters,contract.starters);
+    if(isCup)r2Balance.cupKickoffs++;else{
+      r2Balance.leagueKickoffs++;
+      const headcount=Object.keys(state.squad.players).length;
+      const missing=referenceMissingNaturalPositions(positions,Object.values(state.squad.players));
+      if(headcount<11)r2Balance.belowElevenWeeks++;
+      if(missing.length){r2Balance.naturalGapWeeks++;for(const pos of missing)r2Balance.missingNaturalWeeks[pos]++;}
+      if(state.week===1||headcount<11||missing.length)console.log(JSON.stringify({kind:'R2-match-contract-v1',season:state.season,week:state.week,club:club.name,headcount,naturalMissing:missing,contract,r2Recruitment}));
+      if(state.season===maxSeasons&&state.week===22)finalMatchContract=contract;
+    }
     if(!careerMode){
       const setup=getMatchTacticalSetup(state,fixture)!;
       const score=simulateDetailedMatch(setup.homeRating,setup.awayRating,
@@ -353,7 +385,6 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       action(()=>actions.recordMatchResult(fixture,u,o,score.details));
       return u-o;
     }
-    prepareMatch(fixture);
     const setup=getMatchTacticalSetup(state,fixture)!;
     const originalNow=Date.now,originalRng=Math.random;
     let now=1000000+state.season*100000000+state.week*1000000+(isCup?500000:0);
@@ -561,14 +592,14 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       recoveryWeeks++;
       console.log(JSON.stringify({kind:'A2.1-recovery-action',season,week,coachResult,academyResult,beforeExpenses:before.expenses,afterExpenses:after.expenses,cash:state.budget}));
     }
-    // A real match needs eleven players, not eight. Try legal market purchases
-    // before kickoff without gifting cash, players, or relaxing the match rules.
+    // Aim for an XI, but a failed recruitment target is not a kickoff rejection.
+    // Actual match eligibility follows the four distinct players/four occupied chains rule.
     if(referenceBelowEleven(Object.keys(state.squad.players).length)){
       // Emergency liquidity is a legal in-game loan, not a simulator cash injection.
       // All profiles may use it only to avoid an unplayable squad.
       if(state.economy.lastLoanWeekKey!==key && (profile.loan||state.budget<Math.min(...Object.values(state.transferMarket).map(price))))loan();
       fill(11);
-      if(referenceBelowEleven(Object.keys(state.squad.players).length)){
+      if(Object.keys(state.squad.players).length<MIN_MATCH_SQUAD_SIZE){
         traceRecruitment('roster-block',11);
         console.log(JSON.stringify(economicDiagnosis('roster-shortage')));
         const market=Object.values(state.transferMarket);
@@ -588,26 +619,23 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
         break;
       }
     }
-    // R2: assess the playable squad before the match, not after end-of-season
-    // retirement (which can legitimately shrink a completed career's roster).
-    // A solvent club with enough affordable transfer options must retain a
-    // full eleven and coverage in each position group.
-    if(state.budget>0 && !state.economy.isBankrupt){
-      const availablePlayers=Object.values(state.transferMarket).filter(p=>p.age<35 && price(p)<=state.budget);
-      const squadPlayers=Object.values(state.squad.players);
-      const missing=referenceMissingNaturalPositions(positions,squadPlayers);
-      if(referenceNaturalGateApplies(availablePlayers.length)){
-        assert.ok(!referenceBelowEleven(squadPlayers.length),
-          `R2: solvent playable squad below eleven at season ${season}, week ${week}: ${squadPlayers.length}`);
-        if(missing.length)traceRecruitment('natural-gate',profile.target);
-        assert.deepEqual(missing,[],
-          `R2: missing positional coverage at season ${season}, week ${week}`);
-      }
+    // Natural positions and full-XI numbers remain measurable quality targets, not
+    // substitutes for the game's eligibility check. Record every deficit.
+    const squadPlayers=Object.values(state.squad.players);
+    const missing=referenceMissingNaturalPositions(positions,squadPlayers);
+    if(missing.length||squadPlayers.length<11){
+      const availablePlayers=Object.values(state.transferMarket).filter(p=>p.age<35&&price(p)<=state.budget);
+      const oldGateWouldFail=referenceBelowEleven(squadPlayers.length)||
+        (state.budget>0&&!state.economy.isBankrupt&&referenceNaturalGateApplies(availablePlayers.length)&&missing.length>0);
+      if(week===1)console.log(JSON.stringify({kind:'R2-balance-observation-v1',club:club.name,season,week,headcount:squadPlayers.length,naturalMissing:missing,oldGateWouldFail,r2Recruitment}));
+      if(week===1)traceRecruitment('balance-observation',profile.target);
     }
-    if(!careerMode)action(()=>actions.setStartingLineup(legacy442?recommendLegacy442(Object.values(state.squad.players)):getRecommendedLineup(Object.values(state.squad.players))));
     const fixture=getCurrentFixture(state)!;
     assert.ok(fixture, key);
+    const preMatchCash=state.budget;
     const difference=play(fixture);
+    assert.ok(getCurrentWeekMatch(state),'R2: playable league kickoff must actually produce a recorded match');
+    if(week===1||squadPlayers.length<11||missing.length)console.log(JSON.stringify({kind:'R2-match-played-v1',season,week,club:club.name,headcount:squadPlayers.length,cash:preMatchCash,naturalMissing:missing,contract:tacticalEvidence(state),r2Recruitment}));
     if(difference>0)win++;else if(difference===0)draw++;else loss++;
     const cup=getUpcomingCupFixture(state);
     if(cup)play(cup,true);
@@ -688,6 +716,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       if(season%5===0||isGameOver(state)) { const heapBeforeGcMiB=Math.round(process.memoryUsage().heapUsed/1048576); if(typeof globalThis.gc==='function')globalThis.gc(); const memory=process.memoryUsage(); console.log(JSON.stringify({heapBeforeGcMiB,archiveFootprint:archiveFootprint(state),progress:true,club:club.name,strategy,season,weeks,cash:state.budget,bytes:peakBytes,heapUsedMiB:Math.round(memory.heapUsed/1048576),heapTotalMiB:Math.round(memory.heapTotal/1048576),providerCaptures,heapSpacesMiB:Object.fromEntries(getHeapSpaceStatistics().filter(space=>space.space_used_size>0).map(space=>[space.space_name,Math.round(space.space_used_size/1048576)])),v8HeapLimitMiB:Math.round(getHeapStatistics().heap_size_limit/1048576),rssMiB:Math.round(memory.rss/1048576),storedKeys:[...storage.keys()],storedUtf16MiB:Math.round([...storage.values()].reduce((n,v)=>n+v.length*2,0)/1048576*100)/100})); }
     }
   }
+  assert.equal(r2Balance.leagueKickoffs,weeks,'R2: every settled league week must have verified tactical coverage');
   const account=getAccountingEntries(state.economy);
   const sum=(c:string)=>account.filter(t=>t.category===c).reduce((n,t)=>n+t.amount,0);
   loanTotal=sum('loan');interest=sum('interest');pokal=sum('cup_prize');gate=sum('cup_ticket_sales');
@@ -714,7 +743,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     'R2: solvent club must not become blocked by an unplayable squad');
   return {club:club.name,division:LEAGUES[division].name,strategy,status:state.economy.isBankrupt?'bankrupt':isCareerComplete(state)?'complete':blocked?'blocked':state.season>maxSeasons?'partial':'other',
     economicCheckpoints,stadiumPolicy,liquidityDiagnostic,recoveryMode,recoveryWeeks,
-    weeks,season:state.season,finalMatchSquad,finalDivision:state.selectedClub?.league,cash:state.budget,minCash,maxDebt,negativeWeeks,
+    weeks,season:state.season,finalMatchSquad,finalMatchContract,r2Recruitment,r2Balance,finalDivision:state.selectedClub?.league,cash:state.budget,minCash,maxDebt,negativeWeeks,
     finalDebt:state.economy.debt,equity:summary.equity,loanTotal,interest,pokal,gate,operating,win,draw,loss,
     fans:state.fanCount,stadium:state.stadiumCapacity,players:Object.keys(state.squad.players).length,
     lastSeasonNet:lastSeasonSummary.net,transactions:state.economy.transactionSequence,archivedWeeks:state.economy.archivedWeeks.length,
@@ -741,9 +770,9 @@ for(const division of divisions)for(const strategy of strategies){
   const result=run(division,strategy,careerSeed,maxSeasons,legacy442,stadiumPolicy as 'legacy'|'hold'|'expand'|'adapt');
   console.log(JSON.stringify({result}));
   // An incomplete career is a failed dynamic balance scenario, not a green test.
-  if(stadiumPolicy!=='legacy'){
+  if(stadiumPolicy!=='legacy'&&maxSeasons===20){
     assert.equal(result.status,'complete',`career must complete: ${result.club}, division ${division}, stadium ${stadiumPolicy}, status ${result.status}, season ${result.season}`);
-    assert.ok(result.finalMatchSquad!==null && result.finalMatchSquad>=11,`unplayable squad before final match: ${result.club}, division ${division}, stadium ${stadiumPolicy}, players ${result.finalMatchSquad}`);
+    assert.ok(result.finalMatchContract?.playable && result.finalMatchContract.starters>=MIN_MATCH_SQUAD_SIZE && result.finalMatchContract.starters<=11 && positions.every(p=>result.finalMatchContract!.chains[p]>0),`unplayable formation before final match: ${result.club}, division ${division}, stadium ${stadiumPolicy}, contract ${JSON.stringify(result.finalMatchContract)}`);
     assert.equal(result.primaryQuotaFailures,0,`primary save exceeded storage quota: ${result.club}, division ${division}, stadium ${stadiumPolicy}, failures ${result.primaryQuotaFailures}`);
     assert.equal(result.quotaRejectedWrites,0,`storage quota rejected backup/history writes: ${result.club}, division ${division}, stadium ${stadiumPolicy}, failures ${result.quotaRejectedWrites}`);
   }

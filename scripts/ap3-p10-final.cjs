@@ -2,6 +2,7 @@
 // AP3 P10: a fresh multi-problem test, not a vote over the earlier K stages.
 'use strict';
 const fs = require('node:fs');
+const {validContract,validCareerEvidence}=require('./ap3-r2-contract.cjs');
 const assert = require('node:assert/strict');
 const SEED = 'ap3-final-p10-v1';
 const STRATEGIES = ['cautious', 'balanced', 'balancedYouth'];
@@ -37,7 +38,8 @@ function scenario(rows, division, strategy, revision) {
       x.after>=11 && x.after>=x.before && [x.cashBefore,x.cashAfter].every(finite) &&
       x.cashAfter<=x.cashBefore && (x.after===x.before || x.cashAfter<x.cashBefore)),
     seasonContinuity: a.every((x,i) => x.after===n[i].before && (i===0 || x.before===t[i-1].after)),
-    squad: whole(r.finalMatchSquad) && r.finalMatchSquad>=11 && !rows.some(x => x.rosterBlock) &&
+    // P10 intentionally retains the full-XI recruitment quality benchmark in addition to true kickoff validity.
+    squad: validContract(r.finalMatchContract) && validCareerEvidence(r) && whole(r.finalMatchSquad) && r.finalMatchSquad>=11 && !rows.some(x => x.rosterBlock) &&
       p.every((x,i) => x.squadSize===n[i].after && POSITION.every(k => whole(x.squadByPosition?.[k])) &&
         POSITION.reduce((sum,k) => sum+x.squadByPosition[k],0)===x.squadSize),
     accounting: ['cash','minCash','maxDebt','finalDebt','equity','loanTotal','interest','operating','transactions'].every(k => finite(r[k])) &&

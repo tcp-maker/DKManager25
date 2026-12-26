@@ -3,6 +3,7 @@
 // Exit 0: valid simulation with separately reported R1/R2 findings.
 // Exit 1: crashed, malformed, contradictory or blocked simulation.
 const fs = require('node:fs');
+const {validContract,validCareerEvidence}=require('./ap3-r2-contract.cjs');
 const [file, seasonsText] = process.argv.slice(2);
 const seasons = Number(seasonsText);
 if (!file || ![5, 10, 20].includes(seasons)) {
@@ -37,8 +38,9 @@ if (results.length !== 1) {
   const blocked = status === 'blocked' || rosterBlock;
   if (blocked) fail('R2: squad unable to continue (rosterBlock or blocked)');
   else if (!normal && !bankrupt) fail('unexpected status/season: ' + JSON.stringify({status, season:r.season}));
-  if (status === 'complete' && (r.finalMatchSquad === null || r.finalMatchSquad < 11))
-    fail('completed career without a playable final match squad');
+  if (!validCareerEvidence(r)) fail('missing verified tactical coverage for every league week');
+  if (normal && (!validContract(r.finalMatchContract) || r.finalMatchSquad<r.finalMatchContract?.starters))
+    fail('career horizon without a verified playable final formation');
   // Economic failure is a valid outcome, not proof of a broken simulation.
   if (bankrupt) console.log('R1 OBSERVATION ' + JSON.stringify({status, season:r.season, cash:r.cash, equity:r.equity}));
   if (typeof r.cash === 'number' && r.cash < 0 && !bankrupt)
