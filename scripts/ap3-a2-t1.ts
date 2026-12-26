@@ -25,6 +25,14 @@ const diagnosticTests: Array<[string,()=>void]>=[
 ];
 tests.push(...diagnosticTests);
 
+// A2.1: characterize current credit and board boundaries, not material acceptance.
+tests.push(
+['D7',()=>{for(const cash of [-1499999,-1500000,-1500001]){const x=loan({cash,debt:0,squadValue:400000,stadiumBookValue:600000});assert.equal(x.amount,0);assert.equal(x.available,false)}}],
+['D8',()=>{const b={cash:-100000,debt:0,equity:900000,wageBill:100000,projectedIncome:300000,weeklyCashflow:100000};const x=board(b);assert.equal(x.level,'Presset');assert.ok(x.restrictions.length>0);assert.equal(loan({cash:b.cash,debt:b.debt,squadValue:400000,stadiumBookValue:600000}).amount,450000)}],
+['D9',()=>{const b={cash:-100000,debt:0,equity:900000,wageBill:300000,projectedIncome:300000,weeklyCashflow:-200000};assert.equal(board(b).level,'Krise');assert.equal(loan({cash:b.cash,debt:b.debt,squadValue:400000,stadiumBookValue:600000}).available,true)}],
+['D10',()=>{const b={cash:-100000,debt:0,equity:900000,wageBill:100000,projectedIncome:300000,weeklyCashflow:100000};assert.equal(board({...b,weeklyCashflow:-150000}).level,'Kritisk');assert.equal(board({...b,weeklyCashflow:-150001}).level,'Kritisk');assert.equal(board({...b,weeklyCashflow:-150001,wageBill:240000}).level,'Krise')}]
+);
+
 let passed=0;
 for(const [id,test] of tests){try{test();passed++;console.log('PASS A2-T1.'+id)}catch(e){console.error('FAIL A2-T1.'+id,e)}}
 console.log(JSON.stringify({suite:'A2-T1',passed,total:tests.length}));if(passed!==tests.length)process.exitCode=1;
