@@ -7,6 +7,8 @@ on:
       - test/ap3-final-remediation-qa
     paths-ignore:
       - 'docs/**'
+      - 'scripts/ap3-a2-t1.ts'
+      - '.github/workflows/ap3-a2-t1.yml'
       - 'scripts/ap-model-a11-evidence.mjs'
       - '.github/workflows/ap-model-a11-evidence.yml'
       - '.github/workflows/ap-model-a11-gate.yml'
@@ -24,6 +26,7 @@ jobs:
       matrix:
         division: [0, 1, 2, 3]
         strategy: [cautious, balanced, aggressive]
+        seed: [ap3-balance-01, ap3-balance-02, ap3-balance-03]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,17 +34,28 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - name: Test 5, 10 and 20 seasons in isolated processes
+      - name: Test 20 seasons with independent scenario seeds
         shell: bash
         run: |
           set -uo pipefail
           failed=0
-          for seasons in 5 10 20; do
+          for seasons in 20; do
             echo "::group::Division ${{ matrix.division }} / ${{ matrix.strategy }} / ${seasons} seasons"
-            NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-audit ${seasons} > "ap3-${seasons}.log" 2>&1
+            NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ${{ matrix.seed }} ${seasons} > "ap3-${seasons}.log" 2>&1
             code=$?
             cat "ap3-${seasons}.log"
             if [ "$code" -ne 0 ]; then failed=1; fi
+            node --input-type=module - "ap3-${seasons}.log" <<'JS'
+            import fs from 'node:fs';
+            const line=fs.readFileSync(process.argv[2],'utf8').split('\n').filter(l=>l.includes('{"result":')).at(-1);
+            if(!line) throw Error('Missing scenario result');
+            const r=JSON.parse(line.slice(line.indexOf('{"result":'))).result;
+            const d=r.liquidityDiagnostic;
+            if(!d || !Number.isFinite(r.cash) || !Number.isFinite(r.negativeWeeks)) throw Error('Missing diagnostic fields');
+            const flags={cashAbove100m:r.cash>100000000,negativeWithoutLoan:d.negativeWithoutLoan>0,negativeStreakAboveSeason:d.maxConsecutiveNegative>22,terminalSquadBelow11:r.players<11};
+            console.log(JSON.stringify({kind:'provisional-balance-screen',seed:r.seed,flags,materialAcceptance:'not-evaluated'}));
+            JS
+            if [ "$?" -ne 0 ]; then failed=1; fi
             echo "::endgroup::"
           done
           exit "$failed"
@@ -49,6 +63,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ap3-division-${{ matrix.division }}-${{ matrix.strategy }}
+          name: ap3-division-${{ matrix.division }}-${{ matrix.strategy }}-${{ matrix.seed }}
           path: ap3-*.log
           if-no-files-found: warn
