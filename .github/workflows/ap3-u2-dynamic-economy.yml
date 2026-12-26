@@ -1,6 +1,7 @@
 name: AP3-U2 Dynamic Economy Verification
 on:
   workflow_dispatch:
+  workflow_call:
   pull_request:
     paths:
       - 'scripts/economy-stress.ts'

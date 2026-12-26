@@ -1,0 +1,70 @@
+name: AP3 H1 R1 storage qualification
+on:
+  push:
+    branches: [test/ap3-final-remediation-qa, test/ap3-h1-final-fixtures]
+    paths:
+      - scripts/ap3-h1-storage.ts
+      - .github/workflows/ap3-h1-storage.yml
+  workflow_dispatch:
+  workflow_call:
+jobs:
+  h1_storage:
+    name: H1 R1 - extended independent storage checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: H1 extended suite - run all checks, collect failures
+        run: NODE_OPTIONS=--expose-gc npx --yes tsx scripts/ap3-h1-storage.ts
+  negative_fixture:
+    name: H1 test-of-tests - injected failure must be rejected
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Require controlled negative fixture to fail
+        shell: bash
+        run: |
+          set +e
+          H1_INJECT_FAILURE=1 NODE_OPTIONS=--expose-gc npx --yes tsx scripts/ap3-h1-storage.ts > h1-negative.log 2>&1
+          result=$?
+          set -e
+          tail -n 16 h1-negative.log
+          if [ "$result" -eq 0 ]; then
+            echo "STOP: negative fixture was incorrectly accepted" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if ! grep -q 'INJECTED_NEGATIVE_FIXTURE' h1-negative.log; then
+            echo "STOP: suite failed for an unexpected reason" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if ! grep -q '"failed":1' h1-negative.log; then
+            echo "STOP: injected failure was not counted as exactly one failed check" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "GO: injected negative fixture produced expected nonzero suite exit" | tee -a "$GITHUB_STEP_SUMMARY"
+  gate_h1_preliminary:
+    name: H1 preliminary STOP/GO - not final H1 acceptance
+    needs: [h1_storage, negative_fixture]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate H1 storage qualification
+        env:
+          RESULT: ${{ needs.h1_storage.result }}
+          NEGATIVE: ${{ needs.negative_fixture.result }}
+        run: |
+          if [ "$RESULT" = success ] && [ "$NEGATIVE" = success ]; then
+            echo "PRELIMINARY GO: H1 R1 storage checks passed; H1 final gate remains STOP pending full interrupted-write, long-career and boundary tests." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "STOP: H1 R1 qualification failed or incomplete: storage=$RESULT negative=$NEGATIVE" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

@@ -1,0 +1,70 @@
+name: AP3 H1 T6 long-career storage matrix
+on:
+  push:
+    branches: [test/ap3-final-remediation-qa]
+    paths:
+      - scripts/economy-stress.ts
+      - src/context/GameContext.tsx
+      - .github/workflows/ap3-h1-t6-long-career.yml
+  workflow_dispatch:
+  workflow_call:
+jobs:
+  negative_fixture:
+    name: H1-T6 negative control – stale primary must be detected
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Require actual in-memory/persisted mismatch to fail
+        shell: bash
+        run: |
+          set +e
+          H1_INJECT_STALE_SAVE=1 NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts 0 balanced no-career 1 > h1-stale-negative.log 2>&1
+          code=$?
+          set -e
+          tail -n 40 h1-stale-negative.log
+          if [ "$code" -eq 0 ] || ! grep -q 'H1_INJECTED_STALE_PRIMARY' h1-stale-negative.log || ! grep -q 'H1-T6 INDEPENDENT_STATE_MISMATCH' h1-stale-negative.log; then
+            echo "STOP: actual stale-primary control not correctly rejected" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "PASS: actual stale primary rejected by independent state assertion" | tee -a "$GITHUB_STEP_SUMMARY"
+  h1_t6:
+    needs: negative_fixture
+    name: H1-T6 D${{ matrix.division }} ${{ matrix.strategy }} ${{ matrix.seasons }} seasons
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        division: [0, 1, 2, 3]
+        strategy: [cautious, balanced, aggressive]
+        seasons: [5, 10, 20]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run real-career save and quota assertions
+        run: NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} no-career ${{ matrix.seasons }}
+  gate:
+    name: H1-T6 36 scenario aggregate STOP/GO
+    needs: [negative_fixture, h1_t6]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate all matrix jobs
+        env:
+          MATRIX_RESULT: ${{ needs.h1_t6.result }}
+          NEGATIVE_RESULT: ${{ needs.negative_fixture.result }}
+        run: |
+          if [ "$MATRIX_RESULT" = success ] && [ "$NEGATIVE_RESULT" = success ]; then
+            echo "T6 MATRIX GO: 36/36 jobs plus stale-primary negative control passed. Final H1 remains STOP until evidence and remaining coverage are reviewed." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "STOP: H1-T6 matrix incomplete or failed: $MATRIX_RESULT; negative control: $NEGATIVE_RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

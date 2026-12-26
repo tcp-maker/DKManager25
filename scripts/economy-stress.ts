@@ -8,6 +8,7 @@
  * Outcomes are illustrative scenarios, not a population-wide statistical forecast.
  */
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { getHeapSpaceStatistics, getHeapStatistics } from 'node:v8';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -42,6 +43,8 @@ const storage = new Map<string, string>();
 const SAVE_KEY = 'dkmanager25_gamestate';
 let quotaRejectedWrites=0;
 let primaryQuotaFailures=0;
+let primaryWriteCompletions=0;
+let stalePrimaryInjected=false;
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
   getItem:(key:string)=>storage.get(key)??null,
   setItem:(key:string,value:string)=>{
@@ -54,12 +57,20 @@ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
       error.name='QuotaExceededError';
       throw error;
     }
+    // Test-only fault: keep the previous valid primary bytes while pretending
+    // the first changed primary write succeeded. Backup/history are untouched.
+    if(key===SAVE_KEY && process.env.H1_INJECT_STALE_SAVE==='1' &&
+        !stalePrimaryInjected && storage.has(key) && storage.get(key)!==value){
+      stalePrimaryInjected=true;
+      console.log('H1_INJECTED_STALE_PRIMARY');
+      return;
+    }
     storage.set(key,value);
+    if(key===SAVE_KEY)primaryWriteCompletions++;
   },
   removeItem:(key:string)=>{storage.delete(key);},
 }});
 const getSaved=()=>storage.get(SAVE_KEY)??'';
-const read=()=>decodeGameSave(getSaved()) as GameState;
 const archiveFootprint=(state:GameState)=>{
   const sections:Record<string,unknown>={
     leagueMatches:state.leagueMatches,seasonHistory:state.seasonHistory,
@@ -74,11 +85,11 @@ const archiveFootprint=(state:GameState)=>{
 };
 
 let providerCaptures=0;
-const capture=(state:GameState)=>{
+const capture=(state:GameState,observeStateCommit:(state:Readonly<GameState>)=>void)=>{
   providerCaptures++;
   let actions!: ReturnType<typeof useGame>;
   const Capture=()=>{actions=useGame();return null;};
-  renderToStaticMarkup(createElement(GameProvider,{initialState:state,children:createElement(Capture)}));
+  renderToStaticMarkup(createElement(GameProvider,{initialState:state,observeStateCommit,children:createElement(Capture)}));
   return actions;
 };
 const price=(p:Player)=>p.askingPrice??p.value;
@@ -91,12 +102,26 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   const careerMode=careerSeed!==undefined;
   const seedLabel=careerMode?`career-stress-v1:${careerSeed}`:'economic-stress-v1';
   const club=LEAGUES[division].teams[0],profile=profiles[strategy];
+  const recoveryMode=process.env.AP3_RECOVERY_MODE??'reference';
+  assert.ok(['reference','cost-reduction'].includes(recoveryMode));
+  let recoveryWeeks=0;
   const initial=createNewClubGameState(club);
   storage.clear();storage.set(SAVE_KEY,JSON.stringify(initial));quotaRejectedWrites=0;primaryQuotaFailures=0;
-  let actions=capture(initial),state=initial;
+  primaryWriteCompletions=0;stalePrimaryInjected=false;
+  // This expected value originates from GameProvider's stateRef, independently
+  // of the codec and storage. JSON semantics match the product's save contract.
+  let expectedSave=JSON.stringify(initial);
+  let committedSavePoints=0, verifiedCommittedSavePoints=0;
+  const observe=(committed:Readonly<GameState>)=>{
+    expectedSave=JSON.stringify(committed);
+    committedSavePoints++;
+  };
+  const mount=(current:GameState)=>capture(current,observe);
+  let actions=mount(initial),state=initial;
   let weeks=0,minCash=initial.budget,maxDebt=0,negativeWeeks=0,peakBytes=Buffer.byteLength(getSaved()),peakUtf16=getSaved().length*2,blocked=false;
   let loanTotal=0,interest=0,pokal=0,gate=0,operating=0,win=0,draw=0,loss=0;
   let lastSeason=0;
+  let previousSettlementCash=initial.budget;
   let finalMatchSquad: number | null = null;
   let cupPlayed=0,shootouts=0,penaltyKicks=0,academySignings=0,retired=0,reloads=0,formationEffect=0,styleEffect=0,expectedPoints=0,expected442=0;
   let rolePenaltySlots=0,totalSlots=0;
@@ -105,13 +130,26 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   const styleCounts=Object.fromEntries(PLAY_STYLES.map(style=>[style,0])) as Record<Tactics['style'],number>;
   const seed=seededRandom(`${seedLabel}:${club.id}`);
   Math.random=seed;
+  let verifiedSavePoints=0;
   const sync=()=>{
     // A rejected initial write is recoverable when storage.ts removes optional
     // snapshots and retries. Verify the final active save, not transient errors.
     const raw=getSaved();
     assert.ok(raw,'active career save is missing');
-    state=read();
+    const loaded=loadStoredGameResult();
+    if(loaded.status!=='valid')throw new Error('H1-T6: active save must decode at each synchronization');
+    assert.ok(isDeepStrictEqual(loaded.state,JSON.parse(expectedSave)),
+      'H1-T6 INDEPENDENT_STATE_MISMATCH: committed in-memory state differs from persisted primary');
+    // Each observed action boundary must account for every successful primary
+    // write. Fail rather than silently accepting unverified intermediate commits.
+    assert.ok(committedSavePoints-verifiedCommittedSavePoints<=1,
+      'H1-T6: multiple unverified GameProvider commits between synchronizations');
+    assert.equal(primaryWriteCompletions,committedSavePoints,
+      'H1-T6: committed state and successful primary-write counts differ');
+    verifiedCommittedSavePoints=committedSavePoints;
+    state=loaded.state as GameState;
     assert.ok(state && state.selectedClub,'active career save is invalid');
+    verifiedSavePoints++;
     return state;
   };
   const action=(fn:()=>unknown)=>{const result=fn();sync();return result;};
@@ -285,12 +323,12 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       const pending=state.pendingMatch!;
       const record=pending.records.find(r=>r.isUserMatch)!;
       assert.deepEqual(record.tactics,setup.snapshot);
-      assert.equal(actions.startMatch(fixture.id),false);
+      assert.equal(action(()=>actions.startMatch(fixture.id)),false);
       // Exercise reload mid-match at every season's first fixture.
       if(!isCup&&state.week===1){
         const restored=loadGameState(decodeGameSave(getSaved()))!;
         assert.deepEqual(JSON.parse(JSON.stringify(restored.pendingMatch)),JSON.parse(JSON.stringify(pending)));
-        actions=capture(restored);state=restored;
+        actions=mount(restored);state=restored;
         reloads++;
       }
       // A speed change after the simulated end calls real finishRoundMatch.
@@ -326,6 +364,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     }finally{Date.now=originalNow;Math.random=originalRng;}
   };
   const economicCheckpoints: Array<Record<string,number|string|null>> = [];
+  const liquidityDiagnostic = {negativeWithoutLoan:0,negativeWithLoan:0,negativeEquityWeeks:0,negativeCashPositiveEquityWeeks:0,maxConsecutiveNegative:0,negativeStreak:0,bankruptcyWeeks:0,negativeWithPositiveOperatingNet:0};
   const captureEconomicCheckpoint = (completedSeason:number) => {
     const forecast=getWeekForecast(state);
     const squad=Object.values(state.squad.players);
@@ -386,7 +425,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       // Real saved-state reload at each season boundary.
       const restored=loadGameState(decodeGameSave(getSaved()))!;
       assert.equal(restored.budget,state.budget);assert.deepEqual(restored.economy.archivedWeeks,state.economy.archivedWeeks);
-      actions=capture(restored);state=restored;
+      actions=mount(restored);state=restored;
       if(profile.loan&&state.economy.debt===0)loan();
       const academyBefore=Object.keys(state.squad.players).length;
       for(const candidate of [...state.academy.candidates].sort((a,b)=>b.player.asi-a.player.asi)){
@@ -439,7 +478,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
         const level=which==='training'?state.trainingFacilityLevel:state.medicalFacilityLevel;
         const cost=getFacilityUpgradeCost(level,costs);
         if(level<profile.facility&&cost!==null&&state.budget-cost>=profile.reserve){
-          actions=capture(state);
+          actions=mount(state);
           action(()=>which==='training'?actions.upgradeTrainingFacility():actions.upgradeMedicalFacility());
         }
       }
@@ -449,7 +488,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
         const preview=getStadiumUpgradePreview(state);
         if(state.budget-STADIUM_UPGRADE_COST>=profile.reserve&&
           (strategy==='aggressive'&&state.stadiumCapacity<5500||state.fanCount>=state.stadiumCapacity&&preview.paybackWeeks!==null&&preview.paybackWeeks<=44)){
-          actions=capture(state);action(()=>actions.upgradeStadium());
+          actions=mount(state);action(()=>actions.upgradeStadium());
         }
       }else if(stadiumPolicy!=='hold'){
         const demand=state.fanCount;
@@ -459,13 +498,24 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
         if(stadiumPolicy==='adapt'&&capacity-demand>=1000&&demand<capacity/2&&capacity>1000){
           const seats=([2500,2000,1500,1000,500] as const).find(step=>
             capacity-step>=Math.max(500,demand+500)&&state.budget-step*100>=profile.reserve);
-          if(seats){actions=capture(state);assert.equal(action(()=>actions.changeStadium('reduce',seats)),null);}
+          if(seats){actions=mount(state);assert.equal(action(()=>actions.changeStadium('reduce',seats)),null);}
         }else if(demand>capacity&&state.budget-500000>=profile.reserve){
-          actions=capture(state);assert.equal(action(()=>actions.changeStadium('expand',500)),null);
+          actions=mount(state);assert.equal(action(()=>actions.changeStadium('expand',500)),null);
         }
       }
     }
     if(isGameOver(state))break;
+    if(recoveryMode==='cost-reduction'&&state.budget<0){
+      const before=getWeekForecast(state);
+      actions=mount(state);
+      const coachResult=action(()=>actions.setCoachLevel(0));
+      actions=mount(state);
+      const academyResult=action(()=>actions.setAcademyLevel(0));
+      actions=mount(state);
+      const after=getWeekForecast(state);
+      recoveryWeeks++;
+      console.log(JSON.stringify({kind:'A2.1-recovery-action',season,week,coachResult,academyResult,beforeExpenses:before.expenses,afterExpenses:after.expenses,cash:state.budget}));
+    }
     // A real match needs eleven players, not eight. Try legal market purchases
     // before kickoff without gifting cash, players, or relaxing the match rules.
     if(Object.keys(state.squad.players).length<11){
@@ -492,6 +542,21 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
         break;
       }
     }
+    // R2: assess the playable squad before the match, not after end-of-season
+    // retirement (which can legitimately shrink a completed career's roster).
+    // A solvent club with enough affordable transfer options must retain a
+    // full eleven and coverage in each position group.
+    if(state.budget>0 && !state.economy.isBankrupt){
+      const availablePlayers=Object.values(state.transferMarket).filter(p=>p.age<35 && price(p)<=state.budget);
+      const squadPlayers=Object.values(state.squad.players);
+      const missing=positions.filter(pos=>!squadPlayers.some(p=>p.position===pos));
+      if(availablePlayers.length>=11){
+        assert.ok(squadPlayers.length>=11,
+          `R2: solvent playable squad below eleven at season ${season}, week ${week}: ${squadPlayers.length}`);
+        assert.deepEqual(missing,[],
+          `R2: missing positional coverage at season ${season}, week ${week}`);
+      }
+    }
     if(!careerMode)action(()=>actions.setStartingLineup(legacy442?recommendLegacy442(Object.values(state.squad.players)):getRecommendedLineup(Object.values(state.squad.players))));
     const fixture=getCurrentFixture(state)!;
     assert.ok(fixture, key);
@@ -505,7 +570,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     const sequence=state.economy.transactionSequence, openingDebt=state.economy.debt;
     assert.notEqual(actions.handleNextWeek(key),null,`settlement ${club.name} ${strategy} ${key}`);
     sync();
-    assert.equal(actions.handleNextWeek(key),null);
+    assert.equal(action(()=>actions.handleNextWeek(key)),null);
     assert.equal(state.budget,forecast.cashAfterSettlement,`cash ${key}`);
     const entries=getAccountingEntries(state.economy,season,week);
     const weekSummary=calculatePeriodSummary(entries,season,week);
@@ -520,7 +585,19 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     // Forecast operating income/expenses including interest, excluding principal and transfer cash.
     operating+=forecast.net+forecast.principalRepayment;
     weeks++;minCash=Math.min(minCash,state.budget);maxDebt=Math.max(maxDebt,state.economy.debt);
-    if(state.budget<0)negativeWeeks++;
+    if(state.budget<0){
+      negativeWeeks++;
+      liquidityDiagnostic.negativeStreak++;
+      liquidityDiagnostic.maxConsecutiveNegative=Math.max(liquidityDiagnostic.maxConsecutiveNegative,liquidityDiagnostic.negativeStreak);
+      if(state.economy.debt===0)liquidityDiagnostic.negativeWithoutLoan++;else liquidityDiagnostic.negativeWithLoan++;
+      if(forecast.net+forecast.principalRepayment>0)liquidityDiagnostic.negativeWithPositiveOperatingNet++;
+    }else liquidityDiagnostic.negativeStreak=0;
+    const diagnosticEquity=state.budget+calculateSquadValue(state.squad.players)+state.economy.stadiumBookValue-state.economy.debt;
+    if(diagnosticEquity<0)liquidityDiagnostic.negativeEquityWeeks++;
+    if(state.budget<0 && diagnosticEquity>0)liquidityDiagnostic.negativeCashPositiveEquityWeeks++;
+    if(state.economy.isBankrupt)liquidityDiagnostic.bankruptcyWeeks++;
+    assert.equal(liquidityDiagnostic.negativeWithoutLoan+liquidityDiagnostic.negativeWithLoan,negativeWeeks,'A2-D1: negative cash classification');
+    if(state.budget<0 || state.economy.isBankrupt) console.log(JSON.stringify({diagnostic:'A2-D1',club:club.name,strategy,season,week,cash:state.budget,debt:state.economy.debt,equity:diagnosticEquity,bankrupt:state.economy.isBankrupt,crisisWeeks:state.economy.consecutiveCrisisWeeks,boardStatus:state.economy.boardStatus,openingDebt,principal:forecast.principalRepayment,operatingNet:forecast.net+forecast.principalRepayment}));
     peakBytes=Math.max(peakBytes,Buffer.byteLength(getSaved()));peakUtf16=Math.max(peakUtf16,getSaved().length*2);
     if(week===22 && [1,5,10,15,20].includes(season)) console.log(JSON.stringify(economicDiagnosis('season-checkpoint')));
     if(week===22||isGameOver(state)){
@@ -545,6 +622,21 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       assert.equal(initial.budget+account.reduce((sum,t)=>sum+(t.type==='income'?t.amount:-t.amount),0),state.budget,
         `lifetime reconciles ${club.name} ${strategy} ${key}`);
       assert.equal(state.economy.historyIncompleteThroughSeason,0);
+      // FP1/FP2/FP3/FP5: annual source-separated financial evidence. Keep
+      // earlier checkpoint semantics, and report categorized ledger separately.
+      const periodEntries=account.filter(entry=>entry.season===season);
+      const totals: Record<string,number>={};
+      for(const entry of periodEntries){
+        const id=entry.type+':'+entry.category;
+        totals[id]=(totals[id]??0)+entry.amount;
+      }
+      const net=periodEntries.reduce((sum,entry)=>sum+(entry.type==='income'?entry.amount:-entry.amount),0);
+      const cashDelta=state.budget-previousSettlementCash;
+      console.log(JSON.stringify({kind:'AP3-season-ledger-v1',club:club.name,division,strategy,stadiumPolicy,recoveryMode,
+        season,week,openingCash:previousSettlementCash,closingCash:state.budget,cashDelta,ledgerNet:net,
+        deltaVsSeasonLabel:cashDelta-net,byCategory:totals,debt:state.economy.debt,
+        stadiumCapacity:state.stadiumCapacity,fanCount:state.fanCount,squadSize:Object.keys(state.squad.players).length}));
+      previousSettlementCash=state.budget;
       if([1,5,10,15,20].includes(season)||isGameOver(state)) captureEconomicCheckpoint(season);
       if(season%5===0||isGameOver(state)) { const heapBeforeGcMiB=Math.round(process.memoryUsage().heapUsed/1048576); if(typeof globalThis.gc==='function')globalThis.gc(); const memory=process.memoryUsage(); console.log(JSON.stringify({heapBeforeGcMiB,archiveFootprint:archiveFootprint(state),progress:true,club:club.name,strategy,season,weeks,cash:state.budget,bytes:peakBytes,heapUsedMiB:Math.round(memory.heapUsed/1048576),heapTotalMiB:Math.round(memory.heapTotal/1048576),providerCaptures,heapSpacesMiB:Object.fromEntries(getHeapSpaceStatistics().filter(space=>space.space_used_size>0).map(space=>[space.space_name,Math.round(space.space_used_size/1048576)])),v8HeapLimitMiB:Math.round(getHeapStatistics().heap_size_limit/1048576),rssMiB:Math.round(memory.rss/1048576),storedKeys:[...storage.keys()],storedUtf16MiB:Math.round([...storage.values()].reduce((n,v)=>n+v.length*2,0)/1048576*100)/100})); }
     }
@@ -556,8 +648,25 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   assert.equal(initial.budget+account.reduce((n,t)=>n+(t.type==='income'?t.amount:-t.amount),0),state.budget);
   assert.equal(loanTotal-sum('loan_repayment'),state.economy.debt);
   const lastSeasonSummary=calculateSeasonSummary(account,state.season);
+  // R1/R2 remediation gate: successful process exit must not conceal a lost
+  // primary save or a solvent club blocked by an unplayable squad.
+  const finalSaved=loadStoredGameResult();
+  assert.equal(finalSaved.status,'valid','R1: final primary career save must remain readable');
+  // QuotaExceededError on an initial write can be recoverable: storage.ts
+  // removes optional snapshots and retries the active save. Check the actual
+  // persisted state rather than treating a successful retry as data loss.
+  assert.ok(finalSaved.status==='valid'&&isDeepStrictEqual(finalSaved.state,JSON.parse(expectedSave)),
+    'H1-T6 INDEPENDENT_STATE_MISMATCH: final primary differs from committed in-memory state');
+  assert.ok(verifiedCommittedSavePoints>0,'H1-T6: no independent state commits were verified');
+  assert.equal(verifiedCommittedSavePoints,committedSavePoints);
+  assert.equal(primaryWriteCompletions,committedSavePoints);
+  console.log(JSON.stringify({storageRecovery:true,primaryQuotaRetries:primaryQuotaFailures,
+    quotaRejectedWrites,activeSaveReadable:finalSaved.status==='valid',verifiedSavePoints,
+    committedSavePoints,verifiedCommittedSavePoints,primaryWriteCompletions,independentMemoryReference:true}));
+  assert.ok(!(blocked && state.budget>0),
+    'R2: solvent club must not become blocked by an unplayable squad');
   return {club:club.name,division:LEAGUES[division].name,strategy,status:state.economy.isBankrupt?'bankrupt':isCareerComplete(state)?'complete':blocked?'blocked':state.season>maxSeasons?'partial':'other',
-    economicCheckpoints,stadiumPolicy,
+    economicCheckpoints,stadiumPolicy,liquidityDiagnostic,recoveryMode,recoveryWeeks,
     weeks,season:state.season,finalMatchSquad,finalDivision:state.selectedClub?.league,cash:state.budget,minCash,maxDebt,negativeWeeks,
     finalDebt:state.economy.debt,equity:summary.equity,loanTotal,interest,pokal,gate,operating,win,draw,loss,
     fans:state.fanCount,stadium:state.stadiumCapacity,players:Object.keys(state.squad.players).length,
@@ -572,7 +681,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       leaguePath:state.seasonHistory.map(entry=>({season:entry.season,division:entry.leagueName,position:entry.finalPosition,points:entry.standings.find(r=>r.teamId===club.id)?.points})),
     }:{})};
 }
-const divisionArg=process.argv[2],strategyArg=process.argv[3],careerSeed=process.argv[4],maxSeasons=process.argv[5]===undefined?20:Number(process.argv[5]);
+const divisionArg=process.argv[2],strategyArg=process.argv[3],careerSeed=process.argv[4]==='no-career'?undefined:process.argv[4],maxSeasons=process.argv[5]===undefined?20:Number(process.argv[5]);
 assert.ok(Number.isInteger(maxSeasons)&&maxSeasons>=1&&maxSeasons<=20);
 const legacy442=process.argv[6]==='legacy442';
 const stadiumPolicy=process.argv[7]??'legacy';
@@ -621,3 +730,4 @@ const verifyBrowserSaveRegression = async () => {
   console.log(JSON.stringify({ regression: 'browser-save-history-backup-restore-reset', status: 'passed' }));
 };
 await verifyBrowserSaveRegression();
+

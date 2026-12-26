@@ -1,0 +1,98 @@
+name: AP3 consolidated verification – independent candidate
+on:
+  push:
+    branches: [test/ap3-consolidated-verification]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    name: 0 – typecheck, unit regression, build and combined smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - name: Run existing data and library regression suites (AP2 long-career suite separate)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find src -type f \( -name '*.test.ts' -o -name '*.test.tsx' \) ! -name 'ap2FullCareerValidation.test.ts' | sort)
+          test "${#files[@]}" -gt 0
+          npx --yes tsx --test "${files[@]}"
+      - run: npm run build
+      - name: Combined H1/P/U2 smoke on candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p smoke
+          for pair in '0 balanced' '3 aggressive'; do
+            read -r division strategy <<< "$pair"
+            file="smoke/d${division}-${strategy}.log"
+            NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts "$division" "$strategy" ap3-consolidation-smoke 1 > "$file" 2>&1 || { tail -n 100 "$file"; exit 1; }
+            grep -q '"independentMemoryReference":true' "$file"
+            grep -q '"kind":"AP3-season-ledger-v1"' "$file"
+            grep -q '"status":"partial"' "$file"
+          done
+      - name: Preserve combined smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ap3-consolidated-smoke
+          path: smoke
+          if-no-files-found: warn
+
+  h1-fixtures:
+    needs: preflight
+    uses: ./.github/workflows/ap3-h1-storage.yml
+
+  h1-matrix:
+    needs: h1-fixtures
+    uses: ./.github/workflows/ap3-h1-t6-long-career.yml
+
+  economy-audit:
+    needs: h1-fixtures
+    uses: ./.github/workflows/ap3-economy-audit.yml
+
+  a2-isolated:
+    needs: preflight
+    uses: ./.github/workflows/ap3-a2-t1.yml
+
+  p-rocket:
+    needs: h1-fixtures
+    uses: ./.github/workflows/ap3-test-rocket.yml
+
+  u2-stadium:
+    needs: h1-fixtures
+    uses: ./.github/workflows/ap3-u2-dynamic-economy.yml
+
+  technical-gate:
+    name: Consolidated technical STOP/GO (not material AP3 approval)
+    needs: [preflight, h1-fixtures, h1-matrix, economy-audit, a2-isolated, p-rocket, u2-stadium]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every technical stream on this revision
+        env:
+          PRE: ${{ needs.preflight.result }}
+          H1F: ${{ needs.h1-fixtures.result }}
+          H1M: ${{ needs.h1-matrix.result }}
+          ECO: ${{ needs.economy-audit.result }}
+          A2: ${{ needs.a2-isolated.result }}
+          P: ${{ needs.p-rocket.result }}
+          U2: ${{ needs.u2-stadium.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for value in "$PRE" "$H1F" "$H1M" "$ECO" "$A2" "$P" "$U2"; do
+            if [ "$value" != success ]; then
+              echo 'STOP: a mandatory candidate technical stream failed or was not executed' | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          done
+          echo 'TECHNICAL STREAMS GO: still requires evidence review, approved economic tolerances, material H2/H3/H4/H5/H6 verification and user approval. AP3 remains STOP for release.' | tee -a "$GITHUB_STEP_SUMMARY"

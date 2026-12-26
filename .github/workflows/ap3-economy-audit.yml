@@ -4,12 +4,16 @@ on:
   push:
     branches:
       - test/ap3-economy-scenarios
+      - test/ap3-final-remediation-qa
+    paths-ignore:
+      - 'docs/**'
+      - 'scripts/ap3-a2-t1.ts'
+      - '.github/workflows/ap3-a2-t1.yml'
+      - 'scripts/ap-model-a11-evidence.mjs'
+      - '.github/workflows/ap-model-a11-evidence.yml'
+      - '.github/workflows/ap-model-a11-gate.yml'
   workflow_dispatch:
-  pull_request:
-    paths:
-      - '.github/workflows/ap3-economy-audit.yml'
-      - 'scripts/economy-stress.ts'
-      - 'scripts/ap3-r3-audit-classifier.cjs'
+  workflow_call:
 
 permissions:
   contents: read
@@ -23,6 +27,7 @@ jobs:
       matrix:
         division: [0, 1, 2, 3]
         strategy: [cautious, balanced, aggressive]
+        seed: [ap3-balance-01, ap3-balance-02, ap3-balance-03]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,30 +35,41 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - name: Test 5, 10 and 20 seasons in isolated processes
+      - name: Test 20 seasons with independent scenario seeds
         shell: bash
         run: |
           set -uo pipefail
           failed=0
-          for seasons in 5 10 20; do
-            echo "::group::Division ${{ matrix.division }} / ${{ matrix.strategy }} / ${seasons} seasons"
-            NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-audit ${seasons} > "ap3-${seasons}.log" 2>&1
-            code=$?
-            cat "ap3-${seasons}.log"
-            if [ "$code" -ne 0 ]; then
-              echo "R3 FAIL: simulator exited with code $code" >&2
-              failed=1
-            elif ! node scripts/ap3-r3-audit-classifier.cjs "ap3-${seasons}.log" "$seasons"; then
-              echo "AP3 audit failed: division ${{ matrix.division }} / ${{ matrix.strategy }} / ${seasons} seasons" >&2
-              failed=1
-            fi
-            echo "::endgroup::"
-          done
+          seasons=20
+          echo "::group::Division ${{ matrix.division }} / ${{ matrix.strategy }} / ${seasons} seasons"
+          NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ${{ matrix.seed }} ${seasons} > "ap3-${seasons}.log" 2>&1
+          code=$?
+          cat "ap3-${seasons}.log"
+          if [ "$code" -ne 0 ]; then failed=1; fi
+          if ! node scripts/ap3-r3-audit-classifier.cjs "ap3-${seasons}.log" "$seasons"; then failed=1; fi
+          node --input-type=module - "ap3-${seasons}.log" <<'JS'
+          import fs from 'node:fs';
+          const line=fs.readFileSync(process.argv[2],'utf8').split('\n').filter(l=>l.includes('{"result":')).at(-1);
+          if(!line) throw Error('Missing scenario result');
+          const r=JSON.parse(line.slice(line.indexOf('{"result":'))).result;
+          if(r.seed!=='${{ matrix.seed }}'||r.strategy!=='${{ matrix.strategy }}'||r.stadiumPolicy!=='legacy'||r.recoveryMode!=='reference') throw Error('Scenario identity mismatch');
+          const d=r.liquidityDiagnostic;
+          if(!d || !Number.isFinite(r.cash) || !Number.isFinite(r.negativeWeeks)) throw Error('Missing diagnostic fields');
+          const rows=fs.readFileSync(process.argv[2],'utf8').split('\n').flatMap(l=>{try{return [JSON.parse(l)]}catch{return []}});
+          const storage=rows.filter(x=>x.storageRecovery===true);
+          if(storage.length!==1||storage[0].independentMemoryReference!==true||storage[0].activeSaveReadable!==true||storage[0].committedSavePoints!==storage[0].verifiedCommittedSavePoints||storage[0].primaryWriteCompletions!==storage[0].committedSavePoints) throw Error('Missing independent storage evidence');
+          const ledgers=rows.filter(x=>x.kind==='AP3-season-ledger-v1');
+          if(r.status==='complete'&&(ledgers.filter(x=>x.week===22).length!==20||new Set(ledgers.filter(x=>x.week===22).map(x=>x.season)).size!==20)) throw Error('Missing annual ledger evidence');
+          const flags={cashAbove100m:r.cash>100000000,negativeWithoutLoan:d.negativeWithoutLoan>0,negativeStreakAboveSeason:d.maxConsecutiveNegative>22,terminalSquadBelow11:r.players<11};
+          console.log(JSON.stringify({kind:'provisional-balance-screen',seed:r.seed,flags,materialAcceptance:'not-evaluated'}));
+          JS
+          if [ "$?" -ne 0 ]; then failed=1; fi
+          echo "::endgroup::"
           exit "$failed"
       - name: Upload scenario logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ap3-division-${{ matrix.division }}-${{ matrix.strategy }}
+          name: ap3-division-${{ matrix.division }}-${{ matrix.strategy }}-${{ matrix.seed }}
           path: ap3-*.log
           if-no-files-found: warn

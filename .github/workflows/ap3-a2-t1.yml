@@ -1,0 +1,20 @@
+name: AP3 A2-T1 isolated liquidity
+on:
+  push:
+    branches: [test/ap3-final-remediation-qa]
+    paths:
+      - scripts/ap3-a2-t1.ts
+      - .github/workflows/ap3-a2-t1.yml
+  workflow_dispatch:
+  workflow_call:
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx --yes tsx scripts/ap3-a2-t1.ts
