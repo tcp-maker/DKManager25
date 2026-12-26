@@ -1,0 +1,107 @@
+name: AP3 material balance – stage 1 individual qualification
+on:
+  push:
+    branches: [test/ap3-material-balance-v1]
+    paths:
+      - 'scripts/ap3-material-**'
+      - '.github/workflows/ap3-material-stage1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  metrics:
+    name: Stage 1 – metric and classifier positive/negative controls
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Require 11 actual controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap scripts/ap3-material-metrics.test.mjs | tee metric-controls.tap
+          grep -qx '# tests 11' metric-controls.tap
+          grep -qx '# pass 11' metric-controls.tap
+          grep -qx '# fail 0' metric-controls.tap
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-material-metric-controls
+          path: metric-controls.tap
+  existing-contracts:
+    name: Stage 1 – actual kickoff, finance and investment regression
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run existing U1, R2 and U2 controls without changing source
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes tsx --test --test-reporter=tap scripts/ap3-r2-kickoff.test.ts scripts/ap3-r2-tactical-coverage.test.ts src/data/economyBalance.test.ts src/data/stadiumEconomy.test.ts src/lib/aiSquadDevelopment.test.ts | tee contracts.tap
+          grep -q '^# pass [1-9]' contracts.tap
+          grep -qx '# fail 0' contracts.tap
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-material-existing-contracts
+          path: contracts.tap
+  h1:
+    uses: ./.github/workflows/ap3-h1-storage.yml
+  source:
+    name: Stage 1 – fixed-input source / ${{ matrix.mode }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [commercial, ai, stadium]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run all selected fixtures and preserve separate technical/material counts
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes tsx scripts/ap3-material-individual.ts ${{ matrix.mode }} | tee individual-${{ matrix.mode }}.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-material-individual-${{ matrix.mode }}
+          path: |
+            individual-${{ matrix.mode }}.json
+            individual-${{ matrix.mode }}.log
+          if-no-files-found: error
+  stage-gate:
+    name: Stage 1 evidence STOP/GO – no automatic start of multidimensional acceptance
+    needs: [metrics,existing-contracts,h1,source]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate stage results without overriding any failed criterion
+        env:
+          METRICS: ${{ needs.metrics.result }}
+          CONTRACTS: ${{ needs.existing-contracts.result }}
+          H1: ${{ needs.h1.result }}
+          SOURCE: ${{ needs.source.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Stage 1: metric controls=$METRICS contracts=$CONTRACTS H1=$H1 actual source=$SOURCE" | tee -a "$GITHUB_STEP_SUMMARY"
+          for value in "$METRICS" "$CONTRACTS" "$H1" "$SOURCE"; do
+            if [ "$value" != success ]; then
+              echo 'STAGE 1 STOP: material deviation, failed test or incomplete evidence. Inspect individual JSON to distinguish.' | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          done
+          echo 'Individual automated controls GO; practical devices, dynamic scenarios and multidimensional tuple coverage remain outstanding. AP3 release STOP.' | tee -a "$GITHUB_STEP_SUMMARY"
