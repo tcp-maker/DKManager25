@@ -1,0 +1,22 @@
+{
+  "gentest": "10.1",
+  "step": "2/4",
+  "approvedStart": "2026-12-26",
+  "seed": "ap3-r3r4-y3-validation-02",
+  "control": "Z1 from 51969697175",
+  "arms": [
+    "Z2",
+    "Z3",
+    "Z4"
+  ],
+  "strategies": [
+    "cautious",
+    "balanced"
+  ],
+  "divisions": [
+    0,
+    3
+  ],
+  "seasons": 20,
+  "scope": "diagnostic only; frozen acceptance criteria unchanged; no main integration"
+}
