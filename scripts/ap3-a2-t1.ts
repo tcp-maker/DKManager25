@@ -33,6 +33,34 @@ tests.push(
 ['D10',()=>{const b={cash:-100000,debt:0,equity:900000,wageBill:100000,projectedIncome:300000,weeklyCashflow:100000};assert.equal(board({...b,weeklyCashflow:-150000}).level,'Kritisk');assert.equal(board({...b,weeklyCashflow:-150001}).level,'Kritisk');assert.equal(board({...b,weeklyCashflow:-150001,wageBill:240000}).level,'Krise')}]
 );
 
+// Experimental credit policies: isolated only; no production wiring.
+// Rate is an explicit scenario parameter, not an approved game balance.
+type CreditVariant='K0'|'K1'|'K2'|'K3';
+type CreditInput={cash:number,debt:number,squadValue:number,stadiumBookValue:number,crisis:boolean,recoveryPlan:boolean,weeklyOverdraftRate:number};
+function creditExperiment(variant:CreditVariant,x:CreditInput){
+ if(!Number.isFinite(x.weeklyOverdraftRate)||x.weeklyOverdraftRate<0||x.weeklyOverdraftRate>1)throw new Error('Invalid experimental rate');
+ const reference=loan(x);
+ const overdraft=Math.max(0,-x.cash);
+ const priced=variant==='K1'||variant==='K3';
+ const conditional=variant==='K2'||variant==='K3';
+ const overdraftInterest=priced?Math.round(overdraft*x.weeklyOverdraftRate):0;
+ const limit=conditional&&x.crisis?(x.recoveryPlan?Math.min(reference.amount,overdraft):0):reference.amount;
+ return {overdraft,overdraftInterest,loanLimit:limit,cashAfterInterest:x.cash-overdraftInterest};
+}
+const creditFixture:CreditInput={cash:-100000,debt:0,squadValue:400000,stadiumBookValue:600000,crisis:true,recoveryPlan:false,weeklyOverdraftRate:0.01};
+tests.push(
+['K0-reference',()=>{const x=creditExperiment('K0',creditFixture);assert.equal(x.loanLimit,450000);assert.equal(x.overdraftInterest,0)}],
+['K1-price',()=>{const x=creditExperiment('K1',creditFixture);assert.equal(x.overdraftInterest,1000);assert.equal(x.cashAfterInterest,-101000);assert.equal(x.loanLimit,450000)}],
+['K2-block',()=>{assert.equal(creditExperiment('K2',creditFixture).loanLimit,0)}],
+['K2-recovery',()=>{assert.equal(creditExperiment('K2',{...creditFixture,recoveryPlan:true}).loanLimit,100000)}],
+['K3-combined',()=>{const x=creditExperiment('K3',{...creditFixture,recoveryPlan:true});assert.equal(x.loanLimit,100000);assert.equal(x.overdraftInterest,1000)}],
+['K-positive',()=>{for(const k of ['K0','K1','K2','K3'] as const){const x=creditExperiment(k,{...creditFixture,cash:100000,crisis:false});assert.equal(x.overdraftInterest,0);assert.equal(x.loanLimit,550000)}}],
+['K-cap',()=>{const x=creditExperiment('K3',{...creditFixture,debt:800000,recoveryPlan:true});assert.equal(x.loanLimit,0)}],
+['K-rate',()=>{for(const rate of [0,0.005,0.01,0.02])assert.equal(creditExperiment('K1',{...creditFixture,weeklyOverdraftRate:rate}).overdraftInterest,Math.round(100000*rate));assert.throws(()=>creditExperiment('K1',{...creditFixture,weeklyOverdraftRate:-1}))}],
+['K-no-crisis',()=>{assert.equal(creditExperiment('K2',{...creditFixture,crisis:false}).loanLimit,450000)}],
+['K-no-overdraft',()=>{assert.equal(creditExperiment('K3',{...creditFixture,cash:100000,recoveryPlan:true}).loanLimit,0)}]
+);
+
 let passed=0;
 for(const [id,test] of tests){try{test();passed++;console.log('PASS A2-T1.'+id)}catch(e){console.error('FAIL A2-T1.'+id,e)}}
 console.log(JSON.stringify({suite:'A2-T1',passed,total:tests.length}));if(passed!==tests.length)process.exitCode=1;
