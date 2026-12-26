@@ -41,7 +41,7 @@ it('can buy a full club XI with at least 1.7m reserve at every starting club, an
   }
   assert.equal(lowest,1710000);
 });
-it('changes only actual gate receipts with venue, while average operations and stadium preview stay identical',()=>{
+it('changes actual gate receipts and marginal attendance cost with venue, while average operations and stadium preview stay identical',()=>{
   for(const [i,{teams}] of LEAGUES.entries()){
     const club=teams[0],base=buyXI(createNewClubGameState(club));
     const fixtures=getSeasonFixtures(club,base.leagueMembership);
@@ -51,11 +51,13 @@ it('changes only actual gate receipts with venue, while average operations and s
     assert.equal(h.mediaIncome,media[i]);assert.equal(a.mediaIncome,h.mediaIncome);
     assert.equal(h.ticketRevenue,Math.min(1200,home.stadiumCapacity)*TICKET_PRICE);assert.equal(a.ticketRevenue,0);
     assert.equal(h.income-a.income,h.ticketRevenue);
-    assert.equal(h.expenses,a.expenses);
+    const marginalCost=120*Math.max(0,Math.min(1200,home.stadiumCapacity)-500);
+    assert.equal(h.operationsCost-a.operationsCost,marginalCost);
+    assert.equal(h.expenses-a.expenses,marginalCost);
     assert.equal(h.averageWeekIncome,a.averageWeekIncome);
     assert.equal(h.averageWeekNet,a.averageWeekNet);
     assert.equal(h.averageTicketRevenue,h.ticketRevenue/2);
-    assert.equal(h.cashAfterSettlement-a.cashAfterSettlement,h.ticketRevenue);
+    assert.equal(h.cashAfterSettlement-a.cashAfterSettlement,h.ticketRevenue-marginalCost);
     assert.deepEqual(home.economy.boardStatus,away.economy.boardStatus);
     const previewHome=getStadiumUpgradePreview({...home,fanCount:5500});
     const previewAway=getStadiumUpgradePreview({...away,fanCount:5500});
@@ -98,7 +100,7 @@ it('settles every real league week exactly once in all four divisions, with 11 h
     assert.equal(final.economy.transactions.filter(t=>t.season===1&&t.category==='ticket_sales').length,11);
     assert.equal(final.economy.transactions.filter(t=>t.season===1&&t.category==='media_income').reduce((n,t)=>n+t.amount,0),22*media[i]);
     const completedCupMatches=final.cupSeasons[0].matches.filter(m=>m.isUserMatch);
-    assert.equal(final.economy.transactionSequence,11+99+completedCupMatches.length+completedCupMatches.filter(m=>m.homeTeamId===club.id).length);
+    assert.equal(final.economy.transactionSequence,11+99+completedCupMatches.length+2*completedCupMatches.filter(m=>m.homeTeamId===club.id).length);
     assert.equal(final.budget,initial.budget+operatingNet);
     assert.ok(final.cupSeasons[0].matches.length===47);
   }
