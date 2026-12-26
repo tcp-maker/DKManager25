@@ -43,6 +43,8 @@ jobs:
           await assert.rejects(collectRun('a/b',1,req([],1)));
           console.log('PASS incomplete evidence rejected');
           JS
+      - name: Verify revision and expected job coverage fixtures
+        run: node scripts/ap-model-a11-evidence.mjs --verify-self-test
       - uses: actions/upload-artifact@v4
         with:
           name: a11-actual-evidence
