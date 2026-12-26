@@ -1,0 +1,95 @@
+name: AP3 R2×R3×R4 reserve × media factorial diagnostic
+on:
+  push:
+    branches: [test/ap3-r3-r4-reserve-factorial]
+    paths:
+      - 'scripts/ap3-r4-factorial-**'
+      - 'scripts/ap3-r4-projected-reserve**'
+      - '.github/workflows/ap3-r4-reserve-factorial.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-probe:
+    name: Source and settlement probe / ${{ matrix.variant }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [5A, 5B, 5C, 5D]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Apply runtime-only experiment and test forecast
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/ap3-r4-factorial-prepare.mjs ${{ matrix.variant }}
+          git diff --name-only
+          npx tsc --noEmit
+          node --test --test-reporter=tap scripts/ap3-r4-projected-reserve.test.mjs | tee reserve-controls.log
+          grep -qx '# tests 3' reserve-controls.log
+          grep -qx '# pass 3' reserve-controls.log
+          npx --yes tsx scripts/ap3-r4-diagnostic-probe.ts A120 | tee probe.log
+          npx --yes tsx scripts/ap3-r4-factorial-probe.ts ${{ matrix.variant }} | tee -a probe.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-r4-factorial-probe-${{ matrix.variant }}
+          path: |
+            probe.log
+            reserve-controls.log
+  matched:
+    name: ${{ matrix.variant }} / D${{ matrix.case.division }} / ${{ matrix.case.seed }}
+    needs: source-probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [5A, 5B, 5C, 5D]
+        case:
+          - {division: 2, seed: ap3-balance-02}
+          - {division: 3, seed: ap3-balance-01}
+          - {division: 3, seed: ap3-balance-02}
+          - {division: 3, seed: ap3-balance-03}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run matched diagnostic with real weekly settlement and decisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/ap3-r4-factorial-prepare.mjs ${{ matrix.variant }} | tee runtime-patch.log
+          AP3_R2_RECRUITMENT=position AP3_RECOVERY_MODE=reference NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts ${{ matrix.case.division }} balanced ${{ matrix.case.seed }} 20 nolegacy expand > diagnostic.log 2>&1 || { tail -n 100 diagnostic.log; exit 1; }
+          node scripts/ap3-r4-factorial-verdict.mjs diagnostic.log ${{ matrix.variant }} ${{ matrix.case.division }} ${{ matrix.case.seed }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-r4-factorial-${{ matrix.variant }}-d${{ matrix.case.division }}-${{ matrix.case.seed }}
+          path: |
+            runtime-patch.log
+            diagnostic.log
+            diagnostic-verdict.json
+          if-no-files-found: warn
+  evidence-gate:
+    name: Factorial exposure and evidence gate – not material acceptance
+    needs: [source-probe,matched]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require actual probes and all eight matched reports
+        shell: bash
+        run: |
+          set -euo pipefail
+          test '${{ needs.source-probe.result }}' = success
+          test '${{ needs.matched.result }}' = success
+          echo 'FACTORIAL EXPOSURE AND EVIDENCE COMPLETE; evaluate reserve/media effects and material balance separately. No production change and no AP3 release.' | tee -a "$GITHUB_STEP_SUMMARY"
