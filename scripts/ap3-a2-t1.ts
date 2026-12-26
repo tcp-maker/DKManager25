@@ -85,6 +85,32 @@ tests.push(
 ['KT6-comparison',()=>{for(const k of ['K0','K1','K2','K3'] as const){const x=creditTrajectory(k,Array.from({length:44},(_,i)=>i<22?-10000:20000),creditFixture);assert.ok(Number.isFinite(x.cash));console.log(JSON.stringify({kind:'synthetic-credit-trajectory',variant:k,...x}))}}]
 );
 
+// Second-stage synthetic experiment: dynamic board, loan interest and principal.
+// Explicit experimental parameters; not a production settlement implementation.
+function dynamicCredit(k:CreditVariant,flows:number[],initial:CreditInput,loanRate:number,repayment:number){
+ let cash=initial.cash,debt=initial.debt,interest=0,overdraftInterest=0,principal=0,borrowed=0,negativeWeeks=0,crisisWeeks=0;
+ const assets=initial.squadValue+initial.stadiumBookValue;
+ for(const flow of flows){
+  const level=board({cash,debt,equity:cash+assets-debt,wageBill:100000,projectedIncome:300000,weeklyCashflow:flow}).level;
+  const crisis=level==='Krise';if(crisis)crisisWeeks++;
+  const p=creditExperiment(k,{...initial,cash,debt,crisis});
+  const i=Math.round(debt*loanRate);interest+=i;overdraftInterest+=p.overdraftInterest;cash-=i+p.overdraftInterest;
+  const amount=Math.min(p.loanLimit,Math.max(0,-cash));cash+=amount;debt+=amount;borrowed+=amount;
+  cash+=flow;
+  const paid=Math.min(debt,repayment,Math.max(0,cash));cash-=paid;debt-=paid;principal+=paid;
+  if(cash<0)negativeWeeks++;
+ }
+ return {cash,debt,interest,overdraftInterest,principal,borrowed,negativeWeeks,crisisWeeks,equity:cash+assets-debt};
+}
+tests.push(
+['KD1-interest',()=>{const x=dynamicCredit('K0',[0],{...creditFixture,cash:100000,debt:110000},0.01,0);assert.equal(x.interest,1100);assert.equal(x.cash,98900)}],
+['KD2-principal',()=>{const x=dynamicCredit('K0',[0],{...creditFixture,cash:100000,debt:110000},0,10000);assert.equal(x.cash,90000);assert.equal(x.debt,100000);assert.equal(x.equity,990000)}],
+['KD3-no-negative-repayment',()=>{const x=dynamicCredit('K0',[-200000],{...creditFixture,cash:100000,debt:110000},0,10000);assert.equal(x.principal,0);assert.equal(x.cash,-100000)}],
+['KD4-conservation',()=>{for(const k of ['K0','K1','K2','K3'] as const){const x=dynamicCredit(k,[-20000,10000,30000],creditFixture,0.01,10000);assert.equal(x.equity,920000-x.interest-x.overdraftInterest);assert.equal(x.debt,x.borrowed-x.principal)}}],
+['KD5-dynamic-crisis',()=>{const x=dynamicCredit('K2',[-200000,300000],{...creditFixture,cash:100000,debt:0},0,0);assert.equal(x.crisisWeeks,0);assert.equal(x.negativeWeeks,1)}],
+['KD6-comparison',()=>{for(const k of ['K0','K1','K2','K3'] as const){for(const rate of [0.005,0.01,0.02]){const x=dynamicCredit(k,Array.from({length:44},(_,i)=>i<22?-10000:20000),{...creditFixture,weeklyOverdraftRate:rate},0.2/22,10000);assert.equal(x.equity,1120000-x.interest-x.overdraftInterest);console.log(JSON.stringify({kind:'dynamic-credit-trajectory',variant:k,rate,...x}))}}}]
+);
+
 let passed=0;
 for(const [id,test] of tests){try{test();passed++;console.log('PASS A2-T1.'+id)}catch(e){console.error('FAIL A2-T1.'+id,e)}}
 console.log(JSON.stringify({suite:'A2-T1',passed,total:tests.length}));if(passed!==tests.length)process.exitCode=1;
