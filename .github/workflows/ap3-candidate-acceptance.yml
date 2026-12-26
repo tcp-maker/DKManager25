@@ -1,0 +1,207 @@
+name: AP3 candidate – locked material acceptance
+on:
+  push:
+    branches: [test/ap3-final-candidate-acceptance]
+    paths: ['scripts/ap3-candidate-start.json']
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      economy: ${{ steps.matrix.outputs.economy }}
+      stadium: ${{ steps.matrix.outputs.stadium }}
+      H5: ${{ steps.matrix.outputs.H5 }}
+      P10: ${{ steps.matrix.outputs.P10 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Require explicit start and unchanged candidate
+        run: |
+          set -euo pipefail
+          test "$(git diff --name-only HEAD^ HEAD)" = scripts/ap3-candidate-start.json
+          node -e "const x=require('./scripts/ap3-candidate-start.json'); if(x.approvedStart!==true||x.preparedCommit!==process.argv[1])process.exit(1)" "$(git rev-parse HEAD^)"
+          node scripts/ap3-candidate-plan.mjs > /tmp/plan.json
+          cmp /tmp/plan.json scripts/ap3-candidate-test-plan.json
+      - id: matrix
+        run: node scripts/ap3-candidate-plan.mjs --github
+  preflight:
+    needs: plan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run build
+      - name: Classifiers and existing source regressions
+        run: |
+          set -euo pipefail
+          node --test scripts/ap3-material-metrics.test.mjs scripts/ap3-candidate-material-metrics.test.mjs
+          node scripts/ap3-candidate-p10.cjs --self-test
+          mapfile -t files < <(find src -type f \( -name '*.test.ts' -o -name '*.test.tsx' \) ! -name 'ap2FullCareerValidation.test.ts' | sort)
+          test "${#files[@]}" -gt 0
+          npx --yes tsx --test "${files[@]}" scripts/ap3-r2-kickoff.test.ts scripts/ap3-r2-tactical-coverage.test.ts
+          for mode in commercial ai stadium; do npx --yes tsx scripts/ap3-material-individual.ts "$mode"; done
+          npx --yes tsx scripts/ap3-r4-common-reference-probe.ts
+          npx --yes tsx scripts/ap3-r4-breadth-probe.ts league-cup
+          node -e "const x=require('./common-reference-probe.json'); if(x.b5.passed!==60||x.b5.failed!==0)process.exit(1)"
+          set +e
+          H1_INJECT_STALE_SAVE=1 NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts 0 balanced no-career 1 > h1-stale-negative.log 2>&1
+          code=$?
+          set -e
+          test "$code" -ne 0
+          grep -q 'H1_INJECTED_STALE_PRIMARY' h1-stale-negative.log
+          grep -q 'H1-T6 INDEPENDENT_STATE_MISMATCH' h1-stale-negative.log
+      - name: Preserve source results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ap3-candidate-preflight
+          path: |
+            individual-*.json
+            common-reference-probe.json
+            breadth-probe.json
+            h1-stale-negative.log
+  h1-fixtures:
+    needs: plan
+    uses: ./.github/workflows/ap3-h1-storage.yml
+  economy:
+    needs: [plan, preflight, h1-fixtures]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.economy) }}
+    name: ${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Career and evidence gate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          AP3_R2_RECRUITMENT=position AP3_RECOVERY_MODE=reference NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ${{ matrix.seed }} ${{ matrix.seasons }} nolegacy ${{ matrix.policy }} > evidence/career.log 2>&1 || { tail -n 100 evidence/career.log; exit 1; }
+          node scripts/ap3-candidate-accept.mjs scenario ${{ matrix.id }} evidence/career.log evidence/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-${{ matrix.id }}
+          path: evidence/
+          if-no-files-found: warn
+  stadium:
+    needs: [plan, preflight, h1-fixtures]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.stadium) }}
+    name: ${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Career and evidence gate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          AP3_R2_RECRUITMENT=position AP3_RECOVERY_MODE=reference NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ${{ matrix.seed }} ${{ matrix.seasons }} nolegacy ${{ matrix.policy }} > evidence/career.log 2>&1 || { tail -n 100 evidence/career.log; exit 1; }
+          node scripts/ap3-candidate-accept.mjs scenario ${{ matrix.id }} evidence/career.log evidence/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-${{ matrix.id }}
+          path: evidence/
+          if-no-files-found: warn
+  h5:
+    needs: [plan, economy, stadium]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.H5) }}
+    name: ${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Career and evidence gate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          AP3_R2_RECRUITMENT=position AP3_RECOVERY_MODE=reference NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ${{ matrix.seed }} ${{ matrix.seasons }} nolegacy ${{ matrix.policy }} > evidence/career.log 2>&1 || { tail -n 100 evidence/career.log; exit 1; }
+          node scripts/ap3-candidate-accept.mjs scenario ${{ matrix.id }} evidence/career.log evidence/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-${{ matrix.id }}
+          path: evidence/
+          if-no-files-found: warn
+  p10:
+    needs: [plan, h5]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.P10) }}
+    name: ${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Career and evidence gate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          AP3_R2_RECRUITMENT=position AP3_RECOVERY_MODE=reference NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ${{ matrix.seed }} ${{ matrix.seasons }} nolegacy ${{ matrix.policy }} > evidence/career.log 2>&1 || { tail -n 100 evidence/career.log; exit 1; }
+          node scripts/ap3-candidate-accept.mjs scenario ${{ matrix.id }} evidence/career.log evidence/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-${{ matrix.id }}
+          path: evidence/
+          if-no-files-found: warn
+  gate:
+    needs: [plan, preflight, h1-fixtures, economy, stadium, h5, p10]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every stage passed
+        run: |
+          set -euo pipefail
+          for x in '${{ needs.plan.result }}' '${{ needs.preflight.result }}' '${{ needs.h1-fixtures.result }}' '${{ needs.economy.result }}' '${{ needs.stadium.result }}' '${{ needs.h5.result }}' '${{ needs.p10.result }}'; do test "$x" = success; done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: candidate-*
+          path: candidate-artifacts
+      - run: node scripts/ap3-candidate-accept.mjs aggregate candidate-artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ap3-candidate-gate
+          path: |
+            ap3-candidate-120-summary.json
+            ap3-p10-final-report.json
