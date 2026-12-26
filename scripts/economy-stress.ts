@@ -13,7 +13,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { getHeapSpaceStatistics, getHeapStatistics } from 'node:v8';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createNewClubGameState, GameProvider, getCurrentFixture, getCurrentWeekMatch, getCurrentCupRecord, getMatchTacticalSetup, getUpcomingCupFixture, hasPlayableStartingLineup, loadGameState, MATCH_DURATION_MS, useGame, type GameState } from '../src/context/GameContext';
+import { createNewClubGameState, GameProvider, getCurrentFixture, getCurrentWeekMatch, getCurrentCupRecord, getUnsettledCupRecord, getMatchTacticalSetup, getUpcomingCupFixture, hasPlayableStartingLineup, loadGameState, MATCH_DURATION_MS, useGame, type GameState } from '../src/context/GameContext';
 import { LEAGUES, simulateDetailedMatch, type ScheduledMatch } from '../src/data/leagues';
 import { getRecommendedLineup } from '../src/components/MatchView';
 import { recommendLegacy442 } from './legacy-lineup';
@@ -21,7 +21,7 @@ import { FORMATIONS, getFormationSlots, getPositionFit, type Formation } from '.
 import { PLAY_STYLES, type Tactics } from '../src/lib/tactics';
 import type { PenaltyZone } from '../src/lib/penalties';
 import { getCupChampion } from '../src/data/cup';
-import { calculateLoanOffer, calculateSquadValue, calculatePeriodSummary, calculateSeasonSummary, estimateWeeklySalary, STADIUM_UPGRADE_COST } from '../src/lib/economy';
+import { calculateWeeklyOperationsCost, calculateLoanOffer, calculateSquadValue, calculatePeriodSummary, calculateSeasonSummary, estimateWeeklySalary, STADIUM_UPGRADE_COST } from '../src/lib/economy';
 import { getAccountingEntries, getArchivedTransactionCount } from '../src/lib/economyHistory';
 import { getStadiumUpgradePreview, getWeekForecast } from '../src/lib/economyPreview';
 import { getFacilityUpgradeCost, MEDICAL_FACILITY_COSTS, TRAINING_FACILITY_COSTS } from '../src/lib/facilities';
@@ -448,7 +448,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     const averagePlayerValue=squad.length?squadValue/squad.length:0;
     const weeklyRecurringIncome=forecast.averageWeekIncome;
     // Do not count loan principal as operating expenditure. Include interest and all recurring costs.
-    const weeklyRecurringExpenses=forecast.expenses-forecast.principalRepayment;
+    const weeklyRecurringExpenses=forecast.expenses-forecast.principalRepayment-forecast.cupOperationsCost;
     const weeklySalary=forecast.wageBill+forecast.coachSalary;
     const averageWeekNet=weeklyRecurringIncome-weeklyRecurringExpenses;
     const market=Object.values(state.transferMarket);
@@ -641,6 +641,21 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     if(cup)play(cup,true);
     if(season===maxSeasons && week===22) finalMatchSquad=Object.keys(state.squad.players).length;
     const forecast=getWeekForecast(state);
+    // independent check, based on the observed league gate and the common reference capacity.
+    const diagnosticCapacity=state.stadiumCapacity, diagnosticFans=state.fanCount;
+    const diagnosticActualLeague=state.selectedClub?.league, diagnosticMedia=forecast.mediaIncome;
+    const diagnosticFanGate=Math.min(diagnosticCapacity,diagnosticFans);
+    const diagnosticBaseOp=calculateWeeklyOperationsCost(state.selectedClub,diagnosticFans,diagnosticCapacity);
+    const diagnosticExtra=fixture.isHome?Math.max(0,diagnosticFanGate-500)*120:0;
+    const diagnosticCupRecord=getCurrentCupRecord(state);
+    assert.equal(getUnsettledCupRecord(state),diagnosticCupRecord,'cup already settled '+key);
+    const diagnosticCupHome=Boolean(diagnosticCupRecord&&diagnosticCupRecord.isUserMatch&&diagnosticCupRecord.homeTeamId===club.id&&[diagnosticCupRecord.homeTeamId,diagnosticCupRecord.awayTeamId].includes(diagnosticCupRecord.winnerId)&&Number.isInteger(diagnosticCupRecord.round)&&diagnosticCupRecord.round>=0&&diagnosticCupRecord.round<6);
+    const diagnosticCupGate=diagnosticCupHome?diagnosticFanGate:0;
+    const diagnosticCupCharge=Math.max(0,diagnosticCupGate-500)*120;
+    const diagnosticOpeningCash=state.budget;
+    assert.equal(forecast.cupOperationsCost,diagnosticCupCharge,'cup marginal forecast '+key);
+    assert.equal(forecast.cupTicketRevenue,diagnosticCupGate*150,'cup ticket forecast '+key);
+    assert.equal(forecast.operationsCost,diagnosticBaseOp+diagnosticExtra,'R4 diagnostic charge / forecast mismatch '+key);
     const oldIds=Object.keys(state.squad.players);
     const sequence=state.economy.transactionSequence, openingDebt=state.economy.debt;
     assert.notEqual(actions.handleNextWeek(key),null,`settlement ${club.name} ${strategy} ${key}`);
@@ -656,6 +671,21 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     assert.equal(posted.filter(t=>t.category==='wages').length,1);
     assert.equal(posted.filter(t=>t.category==='media_income').length,1);
     assert.equal(posted.filter(t=>t.category==='operations').length,1);
+    assert.equal(posted.find(t=>t.category==='operations')?.amount,diagnosticBaseOp+diagnosticExtra,'R4 diagnostic actual charge mismatch '+key);
+    assert.equal(posted.find(t=>t.category==='media_income')?.amount,diagnosticMedia,'media actual weekly posting mismatch '+key);
+    const diagnosticCupExpenses=posted.filter(t=>t.category==='cup_operations'),diagnosticCupTickets=posted.filter(t=>t.category==='cup_ticket_sales');
+    assert.equal(diagnosticCupExpenses.length,Number(diagnosticCupHome));
+    assert.equal(diagnosticCupTickets.length,Number(diagnosticCupHome));
+    assert.ok(diagnosticCupExpenses.every(t=>t.type==='expense'&&t.amount===diagnosticCupCharge));
+    assert.ok(diagnosticCupTickets.every(t=>t.type==='income'&&t.amount===diagnosticCupGate*150));
+    console.log(JSON.stringify({kind:'AP3-R4-cup-scope-charge-v1',season,week,club:club.name,clubId:club.id,leagueHome:fixture.isHome,
+       fans:diagnosticFans,capacity:diagnosticCapacity,referenceCapacity:500,fee:120,record:diagnosticCupRecord?{fixtureId:diagnosticCupRecord.fixtureId,season:diagnosticCupRecord.season,week:diagnosticCupRecord.week,round:diagnosticCupRecord.round,homeTeamId:diagnosticCupRecord.homeTeamId,awayTeamId:diagnosticCupRecord.awayTeamId,winnerId:diagnosticCupRecord.winnerId,isUserMatch:diagnosticCupRecord.isUserMatch}:null,cupHome:diagnosticCupHome,
+       attendance:diagnosticCupGate,charge:diagnosticCupCharge,ticketRevenue:diagnosticCupGate*150,postedCount:diagnosticCupExpenses.length,
+       postedCharge:diagnosticCupExpenses.reduce((n,t)=>n+t.amount,0),ticketCount:diagnosticCupTickets.length,postedTickets:diagnosticCupTickets.reduce((n,t)=>n+t.amount,0),
+       beforeCash:diagnosticOpeningCash,afterCash:state.budget,forecastNet:forecast.net}));
+    console.log(JSON.stringify({kind:'AP3-R4-dynamic-charge-v1',mode:'A120',season,week,club:club.name,home:fixture.isHome,
+       fans:diagnosticFans,capacity:diagnosticCapacity,referenceCapacity:500,foundingCapacity:initial.stadiumCapacity,attendance:fixture.isHome?diagnosticFanGate:0,
+       fee:120,variant:"5A",actualLeague:diagnosticActualLeague,media:diagnosticMedia,baselineOperations:diagnosticBaseOp,extra:diagnosticExtra,posted:posted.find(t=>t.category==='operations')?.amount}));
     assert.ok(state.economy.transactionSequence>sequence);
     // Forecast operating income/expenses including interest, excluding principal and transfer cash.
     operating+=forecast.net+forecast.principalRepayment;
