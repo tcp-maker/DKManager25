@@ -11,6 +11,16 @@ AP0 samler tværgående kravsporbarhed, afhængigheder, konsekvens- og regressio
 
 AP0 (arbejdspakkeoverligger) må ikke forveksles med A0 (testmodelniveau inden for AP(n)). Denne strukturelle tilføjelse er dokumentation; teknisk implementering og verifikation af AP0 udestår.
 
+## Bindende AP(n)-proces under AP0
+Brugerbeslutning 26. december 2026: Samtlige AP1–AP12 udarbejdes først selvstændigt. Hver AP(n) udvikles og verificeres på eget afgrænset arbejdsgrundlag med egen kravmatrix, revision og dokumenteret testresultat. Nødvendige afhængigheder til allerede godkendte AP'er skal være eksplicitte; flere uafsluttede AP'er må ikke sammenblandes til erstatning for selvstændig AP(n)-verifikation.
+
+1. Udvikling: færdigudarbejd hele den enkelte AP(n) på særskilt arbejdsgren.
+2. Selvstændig kvalitetssikring: gennemfør alle relevante obligatoriske tests for AP(n); 100 % bestået, ingen manglende evidens eller uafklarede blokerende afvigelser. Fejl medfører STOP, rodårsagsanalyse, rettelse og ny relevant test.
+3. Selvstændig godkendelse: indhent samlet godkendelse af AP(n) efter verificeret beståelse; ingen integrationsgodkendelse ved delvis beståelse.
+4. Integration i det kumulative AP-trin: klargør AP(n) sammen med de tidligere godkendte AP'er på særskilt integrationsgrundlag under AP0. Verificér samspil, konsekvenser, samlet regression og alle relevante acceptkrav; indhent særskilt GO/godkendelse før integration på main og udgivelse.
+
+Kumulativt: trin 1 = AP1; trin 2 = AP1+AP2; trin 3 = AP1+AP2+AP3; …; trin 12 = AP1+…+AP12. Trin n må først frigives efter dokumenteret GO ved trin n−1 (for n > 1), selvstændigt GO for AP(n) og samlet GO for trin n. AP0 er overligger for alle trin og fører dokumenteret STOP/GO, uden at erstatte brugerens godkendelser. Den selvstændige udvikling kan foregå på separate arbejdsgrene; den kumulative integration og udgivelse følger fast rækkefølge. Historiske afvigelser håndteres via issue #106 uden automatisk rollback.
+
 ## Hierarki
 AP0 → AP(n), n = 1–12 → A0 × HΣ → A0 og HΣ → individuelle A(n)/H(n) → relevante krydstests. Diagnostiske tests må foregå før gates, men giver ikke accept. Verificerende tests kræver relevante forudsætninger bestået på kompatibel revision. Dokumentér krav, fixture, seed, revision, forventning, faktisk resultat og evidens. Genbrug kun evidens med dokumenteret relevans.
 
