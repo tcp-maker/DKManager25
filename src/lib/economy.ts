@@ -342,7 +342,11 @@ export const calculateOperatingForecast = ({
   const coachSalary = getCoachSalary(coachLevel);
   const totalWageBill = wageBill + coachSalary;
   const academyCost = getAcademyWeeklyCost(academyLevel);
-  const operationsCost = calculateWeeklyOperationsCost(selectedClub, fanCount, stadiumCapacity);
+  // AP3-R4 candidate: marginal cost on actual home-match attendance above the common reference.
+  const referenceCapacity = selectedClub ? 500 : stadiumCapacity;
+  const marginalLeagueAttendanceCost = selectedClub ? Math.max(0, Math.min(fanCount, stadiumCapacity) - referenceCapacity) * 120 : 0;
+  const actualMarginalCost = isHome ? marginalLeagueAttendanceCost : 0;
+  const operationsCost = calculateWeeklyOperationsCost(selectedClub, fanCount, stadiumCapacity) + actualMarginalCost;
   const trainingMaintenance = getTrainingWeeklyMaintenance(trainingFacilityLevel);
   const medicalMaintenance = getMedicalWeeklyMaintenance(medicalFacilityLevel);
   const facilityMaintenance = trainingMaintenance + medicalMaintenance;
@@ -351,16 +355,17 @@ export const calculateOperatingForecast = ({
   const interestRate = WEEKLY_INTEREST_RATE;
   const interestCost = Math.round(debt * interestRate);
   const cupTicketRevenue = isCompletedCupHomeMatch(cupRecord, selectedClub?.id) ? homeTicketRevenue : 0;
+  const cupOperationsCost = isCompletedCupHomeMatch(cupRecord, selectedClub?.id) ? marginalLeagueAttendanceCost : 0;
   const cupPrizeIncome = getCupPrize(cupRecord, selectedClub?.id);
   const income = ticketRevenue + sponsorIncome + mediaIncome + cupTicketRevenue + cupPrizeIncome;
   // A single away week has no gate receipts. The underlying operating trend uses
   // a half-season share of gate receipts, while actual cash and insolvency use exact venue.
   // One-off cup receipts are real cash, not recurring league operating income.
   const averageWeekIncome = averageTicketRevenue + sponsorIncome + mediaIncome;
-  const expenses = totalWageBill + operationsCost + facilityMaintenance + academyCost + interestCost + principalRepayment;
+  const expenses = totalWageBill + operationsCost + cupOperationsCost + facilityMaintenance + academyCost + interestCost + principalRepayment;
   const cashAfterSettlement = cash + income - expenses;
   const projectedSolvency = calculateClubSolvency(cashAfterSettlement, squadValue, stadiumBookValue, Math.max(0, debt - principalRepayment));
-  return { principalRepayment, ticketRevenue, cupTicketRevenue, cupPrizeIncome, homeTicketRevenue, averageTicketRevenue, sponsorIncome, mediaIncome, isHome, averageWeekIncome, averageWeekNet:averageWeekIncome-expenses, wageBill, coachSalary, totalWageBill, operationsCost, trainingMaintenance, medicalMaintenance, facilityMaintenance, academyCost, squadValue, equity: solvency.equity,
+  return { principalRepayment, ticketRevenue, cupTicketRevenue, cupPrizeIncome, homeTicketRevenue, averageTicketRevenue, sponsorIncome, mediaIncome, isHome, averageWeekIncome, averageWeekNet:averageWeekIncome-expenses+cupOperationsCost+actualMarginalCost-marginalLeagueAttendanceCost*LEAGUE_HOME_SHARE, wageBill, coachSalary, totalWageBill, operationsCost, cupOperationsCost, trainingMaintenance, medicalMaintenance, facilityMaintenance, academyCost, squadValue, equity: solvency.equity,
     solvency, projectedSolvency, interestRate, interestCost, income, expenses, net: income - expenses, cashAfterSettlement, matchResult };
 };
 
