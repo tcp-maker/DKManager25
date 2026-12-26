@@ -25,3 +25,18 @@ Dato: 2026-12-25. Status: analyse, ikke endelig T2-godkendelse.
 ## Beslutning
 T1 PASS. T2 teknisk PASS med WARN, men faglig accept HOLD. T3 må ikke markeres bestået.
 Næste målrettede ændring: diagnostiske før/efter-snapshots på alle divisioner, særskilt rekrutteringsresultat og pensioneringstal. Derefter T2-gentest og E2 revurdering. Ingen gameplay-balanceændringer, før årsag er verificeret. Ingen merge til main.
+
+
+### Selvstændig afsluttende P10 (arbejdsgren, ikke frigivelse)
+
+Efter individuelt P1–P9 (9/9) og alle ni K/P10-delporte kræves en ny,
+selvstændig 12-scenariematrix: fire startdivisioner × tre strategier
+(cautious, balanced og balancedYouth), samme nye seed, seks sæsoner.
+P10 vurderer observeret sæsonkontinuitet mellem pensionering, akademi,
+rekruttering, spilbar trup, bogføring samt gemme/gendannelsesregression.
+En faktisk sæson-6-genopretning efter en trup under 11 skal fremgå af
+matricen; manglende evidens, afvigende revision/seed eller mislykket
+deltest giver STOP. P1–P9-porten og K1 er ligeledes gjort blokerende ved FAIL.
+En grøn P10 betyder ikke accept af økonomiens langsigtede balance,
+kreditpolitik, H1-kvotetest eller AP3 som helhed. Disse har egne porte
+i AP3 og AP0. Aggressive stressforløb ligger i den særskilte H3-audit.

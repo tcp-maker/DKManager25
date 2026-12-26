@@ -26,3 +26,5 @@ const report={diagnostic:'AP3-K1-P10-independent-v2',stage:1,scope:['P1'],cumula
 fs.writeFileSync('ap3-k1-p10-results.json',JSON.stringify(report,null,2)+'\n');
 console.log('K1 '+k1.status+'; P10_1 '+p10.status+'; stage '+report.stageStatus);
 console.log(JSON.stringify(report));
+
+if(report.stageStatus!=='PASS') process.exitCode=1;

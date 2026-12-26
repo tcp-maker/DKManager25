@@ -526,7 +526,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     if(week===22||isGameOver(state)){
       const retiredThisSettlement=oldIds.filter(id=>!state.squad.players[id]).length;
       retired+=retiredThisSettlement;
-      if(retiredThisSettlement>0||Object.keys(state.squad.players).length<11)
+      if(week===22||retiredThisSettlement>0||Object.keys(state.squad.players).length<11)
         console.log(JSON.stringify({retirementAudit:true,club:club.name,division,strategy,
           season,week,before:oldIds.length,after:Object.keys(state.squad.players).length,
           retired:retiredThisSettlement,cash:state.budget}));

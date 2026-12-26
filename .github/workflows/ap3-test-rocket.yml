@@ -17,6 +17,7 @@ on:
       - 'scripts/ap3-k7-p10-interaction.cjs'
       - 'scripts/ap3-k8-p10-interaction.cjs'
       - 'scripts/ap3-k9-p10-interaction.cjs'
+      - 'scripts/ap3-p10-final.cjs'
       - 'scripts/ap3-season-boundary-check.cjs'
       - 'scripts/ap3-p6-p7-isolated.cjs'
       - 'scripts/economy-stress.ts'
@@ -49,6 +50,7 @@ jobs:
           if node scripts/ap3-multiproblem-check.cjs /tmp/ap3-rocket/empty-roster.log 5; then echo 'FAIL: critical squad not detected'; exit 1; fi
           node scripts/ap3-multiproblem-check.cjs /tmp/ap3-rocket/bankrupt.log 5
           if node scripts/ap3-multiproblem-check.cjs /tmp/ap3-rocket/invalid.log 5; then echo 'FAIL: invalid log accepted'; exit 1; fi
+          node scripts/ap3-p10-final.cjs --self-test
           echo 'T1 synthetic checks passed'
 
   t2-cautious-smoke:
@@ -174,6 +176,7 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/ap3-sequential-p-tests.cjs evidence/boundary/ap3-p1-p4-six-seasons.log evidence/isolated/ap3-p6-p7-isolated.json
+          node -e "const r=require('./ap3-p1-p10-results.json'); if(r.phase1Passed!==true || r.individualPassed!==9 || r.individualRequired!==9 || r.individual?.length!==9 || !r.individual.every((x,i)=>x.id==='P'+(i+1)&&x.status==='PASS')) { console.error('STOP: individual P1-P9 gate'); process.exit(1); }"
       - name: Preserve consolidated phase-gate report
         if: always()
         uses: actions/upload-artifact@v4
@@ -452,4 +455,66 @@ jobs:
           path: |
             ap3-k9-*.log
             ap3-k9-p10-results.json
+          if-no-files-found: warn
+
+  p10-final-scenarios:
+    name: P10 final – division ${{ matrix.division }} / ${{ matrix.strategy }}
+    needs: k9-p10-interaction
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        division: [0, 1, 2, 3]
+        strategy: [cautious, balanced, balancedYouth]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run fresh matched-seed scenario and verify P10 interactions
+        shell: bash
+        run: |
+          set -euo pipefail
+          prefix="ap3-p10-final-${{ matrix.division }}-${{ matrix.strategy }}"
+          NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-final-p10-v1 6 > "$prefix.log" 2>&1 || { tail -n 100 "$prefix.log"; exit 2; }
+          node scripts/ap3-p10-final.cjs scenario "$prefix.log" ${{ matrix.division }} ${{ matrix.strategy }} "$prefix.json"
+      - name: Preserve final P10 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ap3-p10-final-${{ matrix.division }}-${{ matrix.strategy }}
+          path: |
+            ap3-p10-final-*.log
+            ap3-p10-final-*.json
+          if-no-files-found: warn
+
+  p10-final-gate:
+    name: P10 – final independent multi-problem STOP/GO
+    needs: [p1-p9-consolidated, k9-p10-interaction, p10-final-scenarios]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require all upstream gates
+        if: ${{ needs.p1-p9-consolidated.result != 'success' || needs.k9-p10-interaction.result != 'success' || needs.p10-final-scenarios.result != 'success' }}
+        run: |
+          echo 'STOP: a mandatory upstream P/K/P10 gate failed or did not run'
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ap3-p10-final-*
+          path: evidence/p10
+          merge-multiple: true
+      - name: Consolidate exactly twelve fresh matched-revision scenario reports
+        run: node scripts/ap3-p10-final.cjs aggregate evidence/p10/*.json
+      - name: Preserve independent P10 verdict
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ap3-p10-final-verdict
+          path: ap3-p10-final-report.json
           if-no-files-found: warn
