@@ -849,7 +849,12 @@ export const updateOwnedPlayer = (state: GameState, playerId: string, updates: P
   });
 };
 
-export const GameProvider = ({ children, initialState }: { children: ReactNode; initialState?: unknown }) => {
+export const GameProvider = ({ children, initialState, observeStateCommit }: {
+  children: ReactNode;
+  initialState?: unknown;
+  /** Optional QA observation of the actual in-memory action commit, before persistence. */
+  observeStateCommit?: (state: Readonly<GameState>) => void;
+}) => {
   const [gameState, setReactGameState] = useState<GameState>(() => loadGameState(initialState) ?? reconcileGameState(createInitialGameState()));
   const [storageError, setStorageError] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'error'>('saving');
@@ -878,6 +883,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     const next = typeof update === 'function' ? update(stateRef.current) : update;
     if (next === stateRef.current) return;
     stateRef.current = next;
+    observeStateCommit?.(stateRef.current);
     // Save transitions at the action boundary, not after a component re-render.
     persist(next);
     setReactGameState(next);
