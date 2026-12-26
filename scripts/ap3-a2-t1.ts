@@ -61,6 +61,30 @@ tests.push(
 ['K-no-overdraft',()=>{assert.equal(creditExperiment('K3',{...creditFixture,cash:100000,recoveryPlan:true}).loanLimit,0)}]
 );
 
+// Controlled multi-week cash-flow experiment; synthetic fixtures, not full careers.
+// Same operating flows across variants; no loan repayment or asset evolution here.
+function creditTrajectory(k:CreditVariant,flows:number[],initial:CreditInput){
+ let cash=initial.cash,debt=initial.debt,interest=0,negativeWeeks=0,borrowed=0;
+ for(const flow of flows){
+  const x={...initial,cash,debt};
+  const p=creditExperiment(k,x);
+  cash-=p.overdraftInterest;interest+=p.overdraftInterest;
+  const amount=Math.min(p.loanLimit,Math.max(0,-cash));
+  cash+=amount;debt+=amount;borrowed+=amount;
+  cash+=flow;
+  if(cash<0)negativeWeeks++;
+ }
+ return {cash,debt,interest,negativeWeeks,borrowed,equity:cash+initial.squadValue+initial.stadiumBookValue-debt};
+}
+tests.push(
+['KT1-neutral',()=>{for(const k of ['K0','K1','K2','K3'] as const){const x=creditTrajectory(k,[10000,10000],{...creditFixture,cash:100000,crisis:false});assert.equal(x.cash,120000);assert.equal(x.interest,0);assert.equal(x.borrowed,0)}}],
+['KT2-recovery',()=>{const x=creditTrajectory('K2',[50000,50000],{...creditFixture,recoveryPlan:true});assert.equal(x.cash,100000);assert.equal(x.debt,100000);assert.equal(x.equity,1000000)}],
+['KT3-blocked',()=>{const x=creditTrajectory('K2',[50000,50000],creditFixture);assert.equal(x.cash,0);assert.equal(x.borrowed,0);assert.equal(x.negativeWeeks,1)}],
+['KT4-priced',()=>{const x=creditTrajectory('K3',[50000,50000],creditFixture);assert.equal(x.interest,1510);assert.equal(x.cash,-1510);assert.equal(x.negativeWeeks,2)}],
+['KT5-accounting',()=>{for(const k of ['K0','K1','K2','K3'] as const){const x=creditTrajectory(k,[-20000,10000,30000],creditFixture);assert.equal(x.equity,920000-x.interest)}}],
+['KT6-comparison',()=>{for(const k of ['K0','K1','K2','K3'] as const){const x=creditTrajectory(k,Array.from({length:44},(_,i)=>i<22?-10000:20000),creditFixture);assert.ok(Number.isFinite(x.cash));console.log(JSON.stringify({kind:'synthetic-credit-trajectory',variant:k,...x}))}}]
+);
+
 let passed=0;
 for(const [id,test] of tests){try{test();passed++;console.log('PASS A2-T1.'+id)}catch(e){console.error('FAIL A2-T1.'+id,e)}}
 console.log(JSON.stringify({suite:'A2-T1',passed,total:tests.length}));if(passed!==tests.length)process.exitCode=1;
