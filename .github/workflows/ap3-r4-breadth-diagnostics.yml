@@ -1,0 +1,181 @@
+name: AP3 gentest 10.5 – breadth of league and cup marginal cost
+on:
+  push:
+    branches: [test/ap3-r4-breadth-diagnostics]
+    paths:
+      - 'scripts/ap3-r4-breadth-start.json'
+permissions:
+  contents: read
+jobs:
+  source-probe:
+    name: Source and profile parity / ${{ matrix.scope }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [league-only, league-cup]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verify all three manager preparations and frozen source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p breadth-probe
+          for strategy in cautious balanced aggressive; do
+            git restore -- src scripts/economy-stress.ts
+            git clean -f -- scripts
+            node scripts/ap3-r4-breadth-prepare.mjs "$strategy" ${{ matrix.scope }} | tee "breadth-probe/runtime-$strategy.log"
+            git diff --exit-code -- scripts/ap3-material-manifest-v1.json scripts/ap3-material-metrics.mjs src/lib/academyRules.ts
+            npx tsc --noEmit | tee "breadth-probe/typecheck-$strategy.log"
+            if [ "$strategy" = cautious ]; then
+              node --test --test-reporter=tap scripts/ap3-r4-breadth.test.mjs scripts/ap3-r4-cup-scope.test.mjs scripts/ap3-r3-staff-headroom.test.mjs scripts/ap3-r4-common-reference.test.mjs scripts/ap3-r3-reinvestment.test.mjs scripts/ap3-r3-prudent-report.test.mjs scripts/ap3-r3-d3-retest.test.mjs scripts/ap3-r3-lifecycle.test.mjs scripts/ap3-material-metrics.test.mjs | tee breadth-probe/controls.log
+              npx --yes tsx scripts/ap3-r4-common-reference-probe.ts | tee breadth-probe/common-reference-probe.log
+              mv common-reference-probe.json breadth-probe/
+              npx --yes tsx scripts/ap3-r4-breadth-probe.ts ${{ matrix.scope }} | tee breadth-probe/breadth-probe.log
+              mv breadth-probe.json breadth-probe/
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-breadth-probe-${{ matrix.scope }}
+          path: breadth-probe/
+          if-no-files-found: warn
+  matched:
+    name: ${{ matrix.scope }} / ${{ matrix.strategy }} / D${{ matrix.division }}
+    needs: source-probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - strategy: cautious
+            division: 1
+            scope: league-only
+            policy: expand
+          - strategy: cautious
+            division: 1
+            scope: league-cup
+            policy: expand
+          - strategy: cautious
+            division: 2
+            scope: league-only
+            policy: expand
+          - strategy: cautious
+            division: 2
+            scope: league-cup
+            policy: expand
+          - strategy: balanced
+            division: 1
+            scope: league-only
+            policy: expand
+          - strategy: balanced
+            division: 1
+            scope: league-cup
+            policy: expand
+          - strategy: balanced
+            division: 2
+            scope: league-only
+            policy: expand
+          - strategy: balanced
+            division: 2
+            scope: league-cup
+            policy: expand
+          - strategy: aggressive
+            division: 0
+            scope: league-only
+            policy: legacy
+          - strategy: aggressive
+            division: 0
+            scope: league-cup
+            policy: legacy
+          - strategy: aggressive
+            division: 1
+            scope: league-only
+            policy: legacy
+          - strategy: aggressive
+            division: 1
+            scope: league-cup
+            policy: legacy
+          - strategy: aggressive
+            division: 2
+            scope: league-only
+            policy: legacy
+          - strategy: aggressive
+            division: 2
+            scope: league-cup
+            policy: legacy
+          - strategy: aggressive
+            division: 3
+            scope: league-only
+            policy: legacy
+          - strategy: aggressive
+            division: 3
+            scope: league-cup
+            policy: legacy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run matched diagnostic career
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f scripts/ap3-r4-breadth-start.json
+          node scripts/ap3-r4-breadth-prepare.mjs ${{ matrix.strategy }} ${{ matrix.scope }} | tee runtime-patch.log
+          AP3_R2_RECRUITMENT=position AP3_RECOVERY_MODE=cost-reduction NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-r3r4-y3-validation-02 20 nolegacy ${{ matrix.policy }} > diagnostic.log 2>&1 || { tail -n 100 diagnostic.log; exit 1; }
+          node scripts/ap3-r4-breadth-verdict-runtime.mjs diagnostic.log 5A ${{ matrix.division }} ${{ matrix.strategy }} ap3-r3r4-y3-validation-02
+          node scripts/ap3-r4-breadth-report.mjs diagnostic.log ${{ matrix.strategy }} ${{ matrix.division }} ${{ matrix.scope }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-breadth-${{ matrix.strategy }}-d${{ matrix.division }}-${{ matrix.scope }}
+          path: |
+            runtime-patch.log
+            diagnostic.log
+            diagnostic-verdict.json
+            breadth-verdict.json
+          if-no-files-found: warn
+  evidence-gate:
+    name: Eight paired evidence reports – not material acceptance
+    needs: [source-probe,matched]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require 2 probes and 16 technically valid report jobs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test '${{ needs.source-probe.result }}' = success
+          test '${{ needs.matched.result }}' = success
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ap3-breadth-*
+          path: breadth-artifacts
+      - name: Verify all identities and paired cash bridges
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/ap3-r4-breadth-pairs.mjs breadth-artifacts | tee breadth-pair-summary.log
+          echo 'Eight paired diagnostic comparisons complete. Examine material results, scope exposure and early reserves separately. Not AP3 acceptance.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-breadth-pair-summary
+          path: |
+            breadth-pair-summary.json
+            breadth-pair-summary.log
+          if-no-files-found: warn
