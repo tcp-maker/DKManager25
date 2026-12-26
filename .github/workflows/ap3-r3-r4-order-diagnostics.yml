@@ -1,0 +1,93 @@
+name: AP3 undertest 8 – recruitment and investment order diagnostic
+on:
+  push:
+    branches: [test/ap3-r3-r4-order-diagnostics]
+    paths:
+      - 'scripts/ap3-r4-order-prepare.mjs'
+      - '.github/workflows/ap3-r3-r4-order-diagnostics.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-probe:
+    name: Order probe / ${{ matrix.arm }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [T1, T2, T3, T4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verify temporary patch and original acceptance metrics
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/ap3-r4-order-prepare.mjs ${{ matrix.arm }} | tee runtime-patch.log
+          git diff --exit-code -- scripts/ap3-material-manifest-v1.json scripts/ap3-material-metrics.mjs
+          npx tsc --noEmit
+          node --test --test-reporter=tap scripts/ap3-material-metrics.test.mjs | tee metric-controls.log
+          npx --yes tsx scripts/ap3-r4-diagnostic-probe.ts A120 | tee probe.log
+          npx --yes tsx scripts/ap3-r4-factorial-probe.ts 5A | tee -a probe.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-r3-r4-order-probe-${{ matrix.arm }}
+          path: |
+            runtime-patch.log
+            metric-controls.log
+            probe.log
+  matched:
+    name: ${{ matrix.arm.id }} / D${{ matrix.division }} / ${{ matrix.arm.strategy }}
+    needs: source-probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        division: [0, 1, 2, 3]
+        arm:
+          - {id: T1, strategy: aggressive, policy: legacy, recovery: cost-reduction}
+          - {id: T2, strategy: aggressive, policy: legacy, recovery: cost-reduction}
+          - {id: T3, strategy: aggressive, policy: legacy, recovery: cost-reduction}
+          - {id: T4, strategy: cautious, policy: expand, recovery: reference}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run matched diagnostic of disposition order
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/ap3-r4-order-prepare.mjs ${{ matrix.arm.id }} | tee runtime-patch.log
+          AP3_R2_RECRUITMENT=position AP3_RECOVERY_MODE=${{ matrix.arm.recovery }} NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.arm.strategy }} ap3-r3r4-wide-diagnostic-01 20 nolegacy ${{ matrix.arm.policy }} > diagnostic.log 2>&1 || { tail -n 100 diagnostic.log; exit 1; }
+          node scripts/ap3-r4-order-verdict-runtime.mjs diagnostic.log 5A ${{ matrix.division }} ${{ matrix.arm.strategy }} ap3-r3r4-wide-diagnostic-01
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-r3-r4-order-${{ matrix.arm.id }}-d${{ matrix.division }}
+          path: |
+            runtime-patch.log
+            diagnostic.log
+            diagnostic-verdict.json
+          if-no-files-found: warn
+  evidence-gate:
+    name: Order diagnostic evidence gate – not material acceptance
+    needs: [source-probe,matched]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require 4 probes and 16 validated diagnostic reports
+        shell: bash
+        run: |
+          set -euo pipefail
+          test '${{ needs.source-probe.result }}' = success
+          test '${{ needs.matched.result }}' = success
+          echo 'ORDER DIAGNOSTIC EVIDENCE COMPLETE; compare T1–T3 with G3 and T4 with C3; no product changes or acceptance.' | tee -a "$GITHUB_STEP_SUMMARY"
