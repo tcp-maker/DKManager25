@@ -1,0 +1,49 @@
+name: A1.1 actual evidence collection
+on:
+  push:
+    branches: [test/ap3-final-remediation-qa]
+    paths:
+      - scripts/ap-model-a11-evidence.mjs
+      - .github/workflows/ap-model-a11-evidence.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Collect actual evidence
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ap-model-a11-evidence.mjs tcp-maker/DKManager25 51860492843 51868016908 51868016636 51867999033 > evidence.json
+      - name: Verify known evidence and fail-closed fixtures
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {collectRun} from './scripts/ap-model-a11-evidence.mjs';
+          const e=JSON.parse(readFileSync('evidence.json','utf8'));
+          assert.deepEqual(e.runs.map(r=>r.jobs.length),[37,1,12,12]);
+          assert.ok(e.runs.every(r=>r.allSuccessful&&r.acceptance==='not-evaluated'));
+          console.log('PASS actual run evidence and pagination');
+          const run={id:1,head_sha:'fixture',run_attempt:1,status:'completed',conclusion:'success'};
+          const job={id:2,run_id:1,status:'completed',conclusion:'success'};
+          const req=(jobs,total)=>async path=>path.includes('/jobs?')?{jobs,total_count:total}:run;
+          assert.equal((await collectRun('a/b',1,req([{...job,conclusion:'failure'}],1))).allSuccessful,false);
+          console.log('PASS failed job rejected');
+          assert.equal((await collectRun('a/b',1,req([],0))).allSuccessful,false);
+          console.log('PASS empty evidence rejected');
+          await assert.rejects(collectRun('a/b',1,req([job,job],2)));
+          console.log('PASS duplicate job rejected');
+          await assert.rejects(collectRun('a/b',1,req([],1)));
+          console.log('PASS incomplete evidence rejected');
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a11-actual-evidence
+          path: evidence.json
