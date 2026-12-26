@@ -1,0 +1,88 @@
+name: AP3 undertest 9 – life cycle and recruitment reserve diagnostic
+on:
+  push:
+    branches: [test/ap3-r2-r3-lifecycle-diagnostics]
+    paths:
+      - 'scripts/ap3-r3-lifecycle*'
+      - '.github/workflows/ap3-r2-r3-lifecycle-diagnostics.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-probe:
+    name: Lifecycle probe / ${{ matrix.arm }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [X1, X2, X3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verify retirement provision and unchanged original metrics
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/ap3-r3-lifecycle-prepare.mjs ${{ matrix.arm }} | tee runtime-patch.log
+          git diff --exit-code -- scripts/ap3-material-manifest-v1.json scripts/ap3-material-metrics.mjs src/lib/academyRules.ts
+          npx tsc --noEmit
+          node --test --test-reporter=tap scripts/ap3-r3-lifecycle.test.mjs | tee lifecycle-controls.log
+          node --test --test-reporter=tap scripts/ap3-material-metrics.test.mjs | tee metric-controls.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-r3-lifecycle-probe-${{ matrix.arm }}
+          path: |
+            runtime-patch.log
+            lifecycle-controls.log
+            metric-controls.log
+  matched:
+    name: ${{ matrix.arm }} / D${{ matrix.division }}
+    needs: source-probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        division: [0, 1, 2, 3]
+        arm: [X1, X2, X3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run matched retirement and recruitment diagnostic
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/ap3-r3-lifecycle-prepare.mjs ${{ matrix.arm }} | tee runtime-patch.log
+          AP3_R2_RECRUITMENT=position AP3_RECOVERY_MODE=cost-reduction NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} aggressive ap3-r3r4-wide-diagnostic-01 20 nolegacy legacy > diagnostic.log 2>&1 || { tail -n 100 diagnostic.log; exit 1; }
+          node scripts/ap3-r3-lifecycle-verdict-runtime.mjs diagnostic.log 5A ${{ matrix.division }} aggressive ap3-r3r4-wide-diagnostic-01
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-r3-lifecycle-${{ matrix.arm }}-d${{ matrix.division }}
+          path: |
+            runtime-patch.log
+            diagnostic.log
+            diagnostic-verdict.json
+          if-no-files-found: warn
+  evidence-gate:
+    name: Lifecycle diagnostic evidence gate – not material acceptance
+    needs: [source-probe,matched]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require 3 probes and 12 valid reports
+        shell: bash
+        run: |
+          set -euo pipefail
+          test '${{ needs.source-probe.result }}' = success
+          test '${{ needs.matched.result }}' = success
+          echo 'LIFECYCLE DIAGNOSTIC EVIDENCE COMPLETE; compare against T3 including any blocking evidence; no product changes or acceptance.' | tee -a "$GITHUB_STEP_SUMMARY"
