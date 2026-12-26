@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import { LEAGUES } from '../src/data/leagues';
 import { getTeamSquad, selectMatchSquad } from '../src/data/players';
 import { projectAiSquad } from '../src/lib/aiSquadDevelopment';
-import { calculateWeeklySponsorIncome, calculateWeeklyMediaIncome, calculateWeeklyOperationsCost, calculateTicketRevenue, calculateStadiumChange, getStartingStadiumCapacity, type MatchEconomyResult } from '../src/lib/economy';
+import { createNewClubGameState } from '../src/context/GameContext';
+import { getWeekForecast } from '../src/lib/economyPreview';
+import { calculateWeeklySponsorIncome, calculateWeeklyMediaIncome, calculateTicketRevenue, calculateStadiumChange, getStartingStadiumCapacity, type MatchEconomyResult } from '../src/lib/economy';
 import { manifest, payback } from './ap3-material-metrics.mjs';
 
 const mode=process.argv[2];
@@ -60,7 +62,10 @@ if(mode==='commercial'){
   const annual=(club:typeof clubs[number],fans:number,cap:number)=>{
     const sponsorIncome=22*sponsor(club,fans,50,cap,'none');
     const tickets=11*calculateTicketRevenue(fans,cap);
-    const expenses=22*calculateWeeklyOperationsCost(club,fans,cap);
+    const initial=createNewClubGameState(club);
+    const home=getWeekForecast(initial,{fanCount:fans,stadiumCapacity:cap,fanMood:50,matchResult:'none',isHome:true,cupRecord:undefined});
+    const away=getWeekForecast(initial,{fanCount:fans,stadiumCapacity:cap,fanMood:50,matchResult:'none',isHome:false,cupRecord:undefined});
+    const expenses=11*(home.operationsCost+away.operationsCost);
     return {sponsorIncome,tickets,expenses,net:sponsorIncome+tickets-expenses};
   };
   for(const [d,club] of clubs.entries()){
