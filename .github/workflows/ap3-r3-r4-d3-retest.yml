@@ -1,4 +1,4 @@
-name: AP3 undertest 10 – D3 economy retest
+name: AP3 gentest 9.1 – D3 economy retest
 on:
   push:
     branches: [test/ap3-r3-r4-d3-retest]
