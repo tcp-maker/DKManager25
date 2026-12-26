@@ -39,25 +39,24 @@ jobs:
         run: |
           set -uo pipefail
           failed=0
-          for seasons in 20; do
-            echo "::group::Division ${{ matrix.division }} / ${{ matrix.strategy }} / ${seasons} seasons"
-            NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ${{ matrix.seed }} ${seasons} > "ap3-${seasons}.log" 2>&1
-            code=$?
-            cat "ap3-${seasons}.log"
-            if [ "$code" -ne 0 ]; then failed=1; fi
-            node --input-type=module - "ap3-${seasons}.log" <<'JS'
-            import fs from 'node:fs';
-            const line=fs.readFileSync(process.argv[2],'utf8').split('\n').filter(l=>l.includes('{"result":')).at(-1);
-            if(!line) throw Error('Missing scenario result');
-            const r=JSON.parse(line.slice(line.indexOf('{"result":'))).result;
-            const d=r.liquidityDiagnostic;
-            if(!d || !Number.isFinite(r.cash) || !Number.isFinite(r.negativeWeeks)) throw Error('Missing diagnostic fields');
-            const flags={cashAbove100m:r.cash>100000000,negativeWithoutLoan:d.negativeWithoutLoan>0,negativeStreakAboveSeason:d.maxConsecutiveNegative>22,terminalSquadBelow11:r.players<11};
-            console.log(JSON.stringify({kind:'provisional-balance-screen',seed:r.seed,flags,materialAcceptance:'not-evaluated'}));
-            JS
-            if [ "$?" -ne 0 ]; then failed=1; fi
-            echo "::endgroup::"
-          done
+          seasons=20
+          echo "::group::Division ${{ matrix.division }} / ${{ matrix.strategy }} / ${seasons} seasons"
+          NODE_OPTIONS=--expose-gc npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ${{ matrix.seed }} ${seasons} > "ap3-${seasons}.log" 2>&1
+          code=$?
+          cat "ap3-${seasons}.log"
+          if [ "$code" -ne 0 ]; then failed=1; fi
+          node --input-type=module - "ap3-${seasons}.log" <<'JS'
+          import fs from 'node:fs';
+          const line=fs.readFileSync(process.argv[2],'utf8').split('\n').filter(l=>l.includes('{"result":')).at(-1);
+          if(!line) throw Error('Missing scenario result');
+          const r=JSON.parse(line.slice(line.indexOf('{"result":'))).result;
+          const d=r.liquidityDiagnostic;
+          if(!d || !Number.isFinite(r.cash) || !Number.isFinite(r.negativeWeeks)) throw Error('Missing diagnostic fields');
+          const flags={cashAbove100m:r.cash>100000000,negativeWithoutLoan:d.negativeWithoutLoan>0,negativeStreakAboveSeason:d.maxConsecutiveNegative>22,terminalSquadBelow11:r.players<11};
+          console.log(JSON.stringify({kind:'provisional-balance-screen',seed:r.seed,flags,materialAcceptance:'not-evaluated'}));
+          JS
+          if [ "$?" -ne 0 ]; then failed=1; fi
+          echo "::endgroup::"
           exit "$failed"
       - name: Upload scenario logs
         if: always()
