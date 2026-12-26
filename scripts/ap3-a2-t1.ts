@@ -87,11 +87,11 @@ tests.push(
 
 // Second-stage synthetic experiment: dynamic board, loan interest and principal.
 // Explicit experimental parameters; not a production settlement implementation.
-function dynamicCredit(k:CreditVariant,flows:number[],initial:CreditInput,loanRate:number,repayment:number){
+function dynamicCredit(k:CreditVariant,flows:number[],initial:CreditInput,loanRate:number,repayment:number,wageBill=100000){
  let cash=initial.cash,debt=initial.debt,interest=0,overdraftInterest=0,principal=0,borrowed=0,negativeWeeks=0,crisisWeeks=0;
  const assets=initial.squadValue+initial.stadiumBookValue;
  for(const flow of flows){
-  const level=board({cash,debt,equity:cash+assets-debt,wageBill:100000,projectedIncome:300000,weeklyCashflow:flow}).level;
+  const level=board({cash,debt,equity:cash+assets-debt,wageBill,projectedIncome:300000,weeklyCashflow:flow}).level;
   const crisis=level==='Krise';if(crisis)crisisWeeks++;
   const p=creditExperiment(k,{...initial,cash,debt,crisis});
   const i=Math.round(debt*loanRate);interest+=i;overdraftInterest+=p.overdraftInterest;cash-=i+p.overdraftInterest;
@@ -114,12 +114,12 @@ tests.push(
 // Crisis coverage: deliberate severe operating losses, followed by recovery.
 const crisisFlows=[-200000,-200000,300000,300000];
 tests.push(
-['KC1-trigger',()=>{const x=dynamicCredit('K0',crisisFlows,creditFixture,0,0);assert.ok(x.crisisWeeks>0,'crisis coverage required')}],
-['KC2-policy-effect',()=>{const a=dynamicCredit('K0',crisisFlows,creditFixture,0,0);const b=dynamicCredit('K2',crisisFlows,creditFixture,0,0);assert.ok(b.crisisWeeks>0);assert.ok(a.borrowed>b.borrowed,'restriction must affect borrowing')}],
-['KC3-recovery',()=>{const a=dynamicCredit('K2',crisisFlows,{...creditFixture,recoveryPlan:true},0,0);const b=dynamicCredit('K2',crisisFlows,creditFixture,0,0);assert.ok(a.borrowed>b.borrowed);assert.ok(a.cash>0);assert.equal(a.equity,b.equity)}],
-['KC4-combined',()=>{const x=dynamicCredit('K3',crisisFlows,creditFixture,0,0);assert.ok(x.crisisWeeks>0);assert.ok(x.overdraftInterest>0);assert.equal(x.equity,1100000-x.overdraftInterest)}],
+['KC1-trigger',()=>{const x=dynamicCredit('K0',crisisFlows,creditFixture,0,0,300000);assert.ok(x.crisisWeeks>0,'crisis coverage required')}],
+['KC2-policy-effect',()=>{const a=dynamicCredit('K0',crisisFlows,creditFixture,0,0,300000);const b=dynamicCredit('K2',crisisFlows,creditFixture,0,0,300000);assert.ok(b.crisisWeeks>0);assert.ok(a.borrowed>b.borrowed,'restriction must affect borrowing')}],
+['KC3-recovery',()=>{const a=dynamicCredit('K2',crisisFlows,{...creditFixture,recoveryPlan:true},0,0,300000);const b=dynamicCredit('K2',crisisFlows,creditFixture,0,0,300000);assert.ok(a.borrowed>b.borrowed);assert.ok(a.cash>0);assert.equal(a.equity,b.equity)}],
+['KC4-combined',()=>{const x=dynamicCredit('K3',crisisFlows,creditFixture,0,0,300000);assert.ok(x.crisisWeeks>0);assert.ok(x.overdraftInterest>0);assert.equal(x.equity,1100000-x.overdraftInterest)}],
 ['KC5-negative-control',()=>{const requireCrisis=(n:number)=>assert.ok(n>0,'crisis coverage required');const x=dynamicCredit('K0',[10000,10000],{...creditFixture,cash:100000},0,0);assert.throws(()=>requireCrisis(x.crisisWeeks),{name:'AssertionError'})}],
-['KC6-matrix',()=>{for(const k of ['K0','K1','K2','K3'] as const){for(const recoveryPlan of [false,true]){const x=dynamicCredit(k,crisisFlows,{...creditFixture,recoveryPlan},0.2/22,10000);assert.ok(x.crisisWeeks>0);assert.equal(x.equity,1100000-x.interest-x.overdraftInterest);console.log(JSON.stringify({kind:'crisis-credit-trajectory',variant:k,recoveryPlan,...x}))}}}]
+['KC6-matrix',()=>{for(const k of ['K0','K1','K2','K3'] as const){for(const recoveryPlan of [false,true]){const x=dynamicCredit(k,crisisFlows,{...creditFixture,recoveryPlan},0.2/22,10000,300000);assert.ok(x.crisisWeeks>0);assert.equal(x.equity,1100000-x.interest-x.overdraftInterest);console.log(JSON.stringify({kind:'crisis-credit-trajectory',variant:k,recoveryPlan,...x}))}}}]
 );
 
 let passed=0;
