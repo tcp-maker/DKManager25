@@ -82,7 +82,7 @@ if(mode==='commercial'){
         const p=calculateStadiumChange(cap,'expand',seats);
         const before=annual(club,fans,cap),after=annual(club,fans,next);
         const verdict=payback(p?.cost,after.net-before.net,frac);
-        observed.push({id,d,seats,frac,fans,before,after,investment:p?.cost,...verdict});
+        observed.push({...verdict,id,d,seats,frac,fans,before,after,investment:p?.cost});
       }
       const cap=5000,next=cap-seats;
       for(const fans of [next,cap]){
