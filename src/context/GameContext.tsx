@@ -161,6 +161,7 @@ const GameContext = createContext<GameContextType | undefined>(undefined);
 const VALID_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>([
   'ticket_sales',
   'cup_ticket_sales',
+  'cup_operations',
   'cup_prize',
   'sponsor',
   'media_income',
@@ -1293,7 +1294,7 @@ export const GameProvider = ({ children, initialState, observeStateCommit }: {
 
       const repayment = applyLoanRepayment(prev.economy);
       const cupRecord = getUnsettledCupRecord(prev);
-      const { ticketRevenue, cupTicketRevenue, cupPrizeIncome, sponsorIncome, mediaIncome, wageBill, coachSalary, totalWageBill, operationsCost, trainingMaintenance, medicalMaintenance, facilityMaintenance, academyCost, squadValue, interestCost, averageWeekIncome, averageWeekNet } =
+      const { ticketRevenue, cupTicketRevenue, cupPrizeIncome, sponsorIncome, mediaIncome, wageBill, coachSalary, totalWageBill, operationsCost, cupOperationsCost, trainingMaintenance, medicalMaintenance, facilityMaintenance, academyCost, squadValue, interestCost, averageWeekIncome, averageWeekNet } =
         calculateOperatingForecast({
           selectedClub: prev.selectedClub, fanCount: prev.fanCount, fanMood: prev.fanMood,
           stadiumCapacity: prev.stadiumCapacity, players: prev.squad.players, cash: prev.budget, coachLevel: prev.coachLevel, academyLevel:prev.academy.level,
@@ -1308,8 +1309,10 @@ export const GameProvider = ({ children, initialState, observeStateCommit }: {
       };
       // League and cup receipts share the one weekly settlement, but have distinct ledger categories.
       if(currentFixture.isHome) addOperatingTransaction('income','ticket_sales',ticketRevenue,`Billetindtægter fra ligahjemmekamp i uge ${prev.week}`);
-      if (cupRecord && isCompletedCupHomeMatch(cupRecord, prev.selectedClub.id))
+      if (cupRecord && isCompletedCupHomeMatch(cupRecord, prev.selectedClub.id)) {
         addOperatingTransaction('income','cup_ticket_sales',cupTicketRevenue,`Billetindtægter fra pokalhjemmekamp · ${CUP_ROUND_NAMES[cupRecord.round]}`);
+        addOperatingTransaction('expense','cup_operations',cupOperationsCost,`Marginal pokaldrift · ${CUP_ROUND_NAMES[cupRecord.round]}`);
+      }
       if (cupRecord && cupPrizeIncome > 0) addOperatingTransaction('income','cup_prize',cupPrizeIncome,
         `Pokalpræmie · ${CUP_ROUND_NAMES[cupRecord.round]}${cupRecord.winnerId === prev.selectedClub.id ? ' · sejr' : ' · finalist'}`);
       addOperatingTransaction('income','sponsor',sponsorIncome,
