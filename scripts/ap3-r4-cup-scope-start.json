@@ -1,0 +1,21 @@
+{
+  "kind": "AP3-R4-cup-scope-start-v1",
+  "gentest": "10.4",
+  "approvedStart": true,
+  "preparedCommit": "e3a9b9bce090166349a264480892146b84c65852",
+  "variant": "5A",
+  "mode": "A120",
+  "fee": 120,
+  "referenceCapacity": 500,
+  "seed": "ap3-r3r4-y3-validation-02",
+  "strategies": [
+    "cautious",
+    "balanced"
+  ],
+  "divisions": [
+    0,
+    3
+  ],
+  "seasons": 20,
+  "scope": "Diagnostic only. No product changes, no main integration or AP3 acceptance."
+}
