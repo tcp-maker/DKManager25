@@ -111,7 +111,9 @@ it('forecasts flexible stadium expansion with venue-specific tickets and unchang
       const h=getStadiumUpgradePreview(home),a=getStadiumUpgradePreview(away);
       assert.equal(h.netChange,a.netChange);
       assert.equal(h.paybackWeeks,a.paybackWeeks);
-      assert.equal(h.operationsChange,15000);
+      const deltaGate=Math.min(fans,initial.stadiumCapacity+2500)-Math.min(fans,initial.stadiumCapacity);
+      assert.equal(h.operationsChange,15000+120*deltaGate);
+      assert.equal(a.operationsChange,15000);
       assert.equal(h.cash,initial.budget-2500000);
       assert.equal(h.before.equity,h.after.equity);
       assert.equal(h.after.ticketRevenue,Math.min(fans,initial.stadiumCapacity+2500)*150);
