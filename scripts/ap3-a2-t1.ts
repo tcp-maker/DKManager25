@@ -111,6 +111,17 @@ tests.push(
 ['KD6-comparison',()=>{for(const k of ['K0','K1','K2','K3'] as const){for(const rate of [0.005,0.01,0.02]){const x=dynamicCredit(k,Array.from({length:44},(_,i)=>i<22?-10000:20000),{...creditFixture,weeklyOverdraftRate:rate},0.2/22,10000);assert.equal(x.equity,1120000-x.interest-x.overdraftInterest);console.log(JSON.stringify({kind:'dynamic-credit-trajectory',variant:k,rate,...x}))}}}]
 );
 
+// Crisis coverage: deliberate severe operating losses, followed by recovery.
+const crisisFlows=[-200000,-200000,300000,300000];
+tests.push(
+['KC1-trigger',()=>{const x=dynamicCredit('K0',crisisFlows,creditFixture,0,0);assert.ok(x.crisisWeeks>0,'crisis coverage required')}],
+['KC2-policy-effect',()=>{const a=dynamicCredit('K0',crisisFlows,creditFixture,0,0);const b=dynamicCredit('K2',crisisFlows,creditFixture,0,0);assert.ok(b.crisisWeeks>0);assert.ok(a.borrowed>b.borrowed,'restriction must affect borrowing')}],
+['KC3-recovery',()=>{const a=dynamicCredit('K2',crisisFlows,{...creditFixture,recoveryPlan:true},0,0);const b=dynamicCredit('K2',crisisFlows,creditFixture,0,0);assert.ok(a.borrowed>b.borrowed);assert.ok(a.cash>0);assert.equal(a.equity,b.equity)}],
+['KC4-combined',()=>{const x=dynamicCredit('K3',crisisFlows,creditFixture,0,0);assert.ok(x.crisisWeeks>0);assert.ok(x.overdraftInterest>0);assert.equal(x.equity,1100000-x.overdraftInterest)}],
+['KC5-negative-control',()=>{const requireCrisis=(n:number)=>assert.ok(n>0,'crisis coverage required');const x=dynamicCredit('K0',[10000,10000],{...creditFixture,cash:100000},0,0);assert.throws(()=>requireCrisis(x.crisisWeeks),{name:'AssertionError'})}],
+['KC6-matrix',()=>{for(const k of ['K0','K1','K2','K3'] as const){for(const recoveryPlan of [false,true]){const x=dynamicCredit(k,crisisFlows,{...creditFixture,recoveryPlan},0.2/22,10000);assert.ok(x.crisisWeeks>0);assert.equal(x.equity,1100000-x.interest-x.overdraftInterest);console.log(JSON.stringify({kind:'crisis-credit-trajectory',variant:k,recoveryPlan,...x}))}}}]
+);
+
 let passed=0;
 for(const [id,test] of tests){try{test();passed++;console.log('PASS A2-T1.'+id)}catch(e){console.error('FAIL A2-T1.'+id,e)}}
 console.log(JSON.stringify({suite:'A2-T1',passed,total:tests.length}));if(passed!==tests.length)process.exitCode=1;
