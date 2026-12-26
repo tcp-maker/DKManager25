@@ -1,0 +1,87 @@
+name: AP3 gentest 10.3 – cautious staffing headroom
+on:
+  push:
+    branches: [test/ap3-r3-staff-headroom-diagnostics]
+    paths:
+      - 'scripts/ap3-r3-staff-headroom-start.json'
+permissions:
+  contents: read
+jobs:
+  source-probe:
+    name: Staff headroom source probe
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verify unchanged frozen metrics and manager preparation
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/ap3-r3-staff-headroom-prepare.mjs | tee runtime-patch.log
+          git diff --exit-code -- scripts/ap3-material-manifest-v1.json scripts/ap3-material-metrics.mjs src/lib/academyRules.ts
+          npx tsc --noEmit
+          node --test --test-reporter=tap scripts/ap3-r3-staff-headroom.test.mjs scripts/ap3-r4-common-reference.test.mjs scripts/ap3-r3-reinvestment.test.mjs scripts/ap3-r3-prudent-report.test.mjs scripts/ap3-r3-d3-retest.test.mjs scripts/ap3-r3-lifecycle.test.mjs scripts/ap3-material-metrics.test.mjs | tee controls.log
+          npx --yes tsx scripts/ap3-r4-common-reference-probe.ts | tee common-reference-probe.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-staff-headroom-probe
+          path: |
+            runtime-patch.log
+            controls.log
+            common-reference-probe.log
+            common-reference-probe.json
+  matched:
+    name: Z4S3-common500 / ${{ matrix.strategy }} / D${{ matrix.division }}
+    needs: source-probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        division: [0, 3]
+        strategy: [cautious]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run matched prudent diagnostic seed
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/ap3-r3-staff-headroom-prepare.mjs | tee runtime-patch.log
+          test -f scripts/ap3-r3-staff-headroom-start.json
+          AP3_R2_RECRUITMENT=position AP3_RECOVERY_MODE=cost-reduction NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts ${{ matrix.division }} ${{ matrix.strategy }} ap3-r3r4-y3-validation-02 20 nolegacy expand > diagnostic.log 2>&1 || { tail -n 100 diagnostic.log; exit 1; }
+          node scripts/ap3-r4-common-reference-verdict-runtime.mjs diagnostic.log 5A ${{ matrix.division }} ${{ matrix.strategy }} ap3-r3r4-y3-validation-02
+          node scripts/ap3-r3-staff-headroom-report.mjs diagnostic.log ${{ matrix.division }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap3-staff-headroom-${{ matrix.strategy }}-d${{ matrix.division }}
+          path: |
+            runtime-patch.log
+            diagnostic.log
+            diagnostic-verdict.json
+            staff-headroom-verdict.json
+          if-no-files-found: warn
+  evidence-gate:
+    name: Staff headroom diagnostic evidence gate – not material acceptance
+    needs: [source-probe,matched]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require 1 probe and 2 valid reports
+        shell: bash
+        run: |
+          set -euo pipefail
+          test '${{ needs.source-probe.result }}' = success
+          test '${{ needs.matched.result }}' = success
+          echo 'STAFF HEADROOM DIAGNOSTIC EVIDENCE COMPLETE; compare cautious D0/D3 with audited common500 Z4 controls. Inspect actual level-3 exposure and balance separately; no product changes or acceptance.' | tee -a "$GITHUB_STEP_SUMMARY"
+

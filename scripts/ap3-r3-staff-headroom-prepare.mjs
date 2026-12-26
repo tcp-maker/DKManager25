@@ -1,0 +1,21 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {arm,seed,patchStaff,adaptReport,profilesForArm} from './ap3-r3-staff-headroom.mjs';
+import {chargeReferenceCapacity,fee} from './ap3-r4-common-reference.mjs';
+const hash=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const manifest='scripts/ap3-material-manifest-v1.json',metrics='scripts/ap3-material-metrics.mjs';
+const manifestHash=hash(manifest),metricsHash=hash(metrics);
+assert.ok(!fs.readFileSync(manifest,'utf8').includes(seed));
+// Reproduce GT10.2 precisely, including its temporary A120 common500 source probe.
+execFileSync(process.execPath,['scripts/ap3-r4-common-reference-prepare.mjs'],{stdio:'inherit'});
+const e='src/lib/economy.ts',economyHash=hash(e);
+const stress='scripts/economy-stress.ts';
+const before=fs.readFileSync(stress,'utf8'),after=patchStaff(before);
+fs.writeFileSync(stress,after);
+fs.writeFileSync('scripts/ap3-r3-staff-headroom-report-runtime.mjs',adaptReport(fs.readFileSync('scripts/ap3-r3-reinvestment-report.mjs','utf8')));
+assert.equal(hash(e),economyHash);
+assert.equal(hash(manifest),manifestHash);
+assert.equal(hash(metrics),metricsHash);
+console.log(JSON.stringify({kind:'AP3-R3-staff-headroom-prepare-v1',arm,base:'Z4-common500',seed,chargeReferenceCapacity,fee,profiles:profilesForArm(arm),economyHash,manifestHash,metricsHash,scope:'cautious test-manager staff cap 2→3 only; no mandatory product investment, no changed rates, no changed acceptance thresholds'}));
