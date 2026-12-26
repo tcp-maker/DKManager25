@@ -8,7 +8,7 @@
  * Outcomes are illustrative scenarios, not a population-wide statistical forecast.
  */
 import assert from 'node:assert/strict';
-import { referenceNeedsPosition, referenceSustainablePurchase, referenceBelowEleven, referenceNaturalGateApplies, referenceMissingNaturalPositions } from './ap3-r2-policy';
+import { referenceNeedsPosition, referenceSustainablePurchase, experimentReserveOnly, referenceBelowEleven, referenceNaturalGateApplies, referenceMissingNaturalPositions } from './ap3-r2-policy';
 import { isDeepStrictEqual } from 'node:util';
 import { getHeapSpaceStatistics, getHeapStatistics } from 'node:v8';
 import { createElement } from 'react';
@@ -199,7 +199,57 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     if(!sustainablePurchase(candidate))return false;
     const result=action(()=>actions.addPlayer(candidate));return result===true;
   };
+  // Read-only candidate-level evidence using the actual market and exact reference filters.
+  const traceRecruitment=(phase:string,target:number)=>{
+    if(process.env.AP3_R2_TRACE!=='1')return;
+    const squad=Object.values(state.squad.players);
+    const missing=referenceMissingNaturalPositions(positions,squad);
+    if(!missing.length&&squad.length>=11)return;
+    const forecast=getWeekForecast(state);
+    const wages=squad.reduce((sum,p)=>sum+estimateWeeklySalary(p),0);
+    const emergency=squad.length<11;
+    const market=Object.values(state.transferMarket);
+    const rows=market.filter(p=>missing.includes(p.position)||emergency).map(p=>{
+      const evidence={cash:state.budget,price:price(p),wages,candidateWage:estimateWeeklySalary(p),
+        averageWeekIncome:forecast.averageWeekIncome,weeklyNet:forecast.net,headcount:squad.length,
+        candidateAge:p.age,reserve:profile.reserve};
+      const ageAllowed=emergency||p.age<35;
+      const priceAllowed=price(p)<=state.budget;
+      const outerReserveAllowed=emergency||state.budget-price(p)>=profile.reserve;
+      const standardWageAllowed=forecast.averageWeekIncome>0&&wages+evidence.candidateWage<=forecast.averageWeekIncome*.70;
+      const reserveAllowed=state.budget-price(p)>=profile.reserve;
+      const runwayRequired=26*Math.max(0,evidence.candidateWage-forecast.net);
+      const runwayAllowed=state.budget-price(p)>=runwayRequired;
+      const referenceAllowed=strategy!=='balanced'&&strategy!=='balancedYouth'||referenceSustainablePurchase(evidence);
+      const eligible=ageAllowed&&priceAllowed&&outerReserveAllowed&&referenceAllowed;
+      const reserveOnlyEligible=ageAllowed&&priceAllowed&&outerReserveAllowed&&experimentReserveOnly(evidence);
+      return {id:p.id,position:p.position,age:p.age,price:price(p),wage:evidence.candidateWage,
+        ageAllowed,priceAllowed,outerReserveAllowed,standardWageAllowed,reserveAllowed,runwayRequired,runwayAllowed,referenceAllowed,eligible,reserveOnlyEligible};
+    });
+    const loanOffer=calculateLoanOffer({cash:state.budget,debt:state.economy.debt,
+      stadiumBookValue:state.economy.stadiumBookValue,squadValue:calculateSquadValue(state.squad.players)}).amount;
+    const recommended=getRecommendedLineup(squad,state.formation);
+    const summary={kind:'R2-candidate-summary-v1',phase,club:club.name,division,stadiumPolicy,strategy,seed:careerSeed??'no-career',
+      season:state.season,week:state.week,headcount:squad.length,target,cash:state.budget,reserve:profile.reserve,
+      wages,weeklyNet:forecast.net,averageWeekIncome:forecast.averageWeekIncome,
+      naturalMissing:missing,loanOffer,loanTriggeredByProfile:profile.loan||state.budget<Math.min(...market.map(price)),
+      recommendedPlayable:hasPlayableStartingLineup({...state,startingLineup:recommended}),
+      byPosition:Object.fromEntries(positions.map(pos=>{
+        const ps=rows.filter(p=>p.position===pos);
+        const count=squad.filter(p=>p.position===pos).length;
+        return [pos,{count,referencePositionGuard:referenceNeedsPosition(count,lineupTargets[pos],squad.length,target),
+          considered:ps.length,priceAllowed:ps.filter(p=>p.priceAllowed).length,
+          eligible:ps.filter(p=>p.eligible).length,eligibleWithoutReserve:ps.filter(p=>p.reserveOnlyEligible).length,
+          reserveOnlyBlocked:ps.filter(p=>!p.eligible&&p.reserveOnlyEligible).length,
+          runwayBlocked:ps.filter(p=>p.ageAllowed&&p.priceAllowed&&!p.standardWageAllowed&&!p.runwayAllowed).length,
+          firstEligible:ps.find(p=>p.eligible)?.id??null,
+          firstReserveOnly:ps.find(p=>!p.eligible&&p.reserveOnlyEligible)?.id??null}];
+      }))};
+    console.log(JSON.stringify(summary));
+    console.log(JSON.stringify({kind:'R2-candidate-rows-v1',phase,club:club.name,season:state.season,week:state.week,rows}));
+  };
   const fill=(target:number)=>{
+    traceRecruitment('before-fill',target);
     // Fill real position gaps before extra reserves. Young players limit
     // short-term retirement costs. Never credit money or modify player data.
     const squad=()=>Object.values(state.squad.players);
@@ -242,6 +292,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       if(division===3)console.log(JSON.stringify({lifecycleRecruitment:true,season:state.season,
         squadSize:squad().length,veterans,desired,cash:state.budget,reserve:profile.reserve}));
     }
+    traceRecruitment('after-fill',target);
     // Preserve an explicit diagnostic for affordable but unfilled positions.
     if(squad().length>=11&&missingRole()&&state.budget>0&&target>=11){
       const gaps=Object.fromEntries(positions.map(position=>[position,
@@ -518,6 +569,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       if(state.economy.lastLoanWeekKey!==key && (profile.loan||state.budget<Math.min(...Object.values(state.transferMarket).map(price))))loan();
       fill(11);
       if(referenceBelowEleven(Object.keys(state.squad.players).length)){
+        traceRecruitment('roster-block',11);
         console.log(JSON.stringify(economicDiagnosis('roster-shortage')));
         const market=Object.values(state.transferMarket);
         console.log(JSON.stringify({
@@ -547,6 +599,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       if(referenceNaturalGateApplies(availablePlayers.length)){
         assert.ok(!referenceBelowEleven(squadPlayers.length),
           `R2: solvent playable squad below eleven at season ${season}, week ${week}: ${squadPlayers.length}`);
+        if(missing.length)traceRecruitment('natural-gate',profile.target);
         assert.deepEqual(missing,[],
           `R2: missing positional coverage at season ${season}, week ${week}`);
       }

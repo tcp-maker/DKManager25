@@ -1,0 +1,61 @@
+name: AP3 R2 original scenario replay – reference
+on:
+  push:
+    branches: [test/ap3-r2-replay-verification]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    name: R2 reference replay / ${{ matrix.case.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        case:
+          - {id: u2-d0-expand, division: 0, seed: ap3-u2-comparable-seed, seasons: 20, stadium: expand}
+          - {id: u2-d0-adapt, division: 0, seed: ap3-u2-comparable-seed, seasons: 20, stadium: adapt}
+          - {id: u2-d0-hold, division: 0, seed: ap3-u2-comparable-seed, seasons: 20, stadium: hold}
+          - {id: u2-d3-adapt, division: 3, seed: ap3-u2-comparable-seed, seasons: 20, stadium: adapt}
+          - {id: u2-d3-hold, division: 3, seed: ap3-u2-comparable-seed, seasons: 20, stadium: hold}
+          - {id: u2-d2-hold, division: 2, seed: ap3-u2-comparable-seed, seasons: 20, stadium: hold}
+          - {id: u2-d3-expand, division: 3, seed: ap3-u2-comparable-seed, seasons: 20, stadium: expand}
+          - {id: eco-d0-ap3-balance-03, division: 0, seed: ap3-balance-03, seasons: 20, stadium: legacy}
+          - {id: eco-d0-ap3-balance-01, division: 0, seed: ap3-balance-01, seasons: 20, stadium: legacy}
+          - {id: eco-d0-ap3-balance-02, division: 0, seed: ap3-balance-02, seasons: 20, stadium: legacy}
+          - {id: eco-d3-ap3-balance-02, division: 3, seed: ap3-balance-02, seasons: 20, stadium: legacy}
+          - {id: eco-d1-ap3-balance-02, division: 1, seed: ap3-balance-02, seasons: 20, stadium: legacy}
+          - {id: h1-d0-20, division: 0, seed: no-career, seasons: 20, stadium: legacy}
+          - {id: h1-d0-10, division: 0, seed: no-career, seasons: 10, stadium: legacy}
+          - {id: h1-d3-20, division: 3, seed: no-career, seasons: 20, stadium: legacy}
+          - {id: h1-d3-10, division: 3, seed: no-career, seasons: 10, stadium: legacy}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Reproduce historical failure without changing recruitment or kickoff policy
+        shell: bash
+        run: |
+          set +e
+          AP3_R2_TRACE=1 NODE_OPTIONS=--max-old-space-size=6144 npx --yes tsx scripts/economy-stress.ts ${{ matrix.case.division }} balanced ${{ matrix.case.seed }} ${{ matrix.case.seasons }} nolegacy ${{ matrix.case.stadium }} > replay.log 2>&1
+          code=$?
+          set -e
+          node scripts/ap3-r2-replay-check.mjs ${{ matrix.case.id }} replay.log "$code" | tee verdict.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r2-reference-${{ matrix.case.id }}
+          path: |
+            replay.log
+            verdict.json
+  gate:
+    name: Exact historical reproduction gate (not AP3 correction)
+    needs: replay
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test '${{ needs.replay.result }}' = success

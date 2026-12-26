@@ -1,0 +1,162 @@
+[
+  {
+    "id": "u2-d0-expand",
+    "division": 0,
+    "seed": "ap3-u2-comparable-seed",
+    "seasons": 20,
+    "stadium": "expand",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420777531
+  },
+  {
+    "id": "u2-d0-adapt",
+    "division": 0,
+    "seed": "ap3-u2-comparable-seed",
+    "seasons": 20,
+    "stadium": "adapt",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420777559
+  },
+  {
+    "id": "u2-d0-hold",
+    "division": 0,
+    "seed": "ap3-u2-comparable-seed",
+    "seasons": 20,
+    "stadium": "hold",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420777580
+  },
+  {
+    "id": "u2-d3-adapt",
+    "division": 3,
+    "seed": "ap3-u2-comparable-seed",
+    "seasons": 20,
+    "stadium": "adapt",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420777596
+  },
+  {
+    "id": "u2-d3-hold",
+    "division": 3,
+    "seed": "ap3-u2-comparable-seed",
+    "seasons": 20,
+    "stadium": "hold",
+    "reason": "natural",
+    "failureSeason": 10,
+    "originalJob": 160420777621
+  },
+  {
+    "id": "u2-d2-hold",
+    "division": 2,
+    "seed": "ap3-u2-comparable-seed",
+    "seasons": 20,
+    "stadium": "hold",
+    "reason": "natural",
+    "failureSeason": 15,
+    "originalJob": 160420777644
+  },
+  {
+    "id": "u2-d3-expand",
+    "division": 3,
+    "seed": "ap3-u2-comparable-seed",
+    "seasons": 20,
+    "stadium": "expand",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420777664
+  },
+  {
+    "id": "eco-d0-ap3-balance-03",
+    "division": 0,
+    "seed": "ap3-balance-03",
+    "seasons": 20,
+    "stadium": "legacy",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420777932
+  },
+  {
+    "id": "eco-d0-ap3-balance-01",
+    "division": 0,
+    "seed": "ap3-balance-01",
+    "seasons": 20,
+    "stadium": "legacy",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420777989
+  },
+  {
+    "id": "eco-d0-ap3-balance-02",
+    "division": 0,
+    "seed": "ap3-balance-02",
+    "seasons": 20,
+    "stadium": "legacy",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420778095
+  },
+  {
+    "id": "eco-d3-ap3-balance-02",
+    "division": 3,
+    "seed": "ap3-balance-02",
+    "seasons": 20,
+    "stadium": "legacy",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420778405
+  },
+  {
+    "id": "eco-d1-ap3-balance-02",
+    "division": 1,
+    "seed": "ap3-balance-02",
+    "seasons": 20,
+    "stadium": "legacy",
+    "reason": "natural",
+    "failureSeason": 8,
+    "originalJob": 160420778499
+  },
+  {
+    "id": "h1-d0-20",
+    "division": 0,
+    "seed": "no-career",
+    "seasons": 20,
+    "stadium": "legacy",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420943522
+  },
+  {
+    "id": "h1-d0-10",
+    "division": 0,
+    "seed": "no-career",
+    "seasons": 10,
+    "stadium": "legacy",
+    "reason": "natural",
+    "failureSeason": 7,
+    "originalJob": 160420943642
+  },
+  {
+    "id": "h1-d3-20",
+    "division": 3,
+    "seed": "no-career",
+    "seasons": 20,
+    "stadium": "legacy",
+    "reason": "block",
+    "failureSeason": 9,
+    "originalJob": 160420943708
+  },
+  {
+    "id": "h1-d3-10",
+    "division": 3,
+    "seed": "no-career",
+    "seasons": 10,
+    "stadium": "legacy",
+    "reason": "block",
+    "failureSeason": 9,
+    "originalJob": 160420943768
+  }
+]
