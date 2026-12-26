@@ -5,6 +5,11 @@ on:
     branches:
       - test/ap3-economy-scenarios
       - test/ap3-final-remediation-qa
+    paths-ignore:
+      - 'docs/**'
+      - 'scripts/ap-model-a11-evidence.mjs'
+      - '.github/workflows/ap-model-a11-evidence.yml'
+      - '.github/workflows/ap-model-a11-gate.yml'
   workflow_dispatch:
 
 permissions:
