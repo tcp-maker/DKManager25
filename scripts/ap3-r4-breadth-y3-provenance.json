@@ -1,0 +1,139 @@
+{
+  "kind": "AP3-R4-breadth-Y3-provenance-v1",
+  "run": 51967459733,
+  "scope": "GT9.2 historical Y3 manager identity, not matched common500 cup-scope control except prior D3 reference-capacity equivalence; new uniform scope instrumentation required in all cells.",
+  "cases": [
+    {
+      "division": 0,
+      "artifact": 17918529979,
+      "zipSha256": "f1be687bc77fe7a81074e2e25bbd3883af396761c330a544262ec39a3e11b3d0",
+      "logSha256": "a6d367900b275014021716a8b74b0273d6b38f1fdb00e04e5a74a728a4fdca9d",
+      "verdictSha256": "9ce9a61d54767a9a7ab7badb2d6f4a7870905215ccfa7c9dd32aee87bcc929c2",
+      "seed": "ap3-r3r4-y3-validation-02",
+      "arm": "Y3",
+      "profile": {
+        "kind": "AP3-R3-behaviour-profile-v1",
+        "arm": "G3",
+        "strategy": "aggressive",
+        "profile": {
+          "target": 18,
+          "reserve": 500000,
+          "coach": 5,
+          "academy": 5,
+          "facility": 5,
+          "loan": true
+        },
+        "recoveryMode": "cost-reduction",
+        "noAutomaticSeasonLoan": true
+      },
+      "stadiumPolicy": "legacy",
+      "originalReferenceCapacity": 3000,
+      "B3": {
+        "id": "B3",
+        "actual": 0,
+        "min": 0,
+        "max": 44,
+        "status": "PASS"
+      }
+    },
+    {
+      "division": 1,
+      "artifact": 17919159594,
+      "zipSha256": "866cd2ed7cfd2631f18ac72c571583a823c517ff42f478a4af726ccc4e78baf5",
+      "logSha256": "87a54c338a85967ccf91e80e604af103d0f40d0d3520809ea0b4473f9099e88d",
+      "verdictSha256": "4a1c0ec8ff742bf50aff4ad5b3eddedc318b741ae4d9a3bb7ffc3096675dc000",
+      "seed": "ap3-r3r4-y3-validation-02",
+      "arm": "Y3",
+      "profile": {
+        "kind": "AP3-R3-behaviour-profile-v1",
+        "arm": "G3",
+        "strategy": "aggressive",
+        "profile": {
+          "target": 18,
+          "reserve": 500000,
+          "coach": 5,
+          "academy": 5,
+          "facility": 5,
+          "loan": true
+        },
+        "recoveryMode": "cost-reduction",
+        "noAutomaticSeasonLoan": true
+      },
+      "stadiumPolicy": "legacy",
+      "originalReferenceCapacity": 1800,
+      "B3": {
+        "id": "B3",
+        "actual": 0,
+        "min": 0,
+        "max": 44,
+        "status": "PASS"
+      }
+    },
+    {
+      "division": 2,
+      "artifact": 17918774136,
+      "zipSha256": "84be0986e82d9804b7e97ac4c5e42807b6569637ec74cf3b1c3701970b14752d",
+      "logSha256": "902022b8618ff7171c0f59d79e8bf7448f5a854333848f58f5a79a8f0a66e822",
+      "verdictSha256": "837437dbc9cadbb79b8a12e85d347dccc090c11e3e830620e25521b1afd50205",
+      "seed": "ap3-r3r4-y3-validation-02",
+      "arm": "Y3",
+      "profile": {
+        "kind": "AP3-R3-behaviour-profile-v1",
+        "arm": "G3",
+        "strategy": "aggressive",
+        "profile": {
+          "target": 18,
+          "reserve": 500000,
+          "coach": 5,
+          "academy": 5,
+          "facility": 5,
+          "loan": true
+        },
+        "recoveryMode": "cost-reduction",
+        "noAutomaticSeasonLoan": true
+      },
+      "stadiumPolicy": "legacy",
+      "originalReferenceCapacity": 1000,
+      "B3": {
+        "id": "B3",
+        "actual": 0,
+        "min": 0,
+        "max": 44,
+        "status": "PASS"
+      }
+    },
+    {
+      "division": 3,
+      "artifact": 17920160246,
+      "zipSha256": "eadc0147abb7ace24e155b36c3ff61d7c2169b30c995189d0d14589ddd5e40d3",
+      "logSha256": "b04161c27088e10c1e33623158903168d523832e3aca3cec598ac968566499b2",
+      "verdictSha256": "1a5a14f6ebd825c5d0bd044464fb70658d6991a658d44039aa798b669d0960f8",
+      "seed": "ap3-r3r4-y3-validation-02",
+      "arm": "Y3",
+      "profile": {
+        "kind": "AP3-R3-behaviour-profile-v1",
+        "arm": "G3",
+        "strategy": "aggressive",
+        "profile": {
+          "target": 18,
+          "reserve": 500000,
+          "coach": 5,
+          "academy": 5,
+          "facility": 5,
+          "loan": true
+        },
+        "recoveryMode": "cost-reduction",
+        "noAutomaticSeasonLoan": true
+      },
+      "stadiumPolicy": "legacy",
+      "originalReferenceCapacity": 500,
+      "B3": {
+        "id": "B3",
+        "actual": 0,
+        "min": 0,
+        "max": 44,
+        "status": "PASS"
+      }
+    }
+  ]
+}
