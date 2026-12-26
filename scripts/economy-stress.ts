@@ -89,6 +89,9 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   const careerMode=careerSeed!==undefined;
   const seedLabel=careerMode?`career-stress-v1:${careerSeed}`:'economic-stress-v1';
   const club=LEAGUES[division].teams[0],profile=profiles[strategy];
+  const recoveryMode=process.env.AP3_RECOVERY_MODE??'reference';
+  assert.ok(['reference','cost-reduction'].includes(recoveryMode));
+  let recoveryWeeks=0;
   const initial=createNewClubGameState(club);
   storage.clear();storage.set(SAVE_KEY,JSON.stringify(initial));quotaRejectedWrites=0;primaryQuotaFailures=0;
   let actions=capture(initial),state=initial;
@@ -331,6 +334,17 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       }
     }
     if(isGameOver(state))break;
+    if(recoveryMode==='cost-reduction'&&state.budget<0){
+      const before=getWeekForecast(state);
+      actions=capture(state);
+      const coachResult=action(()=>actions.setCoachLevel(0));
+      actions=capture(state);
+      const academyResult=action(()=>actions.setAcademyLevel(0));
+      actions=capture(state);
+      const after=getWeekForecast(state);
+      recoveryWeeks++;
+      console.log(JSON.stringify({kind:'A2.1-recovery-action',season,week,coachResult,academyResult,beforeExpenses:before.expenses,afterExpenses:after.expenses,cash:state.budget}));
+    }
     if(Object.keys(state.squad.players).length<8){
       if(profile.loan&&state.economy.lastLoanWeekKey!==key)loan();
       fill(11);
@@ -432,7 +446,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
   assert.ok(!(blocked && state.budget>0),
     'R2: solvent club must not become blocked by an unplayable squad');
   return {club:club.name,division:LEAGUES[division].name,strategy,status:state.economy.isBankrupt?'bankrupt':isCareerComplete(state)?'complete':blocked?'blocked':state.season>maxSeasons?'partial':'other',
-    economicCheckpoints,liquidityDiagnostic,
+    economicCheckpoints,liquidityDiagnostic,recoveryMode,recoveryWeeks,
     weeks,season:state.season,finalDivision:state.selectedClub?.league,cash:state.budget,minCash,maxDebt,negativeWeeks,
     finalDebt:state.economy.debt,equity:summary.equity,loanTotal,interest,pokal,gate,operating,win,draw,loss,
     fans:state.fanCount,stadium:state.stadiumCapacity,players:Object.keys(state.squad.players).length,
