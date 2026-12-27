@@ -297,6 +297,8 @@ export const getActiveMatchPlayers = (state: GameState): Player[] =>
     .filter(Boolean).map(id => state.squad.players[id]);
 
 export const hasPlayableStartingLineup = (state: GameState): boolean => {
+  const owned = Object.values(state.squad.players);
+  if (!(['GK', 'DF', 'MF', 'FW'] as const).every(position => owned.some(player => player.position === position))) return false;
   const ids = normalizeStartingLineup(state.startingLineup, state.squad.players);
   return hasPlayableFormationLineup(
     getFormationSlots(normalizeFormation(state.formation)),
@@ -829,6 +831,8 @@ export const sellOwnedPlayer = (state: GameState, playerId: string): GameState =
     return state;
   }
   const player = state.squad.players[id];
+  // Do not voluntarily remove the last natural player in a tactical chain.
+  if (!Object.values(state.squad.players).some(other => other.id !== id && other.position === player.position)) return state;
   if (!Number.isFinite(player.value) || player.value < 0) {
     return state;
   }
