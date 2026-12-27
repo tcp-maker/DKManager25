@@ -1,6 +1,6 @@
 import type { Player } from './player';
 
-export const MAX_SQUAD_SIZE = 20;
+export const MAX_SQUAD_SIZE = 22;
 export const MIN_MATCH_SQUAD_SIZE = 4;
 
 export interface Squad {

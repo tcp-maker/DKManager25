@@ -49,6 +49,9 @@ import {
   getTransactionSequence,
   STADIUM_UPGRADE_COST,
   STADIUM_UPGRADE_SEATS,
+  calculateStadiumChange,
+  getStartingStadiumCapacity,
+  type StadiumChangeDirection,
 } from '../lib/economy';
 import type { EconomyPeriodSummary, EconomyState, EconomyTransaction } from '../types/economy';
 import type { Player } from '../types/player';
@@ -134,6 +137,7 @@ interface GameContextType {
   setStartingLineup: (playerIds: string[]) => void;
   setFormation: (formation: Formation) => string | null;
   upgradeStadium: () => void;
+  changeStadium: (direction: StadiumChangeDirection, seats: number) => string | null;
   upgradeTrainingFacility: () => string | null;
   upgradeMedicalFacility: () => string | null;
   setCoachLevel: (level: number) => string | null;
@@ -249,7 +253,8 @@ export const createNewClubGameState = (club: Club): GameState => {
       ...initialState.transferMarket,
       ...getTeamSquadRecord(resolvedClub),
     },
-    economy: createDefaultEconomyState(resolvedClub, initialState.stadiumCapacity),
+    stadiumCapacity: getStartingStadiumCapacity(resolvedClub.league),
+    economy: createDefaultEconomyState(resolvedClub, getStartingStadiumCapacity(resolvedClub.league)),
   });
 };
 
@@ -292,6 +297,8 @@ export const getActiveMatchPlayers = (state: GameState): Player[] =>
     .filter(Boolean).map(id => state.squad.players[id]);
 
 export const hasPlayableStartingLineup = (state: GameState): boolean => {
+  const owned = Object.values(state.squad.players);
+  if (!(['GK', 'DF', 'MF', 'FW'] as const).every(position => owned.some(player => player.position === position))) return false;
   const ids = normalizeStartingLineup(state.startingLineup, state.squad.players);
   return hasPlayableFormationLineup(
     getFormationSlots(normalizeFormation(state.formation)),
@@ -430,11 +437,10 @@ const normalizeTransactions = (transactions: unknown): EconomyTransaction[] => {
 
 const reconcileGameState = (state: GameState): GameState => {
   const journal = compactEconomyJournal(state.economy);
-  // The floor uses historical construction cost, not the current purchase price.
-  const stadiumBookValue = Math.max(
-    state.economy.stadiumBookValue,
-    calculateStadiumBookValue(state.selectedClub, state.stadiumCapacity),
-  );
+  // Legacy saves receive a fallback valuation in normalizeEconomyState.
+  // Never reapply a construction-value floor here: a stadium reduction must
+  // retain its proportional non-cash write-down after reconciliation and reload.
+  const stadiumBookValue = state.economy.stadiumBookValue;
   const repayment = getRepaymentPlan(state.economy);
   const { equity, solvency, interestRate: weeklyInterestRate, averageWeekIncome: projectedIncome, averageWeekNet, averageTicketRevenue, totalWageBill } =
     calculateOperatingForecast({
@@ -825,6 +831,8 @@ export const sellOwnedPlayer = (state: GameState, playerId: string): GameState =
     return state;
   }
   const player = state.squad.players[id];
+  // Do not voluntarily remove the last natural player in a tactical chain.
+  if (!Object.values(state.squad.players).some(other => other.id !== id && other.position === player.position)) return state;
   if (!Number.isFinite(player.value) || player.value < 0) {
     return state;
   }
@@ -1016,6 +1024,35 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     });
   };
 
+  const changeStadium = (direction: StadiumChangeDirection, seats: number): string | null => {
+    const current = stateRef.current;
+    if (isGameOver(current)) return 'Managerkarrieren er afsluttet.';
+    const change = calculateStadiumChange(current.stadiumCapacity, direction, seats);
+    if (!change) return 'Ugyldig stadionændring eller færre end 500 pladser.';
+    if (current.budget < change.cost) return 'Klubben har ikke råd til ombygningen.';
+    setGameState(prev => {
+      const next = calculateStadiumChange(prev.stadiumCapacity, direction, seats);
+      if (!next || isGameOver(prev) || prev.budget < next.cost) return prev;
+      // A reduction removes the proportional carrying value of the seats disposed of.
+      // This is a non-cash write-down, distinct from the cash demolition fee.
+      const bookValue = direction === 'expand'
+        ? prev.economy.stadiumBookValue + next.cost
+        : Math.max(0, prev.economy.stadiumBookValue - Math.round(prev.economy.stadiumBookValue * seats / prev.stadiumCapacity));
+      const transaction = createEconomyTransaction(
+        prev.economy.transactionSequence + 1, prev.season, prev.week,
+        'expense', 'stadium_upgrade', next.cost,
+        direction === 'expand' ? `Stadionudbygning: ${seats} pladser` : `Stadionreduktion: ${seats} pladser`,
+      );
+      return reconcileGameState({ ...prev, budget: prev.budget - next.cost,
+        stadiumCapacity: next.nextCapacity,
+        economy: { ...prev.economy, stadiumBookValue: bookValue,
+          transactions: [...prev.economy.transactions, transaction],
+          transactionSequence: prev.economy.transactionSequence + 1 },
+      });
+    });
+    return null;
+  };
+
   const upgradeTrainingFacility = (): string | null => {
     if (isGameOver(stateRef.current)) return 'Managerkarrieren er afsluttet.';
     const currentLevel = clampFacilityLevel(gameState.trainingFacilityLevel);
@@ -1130,7 +1167,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     if(!canChangeAcademy(prev))return 'Talenter kan kun optages før kampstart.';
     const candidate=prev.academy.candidates.find(c=>c.player.id===id);
     if(!candidate)return 'Talentet er ikke længere tilgængeligt.';
-    if(Object.keys(prev.squad.players).length>=MAX_SQUAD_SIZE)return 'Truppen er fuld (maks. 20 spillere).';
+    if(Object.keys(prev.squad.players).length>=MAX_SQUAD_SIZE)return `Truppen er fuld (maks. ${MAX_SQUAD_SIZE} spillere).`;
     if(Object.prototype.hasOwnProperty.call(prev.squad.players,id)||Object.prototype.hasOwnProperty.call(prev.transferMarket,id))return 'Spilleren er allerede registreret.';
     const player={...candidate.player,isForSale:false,askingPrice:undefined};
     const academy={...prev.academy,candidates:prev.academy.candidates.filter(c=>c.player.id!==id),
@@ -1421,6 +1458,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         setStartingLineup,
         setFormation,
         upgradeStadium,
+        changeStadium,
         upgradeTrainingFacility,
         upgradeMedicalFacility,
         setCoachLevel,

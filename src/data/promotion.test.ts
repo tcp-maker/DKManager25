@@ -113,7 +113,9 @@ describe('promotion and relegation across all four divisions', () => {
     const promoted = transition.selectedClub;
     assert.equal(calculateStadiumBookValue(club, 5500), calculateStadiumBookValue(promoted, 5500));
     assert.ok(calculateWeeklyOperationsCost(promoted, 1200, 3000) > calculateWeeklyOperationsCost(club, 1200, 3000));
-    assert.ok(calculateWeeklySponsorIncome(promoted, 1200, 50, 3000, 'win') > calculateWeeklySponsorIncome(club, 1200, 50, 3000, 'win'));
+    assert.notEqual(calculateWeeklySponsorIncome(promoted, 1200, 50, 3000, 'win'), calculateWeeklySponsorIncome(club, 1200, 50, 3000, 'win'));
+    // AP3-U2 intentionally rebalances lower-division sponsorship and media income;
+    // promotion must change the profile, but need not increase every component.
   });
 
   it('marks only eligible table slots and renders the new division in the fixture and standings UI', () => {
@@ -170,8 +172,8 @@ describe('promotion and relegation across all four divisions', () => {
       for (const [id, player] of Object.entries(before.transferMarket)) assert.equal(promoted.transferMarket[id].age, player.age + 1);
       assert.equal(promoted.economy.stadiumBookValue, baseline.economy.stadiumBookValue);
       assert.equal(promoted.economy.transactions.filter(t => t.category === 'coach_wages').length, 1);
-      assert.equal(promoted.economy.transactions.find(t=>t.category==='media_income')?.amount,45000);
-      assert.equal(getWeekForecast(before).mediaIncome,45000);
+      assert.equal(promoted.economy.transactions.find(t=>t.category==='media_income')?.amount,80000);
+      assert.equal(getWeekForecast(before).mediaIncome,80000);
       assert.equal(getWeekForecast(promoted).mediaIncome,60000);
       assert.equal(promoted.budget,getWeekForecast(before).cashAfterSettlement);
       assert.equal(promoted.seasonHistory[0].leagueName, '3. division');
