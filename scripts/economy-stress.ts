@@ -482,12 +482,16 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     if(isGameOver(state))break;
     // A real match needs eleven players, not eight. Try legal market purchases
     // before kickoff without gifting cash, players, or relaxing the match rules.
-    if(Object.keys(state.squad.players).length<11){
+    const needsMatchRecruitment=()=>{
+      const owned=Object.values(state.squad.players);
+      return owned.length<11||positions.some(position=>!owned.some(p=>p.position===position));
+    };
+    if(needsMatchRecruitment()){
       // Emergency liquidity is a legal in-game loan, not a simulator cash injection.
       // All profiles may use it only to avoid an unplayable squad.
       if(state.economy.lastLoanWeekKey!==key && (profile.loan||state.budget<Math.min(...Object.values(state.transferMarket).map(price))))loan();
       fill(11);
-      if(Object.keys(state.squad.players).length<11){
+      if(needsMatchRecruitment()){
         console.log(JSON.stringify(economicDiagnosis('roster-shortage')));
         const market=Object.values(state.transferMarket);
         console.log(JSON.stringify({
