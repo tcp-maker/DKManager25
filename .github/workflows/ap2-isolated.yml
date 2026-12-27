@@ -1,0 +1,102 @@
+name: AP2 isolated verification
+
+on:
+  push:
+    branches: [work/ap0-ap1-ap2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ap2-isolated-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ap2-preflight:
+    if: github.ref == 'refs/heads/work/ap0-ap1-ap2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.19'
+          cache: npm
+      - name: Set up raw evidence
+        run: |
+          mkdir -p ap2-raw
+          printf 'commit=%s\nref=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_RUN_ID" > ap2-raw/revision.txt
+          sha256sum src/data/ap2*.ts .github/workflows/ap2-isolated.yml > ap2-raw/sources.sha256
+          node --version > ap2-raw/node-version.txt
+      - name: Install dependencies
+        run: |
+          set -o pipefail
+          npm ci 2>&1 | tee ap2-raw/npm-ci.log
+      - name: Type check
+        run: |
+          set -o pipefail
+          npx tsc --noEmit 2>&1 | tee ap2-raw/typecheck.log
+      - name: AP2 isolated targeted tests
+        run: |
+          set -o pipefail
+          npx --yes tsx --test src/data/ap2EconomyStress.test.ts src/data/ap2SeasonContinuity.test.ts src/data/ap2IntegratedBalance.test.ts src/data/ap2StressIntegration.test.ts 2>&1 | tee ap2-raw/targeted-test.log
+      - name: Build
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee ap2-raw/build.log
+      - name: Preserve preflight evidence even on failure
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: AP2-preflight-${{ github.run_id }}
+          path: ap2-raw/
+          if-no-files-found: error
+          retention-days: 30
+
+  ap2-careers:
+    needs: ap2-preflight
+    if: github.ref == 'refs/heads/work/ap0-ap1-ap2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.19'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Execute ten independent careers with separate raw evidence
+        env:
+          AP2_RAW_DIR: ap2-raw
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p ap2-raw
+          printf 'commit=%s\nref=%s\nrun=%s\nshard=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_RUN_ID" "${{ matrix.shard }}" > ap2-raw/revision.txt
+          failed=0
+          for offset in {0..9}; do
+            index=$(( ${{ matrix.shard }} * 10 + offset ))
+            echo "::group::AP2 career $((index + 1))/60"
+            if AP2_CAREER_INDEX="$index" npx --yes tsx --test src/data/ap2CareerMatrix.test.ts 2>&1 | tee "ap2-raw/career-${index}.log"; then
+              echo "$index,0" >> ap2-raw/exitcodes.csv
+            else
+              echo "$index,1" >> ap2-raw/exitcodes.csv
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
+      - name: Preserve raw career data and logs
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: AP2-careers-${{ matrix.shard }}-${{ github.run_id }}
+          path: ap2-raw/
+          if-no-files-found: error
+          retention-days: 30
