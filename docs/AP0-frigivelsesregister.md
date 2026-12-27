@@ -21,11 +21,30 @@
 
 Ingen ny test/deployment ved frigivelse, da exact kandidat allerede er READY. Ingen ændring af public domains eller prod. AP1 historisk produktionsfrigivelse 23/12 dokumenteres separat (81298478). Den nye frigivelse er et revisionslåst, autoriseret implementeringsgrundlag.
 
+## Isoleret godkendelse: AP2 – Integreret karriere- og stresstest (ikke kumulativ frigivelse)
+
+| Felt | Autoritativ reference |
+|---|---|
+| Foregående godkendt grundlag | [AP1 f3ed8e4b](https://github.com/tcp-maker/DKManager25/commit/f3ed8e4b545fd3ad598edd274f4f3e0ecddcf03d) |
+| Godkendt isoleret AP2-revision | [05884da950f5d951aee9d989067a713b40d787b6](https://github.com/tcp-maker/DKManager25/commit/05884da950f5d951aee9d989067a713b40d787b6) |
+| AP2-arbejdsgren | [work/ap0-ap1-ap2](https://github.com/tcp-maker/DKManager25/tree/work/ap0-ap1-ap2), verificeret identisk med godkendt kandidat |
+| Ændringsområde | Otte tilføjede QA-, CI- og dokumentationsfiler; nul produktfiler. AP1 uændret; AP3 ikke indført. |
+| Teknisk CI | [52105726464](https://github.com/tcp-maker/DKManager25/actions/runs/52105726464), 7/7 jobs, 11/11 preflight, 60/60 fulde 20-sæsoners karrierer, 0 fejl/skip |
+| Rådatavalidering og analyse | [RV01 preflight](https://github.com/tcp-maker/DKManager25/issues/106#issuecomment-8120809447), [RV02 samlet rapport](AP2-RV02-samlet-vurdering.md), 1.200 sæsoner, 26.400 ugentlige afregninger, 651.753 afledte rådatakontroller, 0 afvigelser |
+| Råarkiv | Privat DKManager25_AP2_RV02_rawdata_analysis.zip, 22.412.752 bytes; SHA-256 6c35a8d08e3a37fb553f69a672c1262ac6cef6ea5dea7403e447b3533e897db4; inkluderer RV01 |
+| STOP A – samlet isoleret brugeraccept | [Brugergodkendelse 27/12/2026](https://github.com/tcp-maker/DKManager25/issues/106#issuecomment-8121604549) – PASS med dokumenterede A10-forbehold |
+| Forbehold | Materiel balanceanalyse, ikke endelig økonomisk kalibrering; betydelig likviditetsakkumulation, ingen naturlige lån/konkurser, intet realiseret akademisalg. Eksisterende AP1 npm-audit/Node-engine- og mobile forbehold fastholdes. |
+| STOP B – AP0's aktuelle overgangskontrol | Afventer gennemgang og beslutning om AP1+AP2's kumulative verifikation/integration. Genbrug revisionsidentisk evidens, hvor den faktisk dækker krav. |
+| STOP C – kumulativ frigivelse | Afventer særskilt kumulativ godkendelse. Ingen udgivelsesbeslutning, deployment eller offentlig promotion på isoleret AP2-godkendelse. |
+
+AP2-kandidaten er låst som særskilt godkendt QA-grundlag. Den kumulative AP1+AP2-revision er endnu ikke frigivet; main/produktion holdes uændret, AP3 afventer.
+
 ## Kilde- og grenoprydning
 
 | Kilde | Klassifikation | Håndtering |
 |---|---|---|
-| work/ap0-restart-from-ap1 / f3ed8e4b | Låst AP1-frigivelse | Bevar uændret; AP2 får ny gren. |
+| work/ap0-restart-from-ap1 / f3ed8e4b | Låst AP1-frigivelse | Bevar uændret. |
+| work/ap0-ap1-ap2 / 05884da9 | Låst isoleret AP2-kandidat | STOP A passeret; AP0-kumulativ overgang/udgivelse udestår. |
 | analysis/ap0-cumulative-restart-plan | Kanonisk AP0-dokumentation | Opdater kun beslutninger, kildeindeks, status og RV-rapporter; ingen produktintegration. |
 | main / 419ddb32, [produktion READY](https://vercel.com/tcp-maker/dk-manager25/Gbu8mxLNk4qsx8KTdySLeNuwixe7) | Midlertidig historisk produktionsundtagelse | Frys uden reset/revert. Offentlig produktion ændres først efter en godkendt samlet kandidat, sikker funktions-/saveovergang. |
 | 5237733c / tidligere AP2 QA | Historisk evidens | Genbrug kun afstemte test-/udviklingselementer under AP2, ikke implicit godkendelse. |
