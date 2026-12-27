@@ -1,0 +1,34 @@
+# AP0 – kanonisk frigivelsesregister
+27. december 2026 · Én samlet oversigt over pakkeudgivelser og deres dokumentationsspor. Dette register adskiller afgrænset frigivelse fra offentlig produktion.
+
+## Godkendt frigivelse: AP1 – Gemning og datasikkerhed
+
+| Felt | Autoritativ reference |
+|---|---|
+| Oprindeligt grundlag | [81298478](https://github.com/tcp-maker/DKManager25/commit/81298478c2de450b5f399498d3df2070bd3ebb9d) |
+| Godkendt/versionslåst revision | [f3ed8e4b545fd3ad598edd274f4f3e0ecddcf03d](https://github.com/tcp-maker/DKManager25/commit/f3ed8e4b545fd3ad598edd274f4f3e0ecddcf03d) |
+| Låst AP1-gren | [work/ap0-restart-from-ap1](https://github.com/tcp-maker/DKManager25/tree/work/ap0-restart-from-ap1) |
+| Teknisk CI | [52101462494](https://github.com/tcp-maker/DKManager25/actions/runs/52101462494): 272/272, 42 suiter, typecheck/webbuild PASS |
+| Android | [52099902390](https://github.com/tcp-maker/DKManager25/actions/runs/52099902390), identiske kompilerede webaktiver, Android APK/Gradle PASS |
+| Praktisk browser | [Verifikationsprotokol](https://github.com/tcp-maker/DKManager25/issues/106#issuecomment-8119294629) |
+| Samlet brugeraccept | [8119317591](https://github.com/tcp-maker/DKManager25/issues/106#issuecomment-8119317591) |
+| Rådatavalidering | [AP1-RV01](AP1-RV01.md), [godkendelse](https://github.com/tcp-maker/DKManager25/issues/106#issuecomment-8119481667) |
+| Råarkiv | Privat DKManager25_AP1_RV01_rawdata.zip, 4.388.483 bytes; SHA-256 2b9407e00baaf67fb9e95407feff361d5ccce38a089fca1f3150f0d2d0b98fa9 |
+| Særskilt frigivelse | [Brugergodkendelse og beslutning](https://github.com/tcp-maker/DKManager25/issues/106#issuecomment-8119567045), 27/12/2026 |
+| Frigivet deployment | [READY-preview – eksakt f3ed8e4b](https://vercel.com/tcp-maker/dk-manager25/3ye6podXE3ByLoNNHxYiay1vrFez), [autoriseret app](https://dk-manager25-otplax8us-tcp-maker.vercel.app/). Ikke offentlig produktionspromotion. |
+| Forbehold | Kandidat ikke fysisk testet på iOS/Android; Android-lint 18 advarsler og 6 baselinefiltrerede fejl; to native eksempeltests; automatisk reinstall/cloud-restore ikke implementeret. |
+| Næste pakke | AP1+AP2 på ny isoleret arbejdsgren fra godkendt f3ed8e4b, først kravafstemning, ingen AP3-kode. |
+
+Ingen ny test/deployment ved frigivelse, da exact kandidat allerede er READY. Ingen ændring af public domains eller prod. AP1 historisk produktionsfrigivelse 23/12 dokumenteres separat (81298478). Den nye frigivelse er et revisionslåst, autoriseret implementeringsgrundlag.
+
+## Kilde- og grenoprydning
+
+| Kilde | Klassifikation | Håndtering |
+|---|---|---|
+| work/ap0-restart-from-ap1 / f3ed8e4b | Låst AP1-frigivelse | Bevar uændret; AP2 får ny gren. |
+| analysis/ap0-cumulative-restart-plan | Kanonisk AP0-dokumentation | Opdater kun beslutninger, kildeindeks, status og RV-rapporter; ingen produktintegration. |
+| main / 419ddb32, [produktion READY](https://vercel.com/tcp-maker/dk-manager25/Gbu8mxLNk4qsx8KTdySLeNuwixe7) | Midlertidig historisk produktionsundtagelse | Frys uden reset/revert. Offentlig produktion ændres først efter en godkendt samlet kandidat, sikker funktions-/saveovergang. |
+| 5237733c / tidligere AP2 QA | Historisk evidens | Genbrug kun afstemte test-/udviklingselementer under AP2, ikke implicit godkendelse. |
+| AP3.1/main og tidligere AP3-kandidater/RV1–RV14 | Parkeret indtil korrekt kumulativ AP3-port | Bevar al unik kode og rådata; ingen overførsel til AP1/AP2. |
+
+Ved næste udgivelse tilføjes ét nyt registerafsnit for den aktuelle kumulative revision. Ingen af fremtidige AP-pakker udvikles via registeret. Oprydning indbefatter sporbarhed, versionsdisciplin, fjernelse af redundante arbejdsreferencer i aktivt dokumentationsspor og entydig henvisning til historiske resultater; ingen sletning af unikke kilder eller råmateriale.
