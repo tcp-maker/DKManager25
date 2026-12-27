@@ -160,7 +160,7 @@ describe('formation-aware match engine and UI',()=>{
       const score=simulateScore(setup.homeRating,setup.awayRating,seededRoll(.5),setup.modifiers);
       assert.deepEqual({homeGoals:record.homeGoals,awayGoals:record.awayGoals},score);
       assert.equal(startRoundMatch(restored,fixtures[0].id,1001),restored);
-      globalThis.localStorage.setItem('test',JSON.stringify(restored));
+      globalThis.localStorage.setItem('dkmanager25_gamestate',JSON.stringify(restored));
       const actions=capture(restored);
       assert.notEqual(actions.setFormation('4-3-3'),null);
       actions.setStartingLineup([]);
