@@ -34,7 +34,7 @@ Ingen ny test/deployment ved frigivelse, da exact kandidat allerede er READY. In
 | Råarkiv | Privat DKManager25_AP2_RV02_rawdata_analysis.zip, 22.412.752 bytes; SHA-256 6c35a8d08e3a37fb553f69a672c1262ac6cef6ea5dea7403e447b3533e897db4; inkluderer RV01 |
 | STOP A – samlet isoleret brugeraccept | [Brugergodkendelse 27/12/2026](https://github.com/tcp-maker/DKManager25/issues/106#issuecomment-8121604549) – PASS med dokumenterede A10-forbehold |
 | Forbehold | Materiel balanceanalyse, ikke endelig økonomisk kalibrering; betydelig likviditetsakkumulation, ingen naturlige lån/konkurser, intet realiseret akademisalg. Eksisterende AP1 npm-audit/Node-engine- og mobile forbehold fastholdes. |
-| STOP B – AP0's aktuelle overgangskontrol | Afventer gennemgang og beslutning om AP1+AP2's kumulative verifikation/integration. Genbrug revisionsidentisk evidens, hvor den faktisk dækker krav. |
+| STOP B – AP0's aktuelle overgangskontrol | Brugeren har godkendt at påbegynde overgangskontrollen. [Overgangsdokument](https://github.com/tcp-maker/DKManager25/blob/b626b86b32b93af9885756b675a89b3089e7267b/docs/AP0-AP1-AP2-overgangskontrol.md), [kandidat b626b86b](https://github.com/tcp-maker/DKManager25/commit/b626b86b32b93af9885756b675a89b3089e7267b); 2 filer ændret (CI/dok), 0 produktfiler. [CI 52117192152](https://github.com/tcp-maker/DKManager25/actions/runs/52117192152) pågår; endelig STOP B/RV og releasebeslutning afventer. |
 | STOP C – kumulativ frigivelse | Afventer særskilt kumulativ godkendelse. Ingen udgivelsesbeslutning, deployment eller offentlig promotion på isoleret AP2-godkendelse. |
 
 AP2-kandidaten er låst som særskilt godkendt QA-grundlag. Den kumulative AP1+AP2-revision er endnu ikke frigivet; main/produktion holdes uændret, AP3 afventer.
@@ -44,7 +44,8 @@ AP2-kandidaten er låst som særskilt godkendt QA-grundlag. Den kumulative AP1+A
 | Kilde | Klassifikation | Håndtering |
 |---|---|---|
 | work/ap0-restart-from-ap1 / f3ed8e4b | Låst AP1-frigivelse | Bevar uændret. |
-| work/ap0-ap1-ap2 / 05884da9 | Låst isoleret AP2-kandidat | STOP A passeret; AP0-kumulativ overgang/udgivelse udestår. |
+| work/ap0-ap1-ap2 / 05884da9 | Låst isoleret AP2-kandidat | STOP A passeret; bevar uændret. |
+| work/ap0-ap1-ap2-cumulative / b626b86b | Aktiv kumulativ AP1+AP2-kandidat | Kumulativ ordinær QA og auditafklaring pågår; ingen frigivelse. |
 | analysis/ap0-cumulative-restart-plan | Kanonisk AP0-dokumentation | Opdater kun beslutninger, kildeindeks, status og RV-rapporter; ingen produktintegration. |
 | main / 419ddb32, [produktion READY](https://vercel.com/tcp-maker/dk-manager25/Gbu8mxLNk4qsx8KTdySLeNuwixe7) | Midlertidig historisk produktionsundtagelse | Frys uden reset/revert. Offentlig produktion ændres først efter en godkendt samlet kandidat, sikker funktions-/saveovergang. |
 | 5237733c / tidligere AP2 QA | Historisk evidens | Genbrug kun afstemte test-/udviklingselementer under AP2, ikke implicit godkendelse. |
