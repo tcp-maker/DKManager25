@@ -5,6 +5,12 @@
 
 AP0 er den tværgående styrings- og sammenhængsramme for raketten. Den er **ikke en selvstændig funktionel arbejdspakke** og heller ikke samtidig videreudvikling af alle 12. Pakkeregisteret fastholder helheden; AP0's aktive opgave ved hver overgang er alene at sammenholde det foregående godkendte kumulative grundlag med den næste pakke. Den enkelte pakke følger udvikling → samlet kvalitetssikring → samlet godkendelse → integration efter godkendelse.
 
+### Bindende RV-port før frigivelse (27. december 2026)
+
+For hvert aktuelt kumulativt implementeringstrin under AP0 gennemføres og godkendes **rådatavalidering (RV)** før udgivelse. Normal rækkefølge: udvikling → samlet kvalitetssikring → rådatavalidering af det faktisk gennemførte testforløb → samlet godkendelse → integration/frigivelse efter særskilt beslutning. RV er efterkontrol af eksisterende evidens, ikke automatisk en ny test. Rålogs, originale tilgængelige råfiler og artifact-bytes, rådata, run-/commit-/jobidentitet, faktiske udfald og afledte resultater skal holdes adskilt. Kontroller optællinger, revisionsbinding, testidentiteter, manglende/afbrudte kontroller, checksums, forbehold og råfilernes retention. Gem originalsæt og et reproducerbart audit-/resultatregister. Afvigelser afklares før frigivelsesbeslutningen; ny test begrundes kun ved utilstrækkelig evidens eller ændret mekanisme. RV følger den aktuelle overgang, ikke alle tolv pakker samtidigt.
+
+Ved AP1 skete den samlede godkendelse før den nyindførte eksplicitte RV-port; den registreres historisk korrekt. [AP1-RV01](AP1-RV01.md) er gennemført på eksisterende rådata og fremlagt til brugerens accept; **AP1 frigives ikke før RV-porten er godkendt og frigivelsesbeslutningen foreligger**. Ingen automatisk ny CI.
+
 ### Pakkeregister – oprindelig trin 8.2-disposition
 
 | AP | Pakkens idé (overskrift) | Kort formål | Oprindelige forbedringspunkter |
