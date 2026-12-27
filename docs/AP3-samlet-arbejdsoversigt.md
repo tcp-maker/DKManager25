@@ -1,0 +1,38 @@
+# AP3 – samlet arbejdsoversigt og resterende forløb
+27. december 2026. **Status:** aktiv isoleret udvikling, ingen AP3-accept. Brugerens ca. 75 % er et foreløbigt kvalitativt udarbejdelsesskøn, ikke vægtet kravopgørelse eller testprocent.
+
+## Udgangspunkt
+Frigivet AP1+AP2: abe7bcfeb117a8ce53e8a14dab8e3a7d2441b22a. Aktiv AP3: [d07c7691](https://github.com/tcp-maker/DKManager25/commit/d07c7691b47e08de87c8246ecbb0c03309113b45), 19 filer i diff (11 produktfiler inkl. to tilføjet, 8 nye særskilte QA-/referencefiler). AP1+AP2-grenen og main er verificeret uændrede. [Korrektionsspecifikation v1](AP3-korrektionsspecifikation-v1.md) godkendt til udvikling [#106](https://github.com/tcp-maker/DKManager25/issues/106#issuecomment-8126625899). V2 er et særskilt sammenligningsforsøg; **ikke** normativ erstatning for den låste reference. A120/500 og 3. divisions støtteprofil er historiske afprøvningssatser, ikke godkendte endelige satser.
+
+## Arbejdselementer
+| Element | Udarbejdet på aktiv gren | Mangler før AP3 STOP A |
+|---|---|---|
+| U1.1 | 4–11 distinkte ejede spillere i 4 taktiske kæder, reduceret styrke/rollehandicap, fælles kickoff og UI; replay QA-særvej | Faktiske positive/negative kickoff, UI og regression |
+| U1.2 | Projekteret AI min.14, naturlig XI, alder 40, deterministisk genopfyldning, styrke; memo af samme immutable ownership+uge for gentagne taktiske previews | 48 klubber, 1/5/10/20, uge 1/22, transfers og identitet, runtime; ingen ny vedvarende AI-transferøkonomi |
+| U1.3 | Faktiske liga/pokalposter, indtægts-/udgiftsvisning, forecast | Rigtige bogførings- og kildekontroller; endelig satsbeslutning |
+| U1.4 | Fælles stadionpreview/handling/adapter, investeringsoverblik | Faktiske øvrige investeringer/finansiering og regnskabsafstemning |
+| U1.5 | Udviklings-/fixturegrundlag | Samlet U1-verifikation, ikke isolerede historiske PASS |
+| U2.1 / U2.2 | Historiske D3 sponsor-/mediekandidatværdier | Målt bæredygtighed og beslutning om divisionsstøtte, kilde- og følsomhedskontrol; ikke vilkårlig satsoptimering |
+| U2.3 | A4 trin/pris/nedskrivning/kapacitet, A120/500 marginal liga-/pokalafgift, fælles forecast | B5 statisk 60 bindende + 20 observationer på aktuel revision; matchede hold/expand/adapt; endelig tarif |
+| U2.4 | Særskilt V2-manager: kickoff før fornyelse, kohorte, 22-ugers budget, konkret lån, drift/personale og investering | V2-policy er udarbejdet, men skal præprøves; udtrykkelig afgørelse om normativ forsøgsmanager inden accept. Ikke ny produktmanager. |
+| KP5/R1 | AP1-/AP2-kilder beskyttet; observatør af in-memory før persist og aktiv primærgemning | H1 negative, quota/corrupt, afbrudt/restore, H5 og fysisk iOS/Android, påvirkede regressioner |
+| KP6/P8 | V2 raw runner, fuld uge-/terminalbro, originale rå bytes, manifest, selvstændig raw audit, seks målrettede fixturetests skrevet | Faktisk råmaterialeproduktion; kør og valider; bindende U×R×P×H, P10 og H6, test-of-test |
+ 
+**Udviklingskontrol:** 11 produktfiler tidligere TS/TSX parser uden syntaxdiagnostik; V2 + fokuserede fixtures typecheck med TS 5.9.3 i separat arbejdsmappe og 24 boltrevisionsverificerede supplerende kildeafhængigheder (Git blob SHA-1), exit 0. Ikke fuld projekt-typecheck, build, test eller gameplay. Ingen tests/accept kørt på den aktuelle revision. Manifest og 120-plan er kopieret byte-identisk fra RV13 og SHA-256 kontrolleret. Ingen ændring af original runner, thresholds, AP1 storage/saveCodec, AP2 QA/harness/scripts, lock/CI. Separat V2-rawformat må ikke forveksles med gammel normativ classifier.
+
+## Implicitte mangler og prioritering
+R1–R4 bevares. RV13 16 PASS/55 FAIL/1 BLOCKED af 72; 48 ikke kørt. 44 scenarier havde B2-afvigelse inklusive blokering; 38 alene B2. RV14 fire diagnoser: B1 9/9 målte vinduer, B2 5/9. Tidligere B5 60/60 statiske kriterier og RV11/RV12 12/12 forløb + 76/76 diagnostiske kontroller er mekanismeevidens, ikke aktuel accept.
+1. **R2/R3 – trupbalance og fornyelse:** reserve til reelle erstatninger, alder/position/løn/marked, faktisk kampberettigelse kontra målt trup efter afregning; dokumentér enhver blokering og lovlige tilgængelige handlinger.
+2. **R3 – økonomisk helhed:** tidligt reserveunderskud og sen likviditetsakkumulation, B1/B2/B3, reel gældsservice, underskud, administrations-/lønvalg og risiko; ingen kunstig kasseindsprøjtning eller tvang til nul konkurser ved aggressiv strategi. FP1–FP3: lønandel, købekraft, overtræk og indtægtsvækst er observations-/forbedringspotentiale, ikke nye automatiske gates.
+3. **R4 – stadion/indtægter:** marginal efterspørgsel, sammenhæng ved division/kapacitetsændring, symmetri, realiseret tilbagebetaling og D3 støtteprofil. FP5. Endelig produktpolitik ikke vedtaget alene fordi en fixture har PASS.
+4. **R1 – datasikkerhed:** kvote, historik, aktiv save vs. valgfri backup, faktisk native enhed (FP4/FP6); intet automatisk krav om geninstallation/cloud-restore, der ikke er implementeret i AP1. Følg AP0-ejerskab ved konkret AP1/AP2-fejl.
+5. **Kontrakt/evidens:** P1 sæsonafslutning, P2 rekruttering, P3 likviditet, P4 retirement, P5 måletidspunkt, P6 forsigtig strategi/reserve, P7 regression, P8 observabilitet alle divisioner, P9 kort horisont, P10 uafhængig flerproblemanalyse. K1–K9, H1–H6, U×R×P×H og FP1–FP6 bevares. Manglende/afbrudt evidens er ikke PASS. Nye brugerforslag (fx ikke-tabt-kamp-bonus og transferbalance) kun efter konkret vurdering/afgrænsning; ikke automatisk nye AP3-krav eller AP4+.
+6. **Integrations-/udgivelsesrisiko:** nuværende public main indeholder historisk AP3.1, men er ikke den autoriserede AP1+AP2-release. Vurder funktions- og savecompat, migration af publikumsfiler, deployment/alias og praktisk produktadfærd ved kumulativ kandidat; ingen rollback/merge/promotion før særskilt beslutning.
+
+## Rækkefølge
+1. Afslut selektiv udvikling og kravdiff. Lås faktisk kandidat, foretag separat beslutning om V2 som normativ manager vs. reference, A120/500 og D3 som afprøvning versus endeligt satsvalg. Frys runner/classifier/workflows, assertion-/tupleliste (N/A begrundet) og hver gate på samme revision; original plan: [krav](https://github.com/tcp-maker/DKManager25/issues/106#issuecomment-8090436486) / [godkendelse](https://github.com/tcp-maker/DKManager25/issues/106#issuecomment-8090497883).
+2. Samlet præflight: TypeScript/build, berørte produkt- og AP1/AP2-regressioner, test-of-test, kickoff/AI/revenue/B5/H1 inkl. negativ stale-kontrol og kort integreret smoke når det er nødvendigt. Ikke brede gentagelser. Ved manglende evidens/FAIL, afgrænset diagnose -> rettelse -> relevant regression. 
+3. Isoleret AP3: 36 økonomi og 36 stadium (720+720 maks sæsoner), først grønne 72, derefter H5 36 (420) og P10 12 (72): 120 scenarier, max 1932 sæsoner. A1–A4 og B1/B2/B3/B5 gælder som låst; P1–P10 individuelt og samlet 100 %; øvrige H6 og krydsdækning. Ingen gennemsnitsmerit; observationer vurderes særskilt. 
+4. Rålogs, originale råfiler/state, kontrol af manifest/revision/sha, uafhængig RV, analyse og samlet vurdering. **STOP A: bruger godkender AP3 isoleret.**
+5. Derefter [AP0]+AP1:3 kumulativ kandidat, afstem ændrede afhængigheder og kompatibilitet, ny kumulativ regression/RV. **STOP B: kumulativ teknisk/materiel godkendelse. STOP C: sikkerhed, praktisk slutverifikation og samlet udgivelsesgrundlag.** Genbrug eksisterende revisionsidentisk bevis hvor gyldigt; ingen AP4–AP12-udvikling.
+6. Særskilt frigivelsesgodkendelse: version/release- og deploymentregister, kompatibel overgang, public produktion kun efter udtrykkelig beslutning. Efterfølgende verificér faktisk deployment-revision og relevante rigtige klientflader. 
