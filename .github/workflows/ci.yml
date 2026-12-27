@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - work/ap0-restart-from-ap1
+      - work/ap0-ap1-ap2-cumulative
   workflow_dispatch:
 
 permissions:
@@ -25,20 +26,70 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 20
+      - name: Set up supported Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '^22.12.0'
           cache: npm
 
+      - name: Record revision and source evidence
+        run: |
+          mkdir -p ap0-raw
+          printf 'commit=%s\nref=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_RUN_ID" > ap0-raw/revision.txt
+          node --version > ap0-raw/node-version.txt
+          npm --version > ap0-raw/npm-version.txt
+          sha256sum package.json package-lock.json .github/workflows/ci.yml src/data/*.test.ts > ap0-raw/sources.sha256
+
       - name: Install dependencies
-        run: npm ci
+        run: |
+          set -o pipefail
+          npm ci 2>&1 | tee ap0-raw/npm-ci.log
+
+      - name: AP0 dependency scope evidence (read-only audit)
+        if: github.ref == 'refs/heads/work/ap0-ap1-ap2-cumulative'
+        continue-on-error: true
+        shell: bash
+        run: |
+          if npm audit --json > ap0-raw/npm-audit-all.json 2> ap0-raw/npm-audit-all.stderr.log; then full=0; else full=$?; fi
+          if npm audit --omit=dev --json > ap0-raw/npm-audit-production.json 2> ap0-raw/npm-audit-production.stderr.log; then production=0; else production=$?; fi
+          printf 'all=%s\nproduction=%s\n' "$full" "$production" > ap0-raw/npm-audit-exitcodes.txt
+          node -e 'for(const p of process.argv.slice(1)){const a=JSON.parse(require("fs").readFileSync(p,"utf8"));if(!a.metadata?.vulnerabilities)throw new Error("Missing audit evidence: "+p);console.log(p,JSON.stringify(a.metadata.vulnerabilities));}' ap0-raw/npm-audit-all.json ap0-raw/npm-audit-production.json
+          # Identified vulnerabilities remain explicit release-review findings, not test failures.
 
       - name: Type check
-        run: npx tsc --noEmit
+        run: |
+          set -o pipefail
+          npx tsc --noEmit 2>&1 | tee ap0-raw/typecheck.log
 
-      - name: Run tests
-        run: npx --yes tsx --test src/data/*.test.ts
+      - name: Run ordinary AP1 and AP2 regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          # AP2's indexed 60-career matrix is a dedicated release-evidence job.
+          # It requires AP2_CAREER_INDEX and is NOT an unparameterized regression test.
+          # Preserve the approved matrix source; do not silently SKIP any case or count it as a new PASS.
+          mapfile -t files < <(find src/data -maxdepth 1 -name '*.test.ts' ! -name 'ap2CareerMatrix.test.ts' | sort)
+          printf '%s\n' "${files[@]}" > ap0-raw/test-files.txt
+          test ${#files[@]} -gt 0
+          if test -f src/data/ap2CareerMatrix.test.ts; then
+            printf '%s\n' 'src/data/ap2CareerMatrix.test.ts: dedicated matrix; RV02 run 52105726464, not repeated in this regression suite' > ap0-raw/separate-matrix.txt
+          fi
+          npx --yes tsx --version | tee ap0-raw/tsx-version.txt
+          version=$(awk '$1=="tsx" {sub(/^v/,"",$2);print $2;exit}' ap0-raw/tsx-version.txt)
+          test -n "$version"
+          npx --yes "tsx@$version" --test "${files[@]}" 2>&1 | tee ap0-raw/regression.log
 
       - name: Build app
-        run: npm run build
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee ap0-raw/build.log
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum > ap0-raw/build-assets.sha256
+
+      - name: Preserve cumulative raw evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: AP0-cumulative-${{ github.run_id }}
+          path: ap0-raw/
+          if-no-files-found: error
+          retention-days: 30
