@@ -304,6 +304,13 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     try{
       // Diagnose the rejected kickoff without relaxing gameplay rules.
       const playable=hasPlayableStartingLineup(state);
+      const owned=Object.values(state.squad.players);
+      const naturalCoverage=Object.fromEntries(positions.map(position=>[position,owned.filter(p=>p.position===position).length]));
+      const validCoverage=positions.every(position=>naturalCoverage[position]>0)&&owned.length<=MAX_SQUAD_SIZE;
+      if(stadiumPolicy!=='legacy'){
+        console.log(JSON.stringify({kickoffRosterAudit:true,club:club.name,season:state.season,week:state.week,cup:isCup,fixture:fixture.id,strategy,stadiumPolicy,squadSize:owned.length,naturalCoverage,validCoverage}));
+        assert.ok(validCoverage,`invalid natural squad coverage: ${club.name} ${state.season}/${state.week}`);
+      }
       const starters=state.startingLineup.filter(id=>id&&state.squad.players[id]);
       assert.ok(playable,`unplayable lineup before kickoff: club=${club.name} division=${division} season=${state.season} week=${state.week} cup=${isCup} squad=${Object.keys(state.squad.players).length} starters=${starters.length} formation=${state.formation} cash=${state.budget} fixture=${fixture.id}`);
       assert.equal(action(()=>actions.startMatch(fixture.id)),true,`kickoff rejected despite playable lineup: club=${club.name} division=${division} season=${state.season} week=${state.week} cup=${isCup} fixture=${fixture.id}`);
