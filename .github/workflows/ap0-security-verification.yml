@@ -1,0 +1,327 @@
+name: AP0 security verification
+# Only the separately authorized AP1+AP2 development lock candidate.
+# All original QA and gameplay sources remain unchanged.
+on:
+  push:
+    branches:
+      - work/ap0-ap1-ap2-security
+    paths:
+      - '.github/workflows/ap0-security-verification.yml'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ap0-security-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up supported Node.js 22 (baseline exact)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+          cache: npm
+
+      - name: Record revision and source evidence
+        run: |
+          mkdir -p ap0-raw
+          printf 'commit=%s\nref=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_RUN_ID" > ap0-raw/revision.txt
+          node --version > ap0-raw/node-version.txt
+          npm --version > ap0-raw/npm-version.txt
+          sha256sum package.json package-lock.json .github/workflows/ap0-security-verification.yml .github/workflows/ap2-isolated.yml src/data/ap2Harness.ts src/data/*.test.ts > ap0-raw/sources.sha256
+          echo '0b54737438bbf2fb42d7264735fafdc1b5c1f6bce238735bab0e11f7509dbb52  package.json' | sha256sum -c
+          echo 'be4bdf73f3a2607c27e99af10750cd011bbc1a9e4f56f964f0fa7de4ae283449  package-lock.json' | sha256sum -c
+
+      - name: Install dependencies
+        run: |
+          set -o pipefail
+          npm ci 2>&1 | tee ap0-raw/npm-ci.log
+          echo 'be4bdf73f3a2607c27e99af10750cd011bbc1a9e4f56f964f0fa7de4ae283449  package-lock.json' | sha256sum -c
+
+      - name: Verify zero audit findings (installed full and production scopes)
+        shell: bash
+        run: |
+          if npm audit --json > ap0-raw/npm-audit-all.json 2> ap0-raw/npm-audit-all.stderr.log; then full=0; else full=$?; fi
+          if npm audit --omit=dev --json > ap0-raw/npm-audit-production.json 2> ap0-raw/npm-audit-production.stderr.log; then production=0; else production=$?; fi
+          printf 'all=%s\nproduction=%s\n' "$full" "$production" > ap0-raw/npm-audit-exitcodes.txt
+          node -e 'for(const p of process.argv.slice(1)){const a=JSON.parse(require("fs").readFileSync(p,"utf8"));if(!a.metadata?.vulnerabilities)throw new Error("Missing audit evidence: "+p);console.log(p,JSON.stringify(a.metadata.vulnerabilities));}' ap0-raw/npm-audit-all.json ap0-raw/npm-audit-production.json
+          # Both audit outputs must be valid and zero: do not infer PASS from a missing response.
+          node -e 'for(const p of process.argv.slice(1)){const a=JSON.parse(require("fs").readFileSync(p,"utf8"));if(a.metadata?.vulnerabilities?.total!==0||!a.vulnerabilities||Object.keys(a.vulnerabilities).length!==0)throw new Error("Nonzero or invalid audit: "+p);}' ap0-raw/npm-audit-all.json ap0-raw/npm-audit-production.json
+          test "$full" -eq 0
+          test "$production" -eq 0
+
+      - name: Type check
+        run: |
+          set -o pipefail
+          npx tsc --noEmit 2>&1 | tee ap0-raw/typecheck.log
+
+      - name: Run ordinary AP1 and AP2 regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          # AP2's indexed 60-career matrix is a dedicated release-evidence job.
+          # It requires AP2_CAREER_INDEX and is NOT an unparameterized regression test.
+          # Preserve the approved matrix source; do not silently SKIP any case or count it as a new PASS.
+          mapfile -t files < <(find src/data -maxdepth 1 -name '*.test.ts' ! -name 'ap2CareerMatrix.test.ts' | sort)
+          printf '%s\n' "${files[@]}" > ap0-raw/test-files.txt
+          test "${#files[@]}" -eq 33
+          if test -f src/data/ap2CareerMatrix.test.ts; then
+            printf '%s\n' 'src/data/ap2CareerMatrix.test.ts: dedicated matrix; RV02 run 52105726464, not repeated in this regression suite' > ap0-raw/separate-matrix.txt
+          fi
+          npx --yes tsx@4.23.16 --version | tee ap0-raw/tsx-version.txt
+          grep -Fx 'tsx v4.23.16' ap0-raw/tsx-version.txt
+          npx --yes tsx@4.23.16 --test "${files[@]}" 2>&1 | tee ap0-raw/regression.log
+          for summary in '# tests 283' '# suites 45' '# pass 283' '# fail 0' '# cancelled 0' '# skipped 0' '# todo 0'; do
+            grep -Fx "$summary" ap0-raw/regression.log
+          done
+
+      - name: Build app
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee ap0-raw/build.log
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum > ap0-raw/build-assets.sha256
+
+      - name: Preserve security web raw evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: AP0-security-web-${{ github.run_id }}
+          path: ap0-raw/
+          if-no-files-found: error
+          retention-days: 30
+
+  build-android-debug-apk:
+    needs: test-and-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    env:
+      CI: "true"
+      ANDROID_PLATFORM: android-36
+      ANDROID_BUILD_TOOLS: 36.0.0
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22.24.0"
+          cache: npm
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Record Android revision and lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ap0-android
+          printf 'commit=%s\nref=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_RUN_ID" > ap0-android/revision.txt
+          sha256sum package.json package-lock.json > ap0-android/sources.sha256
+          echo 'be4bdf73f3a2607c27e99af10750cd011bbc1a9e4f56f964f0fa7de4ae283449  package-lock.json' | sha256sum -c
+
+      - name: Locate Android sdkmanager
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          : "${ANDROID_HOME:?ANDROID_HOME is not set on this runner}"
+          if [[ ! -d "$ANDROID_HOME" ]]; then
+            echo "::error::ANDROID_HOME ($ANDROID_HOME) does not exist"
+            exit 1
+          fi
+
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            echo "sdkmanager not found at $SDKMANAGER; falling back to PATH lookup"
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            echo "::error::Android sdkmanager was not found in \$ANDROID_HOME/cmdline-tools/latest/bin or on PATH"
+            exit 1
+          fi
+
+          SDKMANAGER="$(readlink -f "$SDKMANAGER")"
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "SDKMANAGER=$SDKMANAGER"
+
+      - name: Log toolchain versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version | tee ap0-android/node-version.txt
+          npm --version | tee ap0-android/npm-version.txt
+          java -version 2>&1 | tee ap0-android/java-version.txt
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --version | tee ap0-android/sdkmanager-version.txt
+
+          # Vite 8 / @capacitor/cli 8 require Node >= 22.12 on the 22.x line.
+          node -e '
+            const [major, minor] = process.versions.node.split(".").map(Number);
+            if (major < 22 || (major === 22 && minor < 12)) {
+              console.error("::error::Node " + process.versions.node + " is too old; >= 22.12 is required");
+              process.exit(1);
+            }
+          '
+
+      - name: Accept Android SDK licenses and install packages
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # `yes` is killed by SIGPIPE once sdkmanager stops reading, which
+          # would fail the pipeline under pipefail. Disable pipefail only for
+          # this pipeline so its status is sdkmanager's own exit code; set -e
+          # still aborts the step if sdkmanager fails.
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses > "$RUNNER_TEMP/sdk-licenses.log" 2>&1 || {
+            status=$?
+            tail -n 50 "$RUNNER_TEMP/sdk-licenses.log"
+            echo "::error::sdkmanager --licenses failed with exit code $status"
+            exit "$status"
+          }
+          set -o pipefail
+
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install \
+            "platform-tools" \
+            "platforms;$ANDROID_PLATFORM" \
+            "build-tools;$ANDROID_BUILD_TOOLS"
+
+          test -f "$ANDROID_HOME/platforms/$ANDROID_PLATFORM/android.jar" \
+            || { echo "::error::android.jar missing for $ANDROID_PLATFORM"; exit 1; }
+          test -x "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/aapt2" \
+            || { echo "::error::aapt2 missing for build-tools $ANDROID_BUILD_TOOLS"; exit 1; }
+
+      - name: Install locked dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci 2>&1 | tee ap0-android/npm-ci.log
+          echo 'be4bdf73f3a2607c27e99af10750cd011bbc1a9e4f56f964f0fa7de4ae283449  package-lock.json' | sha256sum -c
+
+      # Type check and the ordinary AP1+AP2 regression already ran on this exact revision
+      # in test-and-build. The Android job exercises Capacitor sync and Gradle.
+
+      - name: Build web app and sync Capacitor Android project
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run build:mobile 2>&1 | tee ap0-android/mobile-build.log
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum > ap0-android/build-assets.sha256
+          test -f android/app/src/main/assets/public/index.html \
+            || { echo "::error::Web assets were not copied into the Android project"; exit 1; }
+          test -f android/app/src/main/assets/capacitor.config.json \
+            || { echo "::error::Capacitor sync did not generate capacitor.config.json"; exit 1; }
+
+      - name: Build, unit test and lint Android debug variant
+        working-directory: android
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew --version
+
+          for attempt in 1 2 3 4; do
+            log_file="$GITHUB_WORKSPACE/ap0-android/gradle-${attempt}.log"
+
+            set +e
+            ./gradlew --no-daemon --stacktrace --max-workers=2 \
+              assembleDebug testDebugUnitTest lintDebug 2>&1 | tee "$log_file"
+            status=${PIPESTATUS[0]}
+            set -e
+
+            if [[ $status -eq 0 ]]; then
+              exit 0
+            fi
+
+            if ! grep -Eiq '429|Too Many Requests|status code 429|Could not (GET|HEAD)' "$log_file"; then
+              exit "$status"
+            fi
+
+            if [[ $attempt -eq 4 ]]; then
+              echo "::error::Gradle dependency download was rate-limited after 4 attempts"
+              exit "$status"
+            fi
+
+            delay=$((attempt * 30))
+            echo "::warning::Gradle dependency download was rate-limited (HTTP 429). Retrying in ${delay}s (attempt $((attempt + 1))/4)..."
+            sleep "$delay"
+          done
+
+      - name: Compare packaged APK web assets against Android dist
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYCODE'
+          import hashlib, json, zipfile
+          from pathlib import Path
+          apk = Path("android/app/build/outputs/apk/debug/app-debug.apk")
+          assert apk.is_file(), "APK missing"
+          rows = []
+          with zipfile.ZipFile(apk) as z:
+              assert z.testzip() is None, "APK ZIP CRC failure"
+              for f in sorted(Path("dist").rglob("*")):
+                  if not f.is_file(): continue
+                  rel = str(f.relative_to("dist"))
+                  d = f.read_bytes()
+                  try: packed = z.read("assets/public/" + rel)
+                  except KeyError: packed = None
+                  rows.append({"path": rel, "sha256": hashlib.sha256(d).hexdigest(),
+                               "packaged_sha256": hashlib.sha256(packed).hexdigest() if packed is not None else None,
+                               "match": d == packed})
+          result = {"apk_sha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
+                    "apk_size": apk.stat().st_size, "assets": rows}
+          Path("ap0-android/apk-web-assets.json").write_text(json.dumps(result, indent=2) + "\n")
+          assert rows and all(r["match"] for r in rows), result
+          print("APK dist matched:", len(rows), "assets")
+          PYCODE
+
+      - name: Preserve Android raw evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: AP0-security-android-${{ github.run_id }}
+          path: ap0-android/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload Android reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: AP0-security-android-reports-${{ github.run_id }}
+          path: |
+            android/app/build/reports/
+            android/app/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Upload debug APK
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: AP0-security-android-apk-${{ github.run_id }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
