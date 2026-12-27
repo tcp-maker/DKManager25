@@ -1,0 +1,379 @@
+{
+  "artifacts": [
+    {
+      "id": 17961555834,
+      "name": "rca13-diagnostic-D3",
+      "size": 46338,
+      "digest": "sha256:70a097badc04d5d65fe7027fe95107efbd35de7d317047803593cd88f65eec3b",
+      "expired": false,
+      "run": 52072534753,
+      "revision": "c1c28df20db2119e5e944db2c525942d8936e4f2"
+    },
+    {
+      "id": 17961555166,
+      "name": "rca13-diagnostic-D1",
+      "size": 23199,
+      "digest": "sha256:fa92118a3408e150d3760766f95d0ddd89308bd88f5c5fcc653a76e82599697e",
+      "expired": false,
+      "run": 52072534753,
+      "revision": "c1c28df20db2119e5e944db2c525942d8936e4f2"
+    },
+    {
+      "id": 17961112884,
+      "name": "rca13-diagnostic-D4",
+      "size": 45428,
+      "digest": "sha256:b713f2b3d0dd0eeab83f84892c9c305ded8f0df67724857c94452a0be8fa6d82",
+      "expired": false,
+      "run": 52072534753,
+      "revision": "c1c28df20db2119e5e944db2c525942d8936e4f2"
+    },
+    {
+      "id": 17960438784,
+      "name": "rca13-diagnostic-D2",
+      "size": 27268,
+      "digest": "sha256:9acf058c9c047f71fbe8a9c6e1f9ad868051a1bfa01e1665726ab8ebac46704b",
+      "expired": false,
+      "run": 52072534753,
+      "revision": "c1c28df20db2119e5e944db2c525942d8936e4f2"
+    }
+  ],
+  "jobs": [
+    {
+      "id": 161010409265,
+      "name": "plan",
+      "head_sha": "c1c28df20db2119e5e944db2c525942d8936e4f2",
+      "run_id": 52072534753,
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Explicit start, unchanged source, manifest and generated variants",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 161010558733,
+      "name": "D3 - diagnostic only",
+      "head_sha": "c1c28df20db2119e5e944db2c525942d8936e4f2",
+      "run_id": 52072534753,
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run npm ci",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run one isolated variant; retain results even if career fails",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 161010558749,
+      "name": "D4 - diagnostic only",
+      "head_sha": "c1c28df20db2119e5e944db2c525942d8936e4f2",
+      "run_id": 52072534753,
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run npm ci",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run one isolated variant; retain results even if career fails",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 161010558761,
+      "name": "D2 - diagnostic only",
+      "head_sha": "c1c28df20db2119e5e944db2c525942d8936e4f2",
+      "run_id": 52072534753,
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run npm ci",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run one isolated variant; retain results even if career fails",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 161010558762,
+      "name": "D1 - diagnostic only",
+      "head_sha": "c1c28df20db2119e5e944db2c525942d8936e4f2",
+      "run_id": 52072534753,
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run npm ci",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run one isolated variant; retain results even if career fails",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  "sourceComparison": {
+    "base": "6e59839670b2d73449db46170565b8b77baa4797",
+    "head": "c1c28df20db2119e5e944db2c525942d8936e4f2",
+    "ahead": 4,
+    "behind": 0,
+    "files": [
+      {
+        "filename": ".github/workflows/ap3-rv13-four-diagnostics.yml",
+        "status": "added"
+      },
+      {
+        "filename": "docs/AP3-RV13-artifacts.json",
+        "status": "added"
+      },
+      {
+        "filename": "docs/AP3-RV13-four-diagnostics-static.json",
+        "status": "added"
+      },
+      {
+        "filename": "docs/AP3-RV13-four-diagnostics.md",
+        "status": "added"
+      },
+      {
+        "filename": "docs/AP3-RV13-jobs.json",
+        "status": "added"
+      },
+      {
+        "filename": "docs/AP3-RV13-results.json",
+        "status": "added"
+      },
+      {
+        "filename": "docs/AP3-RV13-rodsaarsagsanalyse-results.json",
+        "status": "added"
+      },
+      {
+        "filename": "docs/AP3-RV13-rodsaarsagsanalyse.md",
+        "status": "added"
+      },
+      {
+        "filename": "docs/AP3-RV13.md",
+        "status": "added"
+      },
+      {
+        "filename": "scripts/ap3-rv13-audit-test.py",
+        "status": "added"
+      },
+      {
+        "filename": "scripts/ap3-rv13-audit.py",
+        "status": "added"
+      },
+      {
+        "filename": "scripts/ap3-rv13-diagnostics-start.json",
+        "status": "added"
+      },
+      {
+        "filename": "scripts/ap3-rv13-four-diagnostics-plan.json",
+        "status": "added"
+      },
+      {
+        "filename": "scripts/ap3-rv13-four-diagnostics-prepare.py",
+        "status": "added"
+      },
+      {
+        "filename": "scripts/ap3-rv13-four-diagnostics-static.py",
+        "status": "added"
+      },
+      {
+        "filename": "scripts/ap3-rv13-root-cause.py",
+        "status": "added"
+      }
+    ]
+  }
+}
