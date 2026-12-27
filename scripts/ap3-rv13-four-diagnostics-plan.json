@@ -1,0 +1,92 @@
+{
+  "version": "RCA13-DIAG-v1",
+  "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+  "referenceRunnerBlob": "31add4232642f5e065cac5da71960f0df97753dd",
+  "rv13Sha256": "3bce95630545aa73f9a6d129dfc68b754036449fe9982a436062f358385c3995",
+  "rca13Sha256": "cfae520cab6624f775213d7c33f94d86eca7542228a3564cc95012d7ad74a4af",
+  "staticEvidenceSha256": "beb0c298cb94eb51a90dc715b9150a87cca62b8a1a627c8cf7ac038f35399a0c",
+  "profileEnvironment": {
+    "AP3_R2_RECRUITMENT": "position",
+    "AP3_RECOVERY_MODE": "reference",
+    "AP3_R2_TRACE": "0",
+    "H1_INJECT_STALE_SAVE": "0"
+  },
+  "maxNewCareers": 4,
+  "maxNewSeasons": 46,
+  "diagnosticOnly": true,
+  "requiresExplicitStart": true,
+  "cases": [
+    {
+      "id": "D1",
+      "args": [
+        "3",
+        "aggressive",
+        "ap3-material-v1-a",
+        "1",
+        "nolegacy",
+        "legacy"
+      ],
+      "generatedSha256": "622a178f16e865ed00986cc01adb84546bac49efe70eebcafd5c2b0e81ae338a",
+      "baseJob": "economy-d3-aggressive-ap3-material-v1-a-s20-legacy",
+      "baseArtifactId": 17959029666,
+      "baseLogSha256": "7c8799b8c48c36eb98631229b610df7502a1070b272f85dff4178eb0f9d2e33a",
+      "baseZipSha256": "a05a7f1c93273cfb324bb0544199a366728abb57e6cf74f00f3fec1d5cd8e475",
+      "factor": "Existing balanced sustainable-purchase predicate applied to aggressive only",
+      "evaluation": "S1: first negative week, first fill expenditure and players, ordinary I/E, S1 cash, loan and interest; distinguish missed kickoff. Direction: reduced capital binding/negative weeks without blocking; not an AP3 pass."
+    },
+    {
+      "id": "D2",
+      "args": [
+        "3",
+        "balanced",
+        "ap3-material-v1-a",
+        "5",
+        "nolegacy",
+        "expand"
+      ],
+      "generatedSha256": "3c29d8ce5c9d55999663c119be440ba17e5b8e3b21bcd75e1efe0102935b063c",
+      "baseJob": "stadium-d3-balanced-ap3-material-v1-a-s20-expand",
+      "baseArtifactId": 17958759222,
+      "baseLogSha256": "47b10c41722b294ff7b29a19eafed35992c0600304c63f264f06294540b0e01c",
+      "baseZipSha256": "6edd1875cab9d9ac57cc65d67bfc39a398811d543e98fe977d40264956a28022",
+      "factor": "Additional forward-reserve veto before expand +500 only",
+      "evaluation": "S1-S5: count affected decisions; reserve, ordinary I/E, transfers, capex, demand and playability. S5 B2 >=0.25 and <=3 with no new early failure is supportive, not full acceptance. No affected decisions = inconclusive."
+    },
+    {
+      "id": "D3",
+      "args": [
+        "3",
+        "cautious",
+        "ap3-material-v1-a",
+        "20",
+        "nolegacy",
+        "legacy"
+      ],
+      "generatedSha256": "ab627ac78e2a6e765f0435615b81909cf24e83497760dca980448b33cfc7d73a",
+      "baseJob": "economy-d3-cautious-ap3-material-v1-a-s20-legacy",
+      "baseArtifactId": 17959691197,
+      "baseLogSha256": "ffe1a95556dabe4c5d5b0e4a5d5b73d4357feb02ed5f4f8db5ffe06da4737003",
+      "baseZipSha256": "cad52d4c8d84bef57b492ebd0b573cf903f8830098546012aab016529197e17a",
+      "factor": "Cautious price/wage/ASI rank times 1+count in same age cohort (<25,25-29,30-34,35+)",
+      "evaluation": "S5-S20: age cohort distributions, simultaneous retirement, cumulative transfer spend, annual B2, affordable market, kickoff and terminal evidence. Avoid block through S20 while improving retirement/renewal without new B1/B2/B3 failure; partial support if only cohort signal improved."
+    },
+    {
+      "id": "D4",
+      "args": [
+        "1",
+        "cautious",
+        "ap3-material-v1-a",
+        "20",
+        "nolegacy",
+        "legacy"
+      ],
+      "generatedSha256": "63ea5b6912106d14a1ee5ce0b23cda524381837faa2c0eb389fffa06d2412c25",
+      "baseJob": "economy-d1-cautious-ap3-material-v1-a-s20-legacy",
+      "baseArtifactId": 17959702373,
+      "baseLogSha256": "11d2556dd4e679d688bc5db8ee0cff18f8a89c4dead0dca27140755070eb2d72",
+      "baseZipSha256": "f5bcc43c2b4805253da7e195f17a1a7d3f5c10a60006c4113e6d0ea7360780b9",
+      "factor": "Legacy payback ceiling 44→66 weeks (three seasons), all other gates unchanged",
+      "evaluation": "S10-S20: changed payback decisions, demand/capacity, capex and realized returns, B1/B2/B3; verify S15/S20 upper reserve, no new lower breach. Legitimate investment may raise long-run cash; not guaranteed to solve B2."
+    }
+  ]
+}
