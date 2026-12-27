@@ -12,7 +12,7 @@ import type { Player, PlayerPosition } from '../src/types/player';
 import { MAX_SQUAD_SIZE } from '../src/types/squads';
 import { ensureTacticalCoverage } from './ap3-r2-tactical-coverage';
 
-export const POLICY_ID = 'ap3-manager-policy-v2.0-draft';
+export const POLICY_ID = 'ap3-manager-policy-v2.1-draft';
 export const profiles = {
   cautious: { target:11, reserve:3000000, coach:0, academy:0, facility:1, loan:false },
   balanced: { target:13, reserve:2000000, coach:2, academy:2, facility:2, loan:false },
@@ -48,9 +48,14 @@ const count = (players:readonly Player[], pos:PlayerPosition) => players.filter(
 const deficits = (players:readonly Player[]) => Object.fromEntries(positions.map(pos=>[pos,Math.max(0,lineupTargets[pos]-count(players,pos))])) as Record<PlayerPosition,number>;
 const totalDeficit = (x:Record<PlayerPosition,number>)=>positions.reduce((n,pos)=>n+x[pos],0);
 const survives = (p:Player)=>p.age+1<RETIREMENT_AGE;
-export const retirementPeak = (players:readonly Player[]) => {
-  const cohorts = [1,2,3,4,5].map(year=>players.filter(p=>RETIREMENT_AGE-p.age===year).length);
-  return Math.max(...cohorts,0);
+// Count simultaneous retirements over the remaining career, not just five years.
+export const retirementPeak = (players:readonly Player[], remainingSeasons=MAX_CAREER_SEASONS) => {
+  const cohorts = new Map<number,number>();
+  for(const p of players){
+    const year=RETIREMENT_AGE-p.age;
+    if(year>=1&&year<=remainingSeasons)cohorts.set(year,(cohorts.get(year)??0)+1);
+  }
+  return Math.max(...cohorts.values(),0);
 };
 const remainingCareer = (s:GameState)=>Math.max(0,(MAX_CAREER_SEASONS-s.season)*22+23-s.week);
 
@@ -178,12 +183,12 @@ const eligibleStage=(entry:PoolEntry,stage:Stage,ctx:Context)=>{
   if(stage==='natural-XI')return deficits(ctx.roster)[p.position]>0;
   return true;
 };
-const compareRecruit=(a:PoolEntry,b:PoolEntry,strategy:Strategy,stage:Stage,roster:Player[])=>{
+const compareRecruit=(a:PoolEntry,b:PoolEntry,strategy:Strategy,stage:Stage,roster:Player[],remainingSeasons:number)=>{
   const shortage=(p:Player)=>stage==='kickoff'?(count(roster,p.position)===0?0:1):0;
   const policyRank=(x:PoolEntry)=>x.source==='academy' && strategy!=='aggressive'
     ? (strategy==='cautious'?22:11)*estimateWeeklySalary(x.player)/Math.max(x.player.asi,1)**(strategy==='balanced'?2:1):rank(x.player,strategy);
   return shortage(a.player)-shortage(b.player)||
-    (strategy==='aggressive'?0:retirementPeak([...roster,a.player])-retirementPeak([...roster,b.player]))||
+    (strategy==='aggressive'?0:retirementPeak([...roster,a.player],remainingSeasons)-retirementPeak([...roster,b.player],remainingSeasons))||
     policyRank(a)-policyRank(b)||a.player.id.localeCompare(b.player.id);
 };
 const legalOffer=(s:GameState)=>s.economy.lastLoanWeekKey===`${s.season}-${s.week}`?0:
@@ -261,7 +266,7 @@ export function manageWeek(adapter:ManagerAdapter,strategy:Strategy,stadiumPolic
     const s=state(),ctx=contextFor(s),stage=stages(s,strategy).find(x=>!excludedStages.has(x));
     if(!stage||ctx.roster.length>=MAX_SQUAD_SIZE)break;
     const emergency=stage==='kickoff';
-    const candidates=ctx.pool.filter(x=>eligibleStage(x,stage,ctx)).sort((a,b)=>compareRecruit(a,b,strategy,stage,ctx.roster));
+    const candidates=ctx.pool.filter(x=>eligibleStage(x,stage,ctx)).sort((a,b)=>compareRecruit(a,b,strategy,stage,ctx.roster,MAX_CAREER_SEASONS-s.season));
     let success=false,attempted=0;
     const rejected:Record<string,unknown>[]=[];
     const reasonCounts:Record<string,number>={};
@@ -285,7 +290,7 @@ export function manageWeek(adapter:ManagerAdapter,strategy:Strategy,stadiumPolic
       const result=execute({kind:entry.source==='market'?'buy':'academy-sign',id:p.id},decision,change,emergency);
       if(result||state()!==s){success=true;break;}
     }
-    emit('recruitment-pass',{stage,considered:candidates.length,attempted,rejected,reasonCounts,success,roster:owned(state()).length,cashBefore:s.budget,cash:state().budget,peakRetirementCohort:retirementPeak(owned(state())),nextSeasonDeficits:deficits(owned(state()).filter(survives))});
+    emit('recruitment-pass',{stage,considered:candidates.length,attempted,rejected,reasonCounts,success,roster:owned(state()).length,cashBefore:s.budget,cash:state().budget,peakRetirementCohort:retirementPeak(owned(state()),MAX_CAREER_SEASONS-s.season),nextSeasonDeficits:deficits(owned(state()).filter(survives))});
     if(success)excludedStages=new Set();else excludedStages.add(stage);
   }
   if(isGameOver(state())||!isKickoffPossible(state())){

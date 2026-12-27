@@ -85,6 +85,14 @@ test('KP4: same marginal attendance rate for actual league and completed home cu
   assert.equal(getWeekForecast({...s,fanCount:500},{isHome:true,cupRecord:cup}).cupOperationsCost,0);
   assert.equal(home.averageWeekNet,away.averageWeekNet);
 });
+test('KP2: pension cohort outside five-year horizon is detected when it falls within remaining career',()=>{
+  const squad=getTeamSquad(club).slice(0,11).map(p=>({...p,age:34}));
+  assert.equal(squad.length,11);
+  assert.equal(retirementPeak(squad,5),0);
+  assert.equal(retirementPeak(squad,6),11);
+  assert.equal(retirementPeak(squad),11);
+  assert.equal(retirementPeak(squad.map((p,i)=>({...p,age:34-i}))),1);
+});
 test('KP2/KP3: known retirement cohort, debt schedule and prudent vs emergency funding',()=>{
   const s=withRoster();
   const aged=Object.values(s.squad.players).map(p=>({...p,age:39}));

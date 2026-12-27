@@ -165,10 +165,10 @@ describe('promotion and relegation across all four divisions', () => {
       for (const [id, player] of Object.entries(before.transferMarket)) assert.equal(promoted.transferMarket[id].age, player.age + 1);
       assert.equal(promoted.economy.stadiumBookValue, baseline.economy.stadiumBookValue);
       assert.equal(promoted.economy.transactions.filter(t => t.category === 'coach_wages').length, 1);
-      assert.equal(promoted.economy.transactions.find(t=>t.category==='media_income')?.amount,80000); // D3 trial tariff
+      assert.equal(promoted.economy.transactions.find(t=>t.category==='media_income')?.amount,60000); // D3 linear candidate tariff
       // Promotion applies the new division only to future settlements.
-      assert.equal(getWeekForecast(before).mediaIncome,80000);
-      assert.equal(getWeekForecast(promoted).mediaIncome,60000);
+      assert.equal(getWeekForecast(before).mediaIncome,60000);
+      assert.equal(getWeekForecast(promoted).mediaIncome,70000);
       assert.equal(promoted.budget,getWeekForecast(before).cashAfterSettlement);
       assert.equal(promoted.seasonHistory[0].leagueName, '3. division');
       assert.equal(promoted.seasonHistory[0].nextLeagueName, '2. division');

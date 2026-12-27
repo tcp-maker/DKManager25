@@ -6,15 +6,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createNewClubGameState, GameProvider, getUpcomingCupFixture, loadGameState, purchasePlayer, useGame, type GameState } from '../context/GameContext';
 import { getSeasonFixtures, LEAGUES } from './leagues';
 import { getTeamSquad, selectMatchSquad } from './players';
-import { calculateAttendanceEstimate, calculatePeriodSummary, calculateWeeklyMediaIncome, calculateTicketRevenue, createEconomyTransaction, TICKET_PRICE } from '../lib/economy';
+import { calculateAttendanceEstimate, calculatePeriodSummary, calculateWeeklyMediaIncome, calculateWeeklySponsorIncome, calculateWeeklyOperationsCost, calculateTicketRevenue, createEconomyTransaction, TICKET_PRICE } from '../lib/economy';
 import { getWeekForecast, getStadiumUpgradePreview } from '../lib/economyPreview';
 import { playRequiredCupMatch } from './cupTestHelper';
 import EconomyView from '../components/EconomyView';
 import StadiumView from '../components/StadiumView';
 
 const budgets=[15000000,12000000,10500000,9500000];
-// AP3 isolation comparison profile. D3=80,000 is a trial support tariff, not the approved final rate. Historical AP2=45,000.
-const media=[90000,75000,60000,80000];
+// AP3 isolated linear comparison tariff; historical AP2 remains unchanged.
+const media=[90000,80000,70000,60000];
 const buyXI=(state:GameState)=>selectMatchSquad(getTeamSquad(state.selectedClub)).reduce((next,p)=>purchasePlayer(next,p.id),state);
 const capture=(state:GameState)=>{
   let actions!:ReturnType<typeof useGame>;
@@ -42,6 +42,16 @@ it('can buy a full club XI with at least 1.7m reserve at every starting club, an
     assert.equal(fixtures.filter(f=>!f.isHome).length,11);
   }
   assert.equal(lowest,1710000);
+});
+it('graduated media and ordinary operating contribution increase at every adjacent promotion for the same club',()=>{
+  const base=LEAGUES[3].teams[0];
+  const clubs=LEAGUES.map(league=>({...base,league:league.name}));
+  const sponsors=clubs.map(c=>calculateWeeklySponsorIncome(c,1200,75,3000,'none'));
+  const operating=clubs.map(c=>calculateWeeklyOperationsCost(c,1200,3000));
+  const contribution=clubs.map((c,i)=>calculateWeeklyMediaIncome(c)+sponsors[i]-operating[i]);
+  assert.deepEqual(clubs.map(c=>calculateWeeklyMediaIncome(c)),media);
+  for(let i=0;i<3;i++)assert.ok(sponsors[i]>sponsors[i+1]);
+  assert.deepEqual(contribution.slice(0,3).map((n,i)=>n-contribution[i+1]),[17000,9000,11000]);
 });
 it('changes actual gate receipts and marginal attendance costs with venue, while representative weekly net and payback stay identical',()=>{
   for(const [i,{teams}] of LEAGUES.entries()){
@@ -127,7 +137,7 @@ it('keeps already-settled legacy accounts intact and excludes the old away gate 
     transactions:[home,away],lastProcessedWeekKey:`1-${Math.max(h.week,a.week)}`,transactionSequence:2}})!;
   assert.equal(legacy.budget,6000000);
   assert.deepEqual(legacy.economy.transactions,[home,away]);
-  assert.equal(getWeekForecast(legacy).mediaIncome,80000); // new unsettled weeks use candidate profile; old postings remain unchanged
+  assert.equal(getWeekForecast(legacy).mediaIncome,60000); // new unsettled weeks use candidate profile; old postings remain unchanged
   const estimate=calculateAttendanceEstimate(legacy.economy.transactions,1,1200,3000,new Set(fixtures.filter(f=>f.isHome).map(f=>f.week)));
   assert.equal(estimate.average,1200);assert.equal(estimate.periodCount,1);
   assert.equal(calculateTicketRevenue(1200,3000),180000);

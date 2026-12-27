@@ -54,20 +54,20 @@ const LEAGUE_ECONOMY_PROFILES: Record<string, LeagueEconomyProfile> = {
   },
   '1. division': {
     sponsorBase: 40000,
-    mediaIncome: 75000,
+    mediaIncome: 80000,
     operationsBase: 34000,
     stadiumBaseValue: 2800000,
   },
   '2. division': {
-    sponsorBase: 28000,
-    mediaIncome: 60000,
+    sponsorBase: 35000,
+    mediaIncome: 70000,
     operationsBase: 28000,
     stadiumBaseValue: 2100000,
   },
   '3. division': {
-    // AP3 isolation candidate only: historical D3 support rates; final tariff pending approval.
-    sponsorBase: 35000,
-    mediaIncome: 80000,
+    // AP3 isolated linear media candidate; final tariff pending career validation and approval.
+    sponsorBase: 28000,
+    mediaIncome: 60000,
     operationsBase: 22000,
     stadiumBaseValue: 1500000,
   },
