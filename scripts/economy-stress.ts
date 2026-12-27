@@ -29,6 +29,7 @@ import { decodeGameSave } from '../src/platform/saveCodec';
 import { saveStoredGameState, loadStoredGameResult, loadStoredBackupResult, restoreStoredBackup, createInternalSnapshot, listVersionedSaves, deleteStoredGameState } from '../src/platform/storage';
 import type { Player, PlayerPosition } from '../src/types/player';
 import { MAX_SQUAD_SIZE } from '../src/types/squads';
+import { RETIREMENT_AGE } from '../src/lib/academyRules';
 
 const profiles = {
   cautious: { target:11, reserve:3000000, coach:0, academy:0, facility:1, loan:false },
@@ -197,8 +198,18 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       }
       if(!purchased)console.log(JSON.stringify({chainRecruitmentGap:true,season:state.season,week:state.week,strategy,stadiumPolicy,position,squadSize:squad().length,cash:state.budget,reserve:profile.reserve,marketCount:market.length,priceAffordable:market.filter(p=>price(p)<=state.budget).length,reserveAffordable:market.filter(p=>state.budget-price(p)>=profile.reserve).length,eligibleCount:eligible.length,capacityReached:squad().length>=MAX_SQUAD_SIZE}));
     }
+    // Plan for the next season before spending on discretionary reserves.
     for(const position of positions){
-      while(count(position)<lineupTargets[position]&&squad().length<target){
+      if(count(position)===0||squad().some(p=>p.position===position&&p.age<RETIREMENT_AGE-1))continue;
+      const candidates=available(false).filter(p=>p.position===position&&p.age<RETIREMENT_AGE-1&&state.budget-price(p)>=profile.reserve);
+      let purchased=false;
+      if(squad().length<MAX_SQUAD_SIZE){
+        for(const candidate of candidates){if(buy(candidate)){purchased=true;break;}}
+      }
+      console.log(JSON.stringify({retirementCoverage:true,season:state.season,week:state.week,strategy,stadiumPolicy,position,purchased,eligibleCount:candidates.length,squadSize:squad().length,cash:state.budget}));
+    }
+    for(const position of positions){
+      while(count(position)<lineupTargets[position]&&squad().length<target&&positions.every(pos=>count(pos)>0)){
         const emergency=squad().length<11;
         const p=available(emergency).find(p=>p.position===position&&
           (emergency||state.budget-price(p)>=profile.reserve));
