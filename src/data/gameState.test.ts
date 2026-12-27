@@ -634,6 +634,8 @@ describe('resumable matchday progression', () => {
     assert.ok(buildLeagueStandings(club, 1, state.leagueMatches).every(team => team.played === 22));
     assert.ok(buildLeagueStandings(club, 2, state.leagueMatches).every(team => team.played === 0));
     const completedCupMatches=state.cupSeasons[0].matches.filter(m=>m.isUserMatch);
-    assert.equal(state.economy.transactionSequence, 99+completedCupMatches.length+completedCupMatches.filter(m=>m.homeTeamId===club.id).length);
+    const cupHomeCount=completedCupMatches.filter(m=>m.homeTeamId===club.id).length;
+    assert.equal(state.economy.transactions.filter(t=>t.category==='cup_operations'&&t.type==='expense').length,cupHomeCount);
+    assert.equal(state.economy.transactionSequence, 99+completedCupMatches.length+2*cupHomeCount);
   });
 });

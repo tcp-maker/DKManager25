@@ -8,6 +8,7 @@ import { getSeasonFixtures, LEAGUES, normalizeLeagueMatchRecord } from './league
 import { getTeamSquadRecord, calculateASI, SKILL_KEYS, normalizePlayer } from './players';
 import { DEVELOPMENT_UNITS, getAgeDevelopmentRate, getAnnualDevelopmentRate, getTrainingDevelopmentFactor, normalizeMatchDevelopment, normalizePlayerDevelopment, type MatchDevelopmentContext } from '../lib/developmentRules';
 import { agePlayerAtSeasonEnd, developPlayerPool, developPlayerWeek } from '../lib/playerDevelopment';
+import { getAccountingEntries } from '../lib/economyHistory';
 import PlayerDetailsPanel from '../components/PlayerDetailsPanel';
 import type { Player, PlayerSkills } from '../types/player';
 
@@ -205,7 +206,12 @@ describe('weekly ASI development and season aging', () => {
       assert.equal(current.seasonHistory.length,3);
       assert.equal(current.leagueMatches.length,396);
       const completedCupMatches=current.cupSeasons.filter(c=>c.season<=3).flatMap(c=>c.matches.filter(m=>m.isUserMatch));
-      assert.equal(current.economy.transactionSequence,66*6+33+completedCupMatches.length+completedCupMatches.filter(m=>m.homeTeamId===initial.selectedClub?.id).length); // maintenance and actual cup income
+      const homeCupMatches=completedCupMatches.filter(m=>m.homeTeamId===initial.selectedClub?.id);
+      assert.equal(current.economy.transactionSequence,66*6+33+completedCupMatches.length+2*homeCupMatches.length); // maintenance, actual cup income and separate home operations
+      // Accounting entries include archived weeks: do not infer three-season counts from the capped recent journal.
+      const cupOperations=getAccountingEntries(current.economy).filter(t=>t.category==='cup_operations');
+      assert.ok(cupOperations.every(t=>t.type==='expense'));
+      assert.deepEqual(cupOperations.map(t=>`${t.season}-${t.week}`).sort(),homeCupMatches.map(m=>`${m.season}-${m.week}`).sort());
       assert.ok(current.economy.transactions.filter(t=>t.category==='facility_maintenance').every(t=>t.amount===12000));
     } finally {
       if(original) Object.defineProperty(globalThis,'localStorage',original);

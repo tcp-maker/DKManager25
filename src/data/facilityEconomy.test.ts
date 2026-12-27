@@ -112,7 +112,10 @@ it('charges a single combined fee each actual week, including cup weeks, with no
   assert.equal(state.economy.transactions.filter(t=>t.category==='facility_maintenance').length,22);
   assert.equal(state.economy.transactions.filter(t=>t.category==='facility_maintenance').reduce((n,t)=>n+t.amount,0),440000);
   const completedCupMatches=state.cupSeasons[0].matches.filter(m=>m.isUserMatch);
-    assert.equal(state.economy.transactionSequence,11+99+22+completedCupMatches.length+completedCupMatches.filter(m=>m.homeTeamId===club.id).length);
+  const cupHomeCount=completedCupMatches.filter(m=>m.homeTeamId===club.id).length;
+  assert.equal(state.economy.transactions.filter(t=>t.category==='cup_operations'&&t.type==='expense').length,cupHomeCount);
+  // Each completed home cup match adds one ticket entry and one operations entry.
+  assert.equal(state.economy.transactionSequence,11+99+22+completedCupMatches.length+2*cupHomeCount);
 }));
 
 it('preserves legacy accounts and levels on reload and charges only the first still-unsettled week at its actual levels, alongside wages, academy, interest and principal',()=>withStorage(()=>{
