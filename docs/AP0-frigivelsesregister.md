@@ -61,6 +61,17 @@ AP2-kandidaten er låst som særskilt godkendt QA-grundlag. Den kumulative AP1+A
 
 AP1+AP2 er et revisionslåst, autoriseret implementeringsgrundlag. Offentlig produktion er fortsat en eksplicit historisk undtagelse og skal ikke forveksles med denne afgrænsede frigivelse.
 
+## Aktiv overgang: AP3 isoleret → [AP0]+AP1+AP2+AP3
+
+| Felt | Autoritativ reference |
+|---|---|
+| Brugerbeslutning | [Genoptagelse af AP3 isoleret, efterfulgt af kumulativ overgang](https://github.com/tcp-maker/DKManager25/issues/106#issuecomment-8126426291) |
+| Isoleret arbejdsgren | [work/ap3-isolated-from-ap1-ap2](https://github.com/tcp-maker/DKManager25/tree/work/ap3-isolated-from-ap1-ap2), oprettet fra eksakt frigivet abe7bcfe; identical, 0 foran/bagud, 0 ændrede filer ved oprettelse. |
+| Kildemæssig afstemning | [AP3-isoleret-genoptagelse](AP3-isoleret-genoptagelse.md): 13 historiske produktfiler, 44 versionsbundne kildekopier genhashverificeret; bevar AP1-lagring og AP2-matrix/CI, selektiv portering. |
+| Status | AP3 genoptaget; tidligere RV1–14 er kildegrundlag, ikke samlet accept. Næste: konkret korrektionsspecifikation KP1–KP6, selektiv kodeportering og efterfølgende samlet isoleret kvalitetssikring/RV/godkendelse. Ingen ny test eller produktændring i denne afstemning. |
+| STOP A (AP3) | Udestår: 100 % af obligatoriske P1–P10 individuelt/samlet, låst A/B/O, RV og samlet brugeraccept. |
+| Efterfølgende AP0-overgang | Først efter STOP A: særskilt kumulativ kandidat AP1+AP2+AP3, ændrede afhængigheder og kompatibilitet kontrolleres, STOP B/C og særskilt frigivelse. Main/offentlig produktion uændret. |
+
 ## Kilde- og grenoprydning
 
 | Kilde | Klassifikation | Håndtering |
@@ -69,9 +80,10 @@ AP1+AP2 er et revisionslåst, autoriseret implementeringsgrundlag. Offentlig pro
 | work/ap0-ap1-ap2 / 05884da9 | Låst isoleret AP2-kandidat | STOP A passeret; bevar uændret. |
 | work/ap0-ap1-ap2-cumulative / b626b86b | Låst teknisk godkendt AP1+AP2-kandidat | STOP B godkendt, auditforbehold registreret; afhjulpet på særskilt sikkerhedsgren, bevaret som historisk grundlag. |
 | work/ap0-ap1-ap2-security / abe7bcfe | Låst AP1+AP2-frigivelse | Godkendt teknisk grundlag + dev-lock 5e04b8a8 + separat workflow; alle STOP-porte passeret, særskilt frigivet. Bevar uændret som eksakt grundlag for ny AP3-arbejdsgren. |
+| work/ap3-isolated-from-ap1-ap2 / abe7bcfe ved oprettelse | Aktiv isoleret AP3-arbejdsgren | Udvikl kun selektivt afstemt AP3; godkend isoleret før kumulativ integration. |
 | analysis/ap0-cumulative-restart-plan | Kanonisk AP0-dokumentation | Opdater kun beslutninger, kildeindeks, status og RV-rapporter; ingen produktintegration. |
 | main / 419ddb32, [produktion READY](https://vercel.com/tcp-maker/dk-manager25/Gbu8mxLNk4qsx8KTdySLeNuwixe7) | Midlertidig historisk produktionsundtagelse | Frys uden reset/revert. Offentlig produktion ændres først efter en godkendt samlet kandidat, sikker funktions-/saveovergang. |
 | 5237733c / tidligere AP2 QA | Historisk evidens | Genbrug kun afstemte test-/udviklingselementer under AP2, ikke implicit godkendelse. |
-| AP3.1/main og tidligere AP3-kandidater/RV1–RV14 | Parkeret indtil korrekt kumulativ AP3-port | Bevar al unik kode og rådata; ingen overførsel til AP1/AP2. |
+| AP3.1/main og tidligere AP3-kandidater/RV1–RV14 | Historisk kildegrundlag, ikke godkendt kandidat | Bevar al unik kode og rådata; selektiv afstemning på ny AP3-arbejdsgren; ingen overførsel til frigivne AP1/AP2-grene. |
 
 Ved næste udgivelse tilføjes ét nyt registerafsnit for den aktuelle kumulative revision. Ingen af fremtidige AP-pakker udvikles via registeret. Oprydning indbefatter sporbarhed, versionsdisciplin, fjernelse af redundante arbejdsreferencer i aktivt dokumentationsspor og entydig henvisning til historiske resultater; ingen sletning af unikke kilder eller råmateriale.
