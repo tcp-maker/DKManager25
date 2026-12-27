@@ -1,0 +1,237 @@
+{
+  "version": "1.0",
+  "approval": "https://github.com/tcp-maker/DKManager25/issues/106#issuecomment-8090497883",
+  "reference": "bf68cc53ee5f5c19fa80f7e4eabaf6ee7e39386d",
+  "stage": "1-individual-controls",
+  "policyChanges": false,
+  "thresholds": {
+    "B1": {
+      "balanced": {
+        "min": -0.05,
+        "max": 0.1
+      },
+      "cautious": {
+        "min": 0,
+        "max": 0.15
+      },
+      "windowSeasons": 5,
+      "checkpoints": [
+        5,
+        10,
+        15,
+        20
+      ]
+    },
+    "B2": {
+      "minAnnualExpenseMultiple": 0.25,
+      "maxAnnualExpenseMultiple": 3
+    },
+    "B3": {
+      "prudentMaxNegativeWeeks": 22,
+      "aggressiveMaxNegativeWeeks": 44,
+      "crisisScreenWeeks": 22
+    },
+    "B5": {
+      "full": {
+        "min": 2,
+        "max": 8
+      },
+      "half": {
+        "min": 3,
+        "max": 12
+      },
+      "noDemandMaxAnnualNet": 0
+    },
+    "O": {
+      "minNaturalCoverage": 0.95,
+      "wageRatioLow": 0.35,
+      "wageRatioHigh": 0.7
+    }
+  },
+  "plannedMatrices": {
+    "economy": {
+      "divisions": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "strategies": [
+        "cautious",
+        "balanced",
+        "aggressive"
+      ],
+      "seeds": [
+        "ap3-material-v1-a",
+        "ap3-material-v1-b",
+        "ap3-material-v1-c"
+      ],
+      "seasons": 20,
+      "count": 36
+    },
+    "stadium": {
+      "divisions": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "strategy": "balanced",
+      "policies": [
+        "hold",
+        "expand",
+        "adapt"
+      ],
+      "seeds": [
+        "ap3-material-v1-a",
+        "ap3-material-v1-b",
+        "ap3-material-v1-c"
+      ],
+      "seasons": 20,
+      "count": 36
+    },
+    "H5": {
+      "divisions": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "strategies": [
+        "cautious",
+        "balanced",
+        "aggressive"
+      ],
+      "horizons": [
+        5,
+        10,
+        20
+      ],
+      "seed": "ap3-material-v1-h5",
+      "count": 36
+    },
+    "P10": {
+      "divisions": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "strategies": [
+        "cautious",
+        "balanced",
+        "balancedYouth"
+      ],
+      "seed": "ap3-material-v1-p10",
+      "seasons": 6,
+      "count": 12
+    }
+  },
+  "individualChecks": [
+    {
+      "id": "I-CALC",
+      "scope": "test-of-test",
+      "expected": "all synthetic boundary and invalid input assertions pass"
+    },
+    {
+      "id": "I-U1.1",
+      "scope": "actual kickoff and tactical role regression",
+      "existingFiles": [
+        "scripts/ap3-r2-kickoff.test.ts",
+        "scripts/ap3-r2-tactical-coverage.test.ts"
+      ]
+    },
+    {
+      "id": "I-U1.2",
+      "scope": "AI canonical projected squad",
+      "minimumSquad": 14,
+      "starters": 11,
+      "seasons": [
+        1,
+        5,
+        10,
+        20
+      ],
+      "weeks": [
+        1,
+        22
+      ],
+      "clubs": 48
+    },
+    {
+      "id": "I-U1.3/U2.1/U2.2",
+      "scope": "source-based fixed input revenue test",
+      "divisions": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "rating": 60,
+      "mood": 50,
+      "fanCounts": [
+        0,
+        2000,
+        2500,
+        3000,
+        4000
+      ],
+      "capacity": 3000,
+      "results": [
+        "none",
+        "loss",
+        "draw",
+        "win"
+      ]
+    },
+    {
+      "id": "I-U2.3",
+      "scope": "source-based fixed input marginal stadium balance",
+      "divisions": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "oldCapacity": 5000,
+      "comparisonCapacity": 2000,
+      "steps": [
+        500,
+        1000,
+        1500,
+        2000,
+        2500
+      ],
+      "extraDemandFractions": [
+        0,
+        0.25,
+        0.5,
+        1
+      ],
+      "status": "B5 independent baseline; every half/full and no-demand case evaluated, quarter diagnostic"
+    },
+    {
+      "id": "I-U1.4",
+      "scope": "existing stadium/regression controls",
+      "existingFiles": [
+        "src/data/stadiumEconomy.test.ts",
+        "src/data/economyBalance.test.ts"
+      ]
+    },
+    {
+      "id": "I-R1",
+      "scope": "existing H1 fixture controls",
+      "expected": "same revision; platform native evidence still outstanding"
+    },
+    {
+      "id": "I-B1/B2/B3",
+      "scope": "new classifier fixture controls; historical log replay diagnosis not independent material acceptance"
+    },
+    {
+      "id": "I-U2.4",
+      "scope": "historical evidence + future independent 36 stadium matrix",
+      "status": "not yet complete; staged"
+    }
+  ],
+  "releaseGate": "STOP until complete approved multidimensional test sequence and separate user approval. Main untouched."
+}

@@ -576,6 +576,33 @@ const normalizePendingMatch = (state: GameState, raw: unknown): PendingMatch | n
     ...(playback?{playback}:{}), records: normalized };
 };
 
+// Formation/style previews share the same immutable ownership maps. Memoize
+// only opponent strength for that exact club, week and ownership revision;
+// never cache results or state transitions. Weak keys permit collection.
+type AiStrength = { strength: ReturnType<typeof calculateSquadStrength>; baseline: ReturnType<typeof calculateSquadStrength> };
+const aiStrengthMemo = new WeakMap<GameState['squad']['players'],
+  WeakMap<GameState['transferMarket'], Map<string, AiStrength>>>();
+const getAiStrength = (state:GameState, fixture:ScheduledMatch):AiStrength|null => {
+  const opponentClub=getTeamById(fixture.opponentId,state.leagueMembership);
+  if (!opponentClub || opponentClub.id === state.selectedClub?.id || opponentClub.id===state.squad.clubId) return null;
+  let markets=aiStrengthMemo.get(state.squad.players);
+  if(!markets){markets=new WeakMap();aiStrengthMemo.set(state.squad.players,markets);}
+  let entries=markets.get(state.transferMarket);
+  if(!entries){entries=new Map();markets.set(state.transferMarket,entries);}
+  const key=[state.squad.clubId,state.season,state.week,opponentClub.id,opponentClub.baseRating].join(':');
+  const existing=entries.get(key);if(existing)return existing;
+  const unavailableIds = new Set([...Object.keys(state.squad.players), ...Object.keys(state.transferMarket)]);
+  const opponentSquad=projectAiSquad(
+    getCurrentTeamSquad(opponentClub,state.squad,state.transferMarket),
+    state.season,state.week,opponentClub.id,opponentClub.baseRating,unavailableIds);
+  const opponentLineup=selectMatchSquad(opponentSquad);
+  // A faulty projection must not silently become an anonymous balanced XI.
+  if (opponentSquad.length < AI_MIN_SQUAD_SIZE || opponentLineup.length !== 11 || !hasAiNaturalXI(opponentLineup)) return null;
+  const result={strength:calculateSquadStrength(opponentLineup),baseline:calculateSquadStrength(selectMatchSquad(getTeamSquad(opponentClub)))};
+  if(entries.size>=12)entries.clear();
+  entries.set(key,result);return result;
+};
+
 /** Calculate the exact setup used by the match engine, also used in the live
  * pre-match UI. Position fits are based on the selected formation slots. */
 export const getMatchTacticalSetup = (state: GameState, fixture: ScheduledMatch) => {
@@ -586,18 +613,9 @@ export const getMatchTacticalSetup = (state: GameState, fixture: ScheduledMatch)
   const players=slots.filter((player):player is Player=>Boolean(player));
   const strength=calculateSquadStrength(players);
   const baseline=calculateSquadStrength(selectMatchSquad(getTeamSquad(selectedClub)));
-  // Resolve the AI club's actual available players, excluding transferred-out players.
-  const opponentClub=getTeamById(fixture.opponentId,state.leagueMembership);
-  if (!opponentClub || opponentClub.id === selectedClub.id) return null;
-  const unavailableIds = new Set([...Object.keys(state.squad.players), ...Object.keys(state.transferMarket)]);
-  const opponentSquad=projectAiSquad(
-    getCurrentTeamSquad(opponentClub,state.squad,state.transferMarket),
-    state.season,state.week,opponentClub.id,opponentClub.baseRating,unavailableIds);
-  const opponentLineup=selectMatchSquad(opponentSquad);
-  // A faulty projection must not silently become an anonymous balanced XI.
-  if (opponentSquad.length < AI_MIN_SQUAD_SIZE || opponentLineup.length !== 11 || !hasAiNaturalXI(opponentLineup)) return null;
-  const opponentStrength=calculateSquadStrength(opponentLineup);
-  const opponentBaseline=calculateSquadStrength(selectMatchSquad(getTeamSquad(opponentClub)));
+  const opponent=getAiStrength(state,fixture);
+  if(!opponent)return null;
+  const opponentStrength=opponent.strength,opponentBaseline=opponent.baseline;
   const fullLineupRating=getCalibratedMatchPerformanceRating(strength,baseline,selectedClub.baseRating,fixture.isHome);
   // Experimental reduced-lineup handicap; applied to rating deviation, not the club baseline.
   const playerCountFactor=Math.pow(Math.min(11,players.length)/11,0.75);
