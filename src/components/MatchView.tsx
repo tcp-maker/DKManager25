@@ -475,7 +475,7 @@ const MatchView: React.FC = () => {
                 <p className="font-semibold text-purple-950">{cupReady?'Pokal':'Liga'} · {setupFixture.isHome?'Hjemme':'Ude'} mod {setupFixture.opponent}</p>
                 <div className="mt-2 flex flex-wrap gap-2" aria-label="Kampforberedelse">
                   <button type="button" className="min-h-11 rounded border border-purple-300 bg-white px-3 py-2 text-sm font-semibold text-purple-800" onClick={()=>jumpTo('starting-lineup-heading')}>Formation og spillere</button>
-                  {matchSquadSize>=MIN_MATCH_SQUAD_SIZE && <>
+                  {lineupValid && <>
                     <button type="button" className="min-h-11 rounded border border-purple-300 bg-white px-3 py-2 text-sm font-semibold text-purple-800" onClick={()=>jumpTo('tactics-heading')}>Taktik og chancer</button>
                     <button type="button" className="min-h-11 rounded bg-purple-700 px-3 py-2 text-sm font-semibold text-white" onClick={()=>jumpTo('match-kickoff-heading')}>Gå til kampstart</button>
                   </>}

@@ -1153,7 +1153,7 @@ export const GameProvider = ({ children, initialState, observeStateCommit }: {
     if(!canChangeAcademy(prev))return 'Talenter kan kun optages før kampstart.';
     const candidate=prev.academy.candidates.find(c=>c.player.id===id);
     if(!candidate)return 'Talentet er ikke længere tilgængeligt.';
-    if(Object.keys(prev.squad.players).length>=MAX_SQUAD_SIZE)return 'Truppen er fuld (maks. 20 spillere).';
+    if(Object.keys(prev.squad.players).length>=MAX_SQUAD_SIZE)return `Truppen er fuld (maks. ${MAX_SQUAD_SIZE} spillere).`;
     if(Object.prototype.hasOwnProperty.call(prev.squad.players,id)||Object.prototype.hasOwnProperty.call(prev.transferMarket,id))return 'Spilleren er allerede registreret.';
     const player={...candidate.player,isForSale:false,askingPrice:undefined};
     const academy={...prev.academy,candidates:prev.academy.candidates.filter(c=>c.player.id!==id),

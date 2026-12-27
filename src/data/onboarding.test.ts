@@ -9,6 +9,7 @@ import TransferMarketView, { getPurchasePrice, sortTransferPlayers } from '../co
 import { createNewClubGameState, finishRoundMatch, GameProvider, getStartingBudget, MATCH_DURATION_MS, purchasePlayer, startRoundMatch, type GameState } from '../context/GameContext';
 import { getSeasonFixtures, LEAGUES } from './leagues';
 import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE } from '../types/squads';
+import { getFormationSlots } from '../lib/formations';
 
 const noop = () => {};
 const renderApp = (state: GameState) =>
@@ -34,7 +35,7 @@ describe('first-match onboarding', () => {
     assert.doesNotMatch(markup, /10[.]000[.]000|10 mio[.]/);
   });
 
-  it('provides a feasible route to eight purchased players for all 48 clubs at the approved budgets', () => {
+  it('provides a feasible route to the required number of purchased players for all 48 clubs at the approved budgets', () => {
     for (const { teams } of LEAGUES) {
       for (const club of teams) {
         const initial = createNewClubGameState(club);
@@ -51,28 +52,35 @@ describe('first-match onboarding', () => {
     const guide = (squadSize: number, isTransferView = false) => renderToStaticMarkup(createElement(SquadReadiness, {
       squadSize, budget: 1230000, isFirstMatch: true, isTransferView, onOpenTransfers: noop, onOpenMatches: noop,
     }));
-    assert.match(guide(0), /mindst 8 spillere mere/);
+    assert.match(guide(0), new RegExp(`mindst ${MIN_MATCH_SQUAD_SIZE} spillere mere`));
     assert.match(guide(0), /Gå til transfermarkedet/);
-    assert.match(guide(7), /mindst én spiller mere/);
-    assert.doesNotMatch(guide(7, true), /Gå til transfermarkedet|Gå til Kampe/);
-    assert.match(guide(8), /Gå til Kampe/);
+    assert.match(guide(MIN_MATCH_SQUAD_SIZE - 1), /mindst én spiller mere/);
+    assert.doesNotMatch(guide(MIN_MATCH_SQUAD_SIZE - 1, true), /Gå til transfermarkedet|Gå til Kampe/);
+    assert.match(guide(MIN_MATCH_SQUAD_SIZE), /Gå til Kampe/);
     assert.match(guide(MAX_SQUAD_SIZE, true), /Gå til Kampe/);
-    assert.match(guide(8), /1[.]230[.]000 kr[.]/);
+    assert.match(guide(MIN_MATCH_SQUAD_SIZE), /1[.]230[.]000 kr[.]/);
   });
 
   it('uses the saved squad and budget without resetting a manager who reloads', () => {
-    const state = buyCheapestPlayers(createNewClubGameState(LEAGUES[3].teams[0]), 7);
+    const state = buyCheapestPlayers(createNewClubGameState(LEAGUES[3].teams[0]), MIN_MATCH_SQUAD_SIZE - 1);
     const markup = renderApp(JSON.parse(JSON.stringify(state)));
     assert.match(markup, /Din første kamp/);
-    assert.match(markup, /7 \/ 20/);
+    assert.ok(markup.includes(`${MIN_MATCH_SQUAD_SIZE - 1} / ${MAX_SQUAD_SIZE}`));
     assert.match(markup, /mindst én spiller mere/);
     assert.ok(markup.includes(state.budget.toLocaleString('da-DK')));
     assert.match(renderApp(buyCheapestPlayers(state, 1)), /Gå til Kampe/);
   });
 
   it('hides the introductory prompt during an active or completed first match', () => {
-    const initial = buyCheapestPlayers(createNewClubGameState(LEAGUES[3].teams[0]), 8);
-    const state = { ...initial, startingLineup: Object.keys(initial.squad.players) };
+    const fresh = createNewClubGameState(LEAGUES[3].teams[0]);
+    const sorted = sortTransferPlayers(Object.values(fresh.transferMarket), 'price');
+    const chains = ['GK', 'DF', 'MF', 'FW'] as const;
+    const recruits = chains.map(chain => sorted.find(player => player.position === chain)!);
+    assert.ok(recruits.every(Boolean));
+    const initial = recruits.reduce((s, player) => purchasePlayer(s, player.id), fresh);
+    const startingLineup = getFormationSlots(initial.formation).map(() => '');
+    for (const player of recruits) startingLineup[getFormationSlots(initial.formation).findIndex(slot => slot.position === player.position)] = player.id;
+    const state = { ...initial, startingLineup };
     const pending = startRoundMatch(state, getSeasonFixtures(state.selectedClub)[0].id, 1000);
     assert.ok(pending.pendingMatch);
     assert.doesNotMatch(renderApp(pending), /Din første kamp/);

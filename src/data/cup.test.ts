@@ -210,7 +210,7 @@ it('posts actual cup income once on weekly settlement, including seeded byes, ch
     const players=getTeamSquadRecord(team);
     const initial=loadGameState({...createNewClubGameState(team),budget:1000000000,squad:{clubId:team.id,players},startingLineup:Object.keys(players).slice(0,11)})!;
     const actions=capture(initial);
-    let totalPrize=0,totalGate=0,homeCupCount=0,prizeCount=0;
+    let totalPrize=0,totalGate=0,totalCupOperations=0,homeCupCount=0,prizeCount=0;
     for(const fixture of getSeasonFixtures(team,initial.leagueMembership)){
       actions.recordMatchResult(fixture,3,0);
       const played=loadGameState()!,cupFixture=getUpcomingCupFixture(played),before=getWeekForecast(played);
@@ -230,7 +230,11 @@ it('posts actual cup income once on weekly settlement, including seeded byes, ch
       const round=CUP_ROUND_WEEKS.findIndex(w=>w===fixture.week);
       const expectedPrize=cupFixture?(round===scenario.loseRound?(round===5?250000:0):[50000,100000,150000,250000,400000,750000][round]):0;
       assert.equal(after.cupPrizeIncome,expectedPrize);assert.equal(after.cupTicketRevenue,expectedGate);
-      assert.equal(after.cashAfterSettlement,before.cashAfterSettlement+expectedPrize+expectedGate);
+      // Candidate tariff A120/500: only a completed home cup match incurs the marginal cost.
+      const expectedCupOperations=cupFixture?.isHome?120*Math.max(0,Math.min(done.fanCount,done.stadiumCapacity)-500):0;
+      assert.equal(before.cupOperationsCost,0);
+      assert.equal(after.cupOperationsCost,expectedCupOperations);
+      assert.equal(after.cashAfterSettlement,before.cashAfterSettlement+expectedPrize+expectedGate-expectedCupOperations);
       const key=`1-${fixture.week}`;
       assert.notEqual(actions.handleNextWeek(key),null);
       assert.equal(actions.handleNextWeek(key),null);
@@ -241,14 +245,20 @@ it('posts actual cup income once on weekly settlement, including seeded byes, ch
       assert.equal(entries.filter(t=>t.category==='cup_prize').length,Number(expectedPrize>0));
       assert.equal(entries.find(t=>t.category==='cup_ticket_sales')?.amount??0,expectedGate);
       assert.equal(entries.find(t=>t.category==='cup_prize')?.amount??0,expectedPrize);
+      const cupCosts=entries.filter(t=>t.category==='cup_operations');
+      assert.equal(cupCosts.length,Number(!!cupFixture?.isHome));
+      assert.ok(cupCosts.every(t=>t.type==='expense'));
+      assert.equal(cupCosts.reduce((n,t)=>n+t.amount,0),expectedCupOperations);
       for(const category of ['wages','media_income','operations','sponsor'])assert.equal(entries.filter(t=>t.category===category).length,1);
-      totalPrize+=expectedPrize;totalGate+=expectedGate;
+      totalPrize+=expectedPrize;totalGate+=expectedGate;totalCupOperations+=expectedCupOperations;
       homeCupCount+=Number(!!cupFixture?.isHome);prizeCount+=Number(expectedPrize>0);
     }
     const final=reload(loadGameState()!);
     assert.equal(totalPrize,scenario.expected);
     const tickets=final.economy.transactions.filter(t=>t.season===1&&t.category==='cup_ticket_sales');
     assert.equal(tickets.length,homeCupCount);assert.equal(tickets.reduce((n,t)=>n+t.amount,0),totalGate);
+    const costs=final.economy.transactions.filter(t=>t.season===1&&t.category==='cup_operations');
+    assert.equal(costs.length,homeCupCount);assert.equal(costs.reduce((n,t)=>n+t.amount,0),totalCupOperations);
     const prizes=final.economy.transactions.filter(t=>t.season===1&&t.category==='cup_prize');
     assert.equal(prizes.length,prizeCount);assert.equal(prizes.reduce((n,t)=>n+t.amount,0),totalPrize);
     const entries=final.economy.transactions.filter(t=>t.season===1&&t.category==='ticket_sales');

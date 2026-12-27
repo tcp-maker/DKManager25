@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { createNewClubGameState, finishRoundMatch, GameProvider, loadGameState, MATCH_DURATION_MS, purchasePlayer, sellOwnedPlayer, startRoundMatch, useGame } from '../context/GameContext';
+import { createNewClubGameState, finishRoundMatch, GameProvider, getUpcomingCupFixture, loadGameState, MATCH_DURATION_MS, purchasePlayer, sellOwnedPlayer, startRoundMatch, useGame } from '../context/GameContext';
 import { getSeasonFixtures, LEAGUES, normalizeLeagueMatchRecord } from './leagues';
 import { getTeamSquadRecord, calculateASI, SKILL_KEYS, normalizePlayer } from './players';
 import { DEVELOPMENT_UNITS, getAgeDevelopmentRate, getAnnualDevelopmentRate, getTrainingDevelopmentFactor, normalizeMatchDevelopment, normalizePlayerDevelopment, type MatchDevelopmentContext } from '../lib/developmentRules';
@@ -172,9 +172,17 @@ describe('weekly ASI development and season aging', () => {
         const fixtures = getSeasonFixtures(current.selectedClub,current.leagueMembership);
         for (const fixture of fixtures) {
           actions.recordMatchResult(fixture,4,0);
-          playRequiredCupMatch(actions);
+          const played=loadGameState()!;
+          const cupHome=Boolean(getUpcomingCupFixture(played)?.isHome);
+          playRequiredCupMatch(actions,played);
+          const preSettlement=loadGameState()!;
+          const expectedCupOperations=cupHome?120*Math.max(0,Math.min(preSettlement.fanCount,preSettlement.stadiumCapacity)-500):0;
           assert.notEqual(actions.handleNextWeek(`${season}-${fixture.week}`),null);
           assert.equal(actions.handleNextWeek(`${season}-${fixture.week}`),null);
+          const cupCosts=loadGameState()!.economy.transactions.filter(t=>t.season===season&&t.week===fixture.week&&t.category==='cup_operations');
+          assert.equal(cupCosts.length,Number(cupHome));
+          assert.ok(cupCosts.every(t=>t.type==='expense'));
+          assert.equal(cupCosts.reduce((n,t)=>n+t.amount,0),expectedCupOperations);
         }
         current = loadGameState()!;
         assert.equal(current.season,season+1);
@@ -203,7 +211,7 @@ describe('weekly ASI development and season aging', () => {
       assert.equal(current.seasonHistory.length,3);
       assert.equal(current.leagueMatches.length,396);
       const completedCupMatches=current.cupSeasons.filter(c=>c.season<=3).flatMap(c=>c.matches.filter(m=>m.isUserMatch));
-      assert.equal(current.economy.transactionSequence,66*6+33+completedCupMatches.length+completedCupMatches.filter(m=>m.homeTeamId===initial.selectedClub?.id).length); // maintenance and actual cup income
+      assert.equal(current.economy.transactionSequence,66*6+33+completedCupMatches.length+2*completedCupMatches.filter(m=>m.homeTeamId===initial.selectedClub?.id).length); // maintenance and actual cup income
       assert.ok(current.economy.transactions.filter(t=>t.category==='facility_maintenance').every(t=>t.amount===12000));
     } finally {
       if(original) Object.defineProperty(globalThis,'localStorage',original);

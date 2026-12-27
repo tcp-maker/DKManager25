@@ -103,9 +103,9 @@ const StadiumView: React.FC = () => {
           <p>Kasse efter ombygning: <strong>{formatCurrency(cash)}</strong></p>
           <p>Forventet ændring i gennemsnitlig ugentlig pengestrøm: <strong>{formatCurrency(netChange, true)}</strong></p>
           <p>Ændring i billetsalg pr. hjemmebanekamp ved fuld udnyttelse: {formatCurrency((direction === 'expand' ? 1 : -1) * seats * TICKET_PRICE, true)}</p>
-          <p>Simpel tilbagebetalingstid: <strong>{preview?.paybackWeeks == null ? 'Ingen ved nuværende efterspørgsel' : preview.paybackWeeks + ' uger'}</strong></p>
+          <p>Simpel tilbagebetalingstid: <strong>{preview?.paybackWeeks == null ? 'Ingen tilbagebetalingstid ved nuværende efterspørgsel' : preview.paybackWeeks + ' uger'}</strong></p>
           <p>Forventet kasse efter afregning: <strong>{formatCurrency(preview?.after.cashAfterSettlement ?? cash)}</strong></p>
-          <p className="text-xs text-slate-600">Prognosen afhænger af tilskuertal, sponsorer og drift. Ved reduktion nedskrives stadionets bogførte værdi uden kontant refusion.</p>
+          <p className="text-xs text-slate-600">Prognosen anvender en ligasæson med 11 hjemme- og 11 udekampe og afhænger af tilskuertal, sponsorer og drift. Ved reduktion nedskrives stadionets bogførte værdi uden kontant refusion.</p>
         </div> : <p className="text-red-700 mb-4">Reduktionen vil bringe stadion under minimum på 500 pladser.</p>}
         <ConfirmAction
           label={change ? `${direction === 'expand' ? 'Udbyg' : 'Reducér'} stadion (${formatCurrency(change.cost)})` : 'Ugyldig ombygning'}
@@ -113,7 +113,7 @@ const StadiumView: React.FC = () => {
           confirmMessage={`Bekræft ${direction === 'expand' ? 'udbygning' : 'reduktion'} med ${seats} pladser for ${formatCurrency(change?.cost ?? 0)}?`}
           onConfirm={handleChange}
           disabled={!change || gameState.budget < (change?.cost ?? 0)}
-          disabledMessage={!change ? 'Minimumskapaciteten er 500 pladser.' : 'Klubben har ikke råd til ombygningen.'}
+          disabledMessage={!change ? 'Minimumskapaciteten er 500 pladser.' : `Klubben har ikke råd til ombygningen. Du mangler ${formatCurrency(Math.max(0,change.cost-gameState.budget))}.`}
           buttonClassName="bg-blue-600 hover:bg-blue-700 text-white"
           confirmButtonClassName="bg-blue-700 hover:bg-blue-800 text-white"
         />

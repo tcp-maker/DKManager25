@@ -1,5 +1,5 @@
 import { createKeyedTestStorage } from './keyedTestStorage';
-import { getFormationRatingEffect } from '../lib/formations';
+import { getFormationRatingEffect, getFormationSlots } from '../lib/formations';
 import { playRequiredCupMatch } from './cupTestHelper';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -104,10 +104,19 @@ describe('cheftræner – match bonus, persistence and weekly salary', () => {
     assert.equal(getActiveMatchPlayers({...state, startingLineup: [ids[0], ids[0], ...ids.slice(1,8)]}).length, 8);
     assert.equal(neutralRating(withReserve), neutralRating(state));
     assert.deepEqual(startSeeded({...state, coachLevel:5},0.5).pendingMatch!.records, startSeeded({...withReserve, coachLevel:5},0.5).pendingMatch!.records);
-    const eight = {...state, startingLineup:ids.slice(0,8)};
-    assert.equal(getActiveMatchPlayers(eight).length,8);
-    assert.ok(startSeeded({...eight, coachLevel:5},0.5).pendingMatch);
-    assert.equal(startSeeded({...eight, startingLineup:ids.slice(0,7), coachLevel:5},0.5).pendingMatch,null);
+    const slots=getFormationSlots(state.formation);
+    const four=slots.map((slot,i)=>slots.findIndex(s=>s.position===slot.position)===i ? state.startingLineup[i] : '');
+    const reduced={...state, startingLineup:four, coachLevel:5 as const};
+    assert.equal(getActiveMatchPlayers(reduced).length,4);
+    assert.ok(startSeeded(reduced,0.5).pendingMatch);
+    const missingForward=[...four];
+    const fw=slots.findIndex(slot=>slot.position==='FW');
+    const spareDf=slots.findIndex((slot,i)=>slot.position==='DF'&&!missingForward[i]);
+    missingForward[spareDf]=missingForward[fw];missingForward[fw]='';
+    assert.equal(getActiveMatchPlayers({...reduced,startingLineup:missingForward}).length,4);
+    assert.equal(startSeeded({...reduced,startingLineup:missingForward},0.5).pendingMatch,null);
+    const three=[...four];three[fw]='';
+    assert.equal(startSeeded({...reduced,startingLineup:three},0.5).pendingMatch,null);
   });
 
   it('uses the boost in the actual home and away match engine without changing players or facility levels', () => {

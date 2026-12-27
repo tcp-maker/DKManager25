@@ -9,6 +9,8 @@ import { choosePenaltyZone, createNewClubGameState, finishRoundMatch, GameProvid
 import { getSeasonFixtures, LEAGUES } from './leagues';
 import { getTeamSquadRecord } from './players';
 import { getMatchDayStage, MATCH_DAY_STATUS } from '../lib/matchDay';
+import { getFormationSlots } from '../lib/formations';
+import { MIN_MATCH_SQUAD_SIZE } from '../types/squads';
 
 const club=LEAGUES[3].teams[0];
 const fresh=()=>createNewClubGameState(club);
@@ -21,15 +23,27 @@ const markup=(state:GameState, view:typeof App|typeof MatchView=MatchView)=>
   renderToStaticMarkup(createElement(GameProvider,{initialState:state,children:createElement(view)}));
 
 describe('matchday navigation and polish',()=>{
-  it('distinguishes an empty squad from an incomplete lineup and never offers kickoff below 8',()=>{
+  it('distinguishes an empty squad from an incomplete lineup and never offers kickoff without the four required tactical chains',()=>{
     assert.equal(getMatchDayStage(fresh()),'recruit');
     assert.equal(MATCH_DAY_STATUS.recruit.view,'transfers');
     const full=state(), unselected={...full,startingLineup:[]};
     assert.equal(getMatchDayStage(unselected),'lineup');
     assert.doesNotMatch(markup(unselected),/Gå til kampstart/);
-    assert.match(markup(unselected),/Minimum 8 spillere krævet/);
-    assert.equal(getMatchDayStage({...full,startingLineup:full.startingLineup.slice(0,7)}),'lineup');
-    assert.equal(getMatchDayStage({...full,startingLineup:full.startingLineup.slice(0,8)}),'ready');
+    assert.match(markup(unselected),new RegExp(`mindst ${MIN_MATCH_SQUAD_SIZE} spillere`));
+    const slots=getFormationSlots(full.formation);
+    const reduced=slots.map((slot,i)=>slots.findIndex(s=>s.position===slot.position)===i ? full.startingLineup[i] : '');
+    assert.equal(reduced.filter(Boolean).length,MIN_MATCH_SQUAD_SIZE);
+    assert.equal(getMatchDayStage({...full,startingLineup:reduced}),'ready');
+    const missing=[...reduced];missing[slots.findIndex(slot=>slot.position==='FW')]='';
+    assert.equal(getMatchDayStage({...full,startingLineup:missing}),'lineup');
+    assert.doesNotMatch(markup({...full,startingLineup:missing}),/Gå til kampstart/);
+    const wrongChain=[...reduced];
+    const fw=slots.findIndex(slot=>slot.position==='FW');
+    const spareDf=slots.findIndex((slot,i)=>slot.position==='DF'&&!wrongChain[i]);
+    wrongChain[spareDf]=wrongChain[fw];wrongChain[fw]='';
+    assert.equal(wrongChain.filter(Boolean).length,MIN_MATCH_SQUAD_SIZE);
+    assert.equal(getMatchDayStage({...full,startingLineup:wrongChain}),'lineup');
+    assert.doesNotMatch(markup({...full,startingLineup:wrongChain}),/Gå til kampstart/);
   });
   it('keeps formation before manual roles, shows shortcuts only when ready, and collapses saved slots without removing them',()=>{
     const full=state(), html=markup(full);

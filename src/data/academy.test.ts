@@ -16,6 +16,7 @@ import {ACADEMY_LEVELS,ACADEMY_RULES,ACADEMY_CYCLE_WEEKS,getAcademyWeeklyCost,ge
 import {calculateSquadValue,estimateWeeklySalary} from '../lib/economy';
 import {getWeekForecast} from '../lib/economyPreview';
 import {agePlayerAtSeasonEnd} from '../lib/playerDevelopment';
+import { MAX_SQUAD_SIZE } from '../types/squads';
 
 const club=LEAGUES[3].teams[0];
 const source=Object.values(getTeamSquadRecord(club));
@@ -212,7 +213,7 @@ describe('academy budget, signing and long-term integration',()=>{
       assert.equal(getWeekForecast(current).wageBill-getWeekForecast(state).wageBill,player.salary-1000);
       // A full squad refuses a second signing rather than deleting the talent.
       const padded={...current.squad.players};
-      while(Object.keys(padded).length<20){const id=`test-fill-${Object.keys(padded).length}`;padded[id]={...source[1],id};}
+      while(Object.keys(padded).length<MAX_SQUAD_SIZE){const id=`test-fill-${Object.keys(padded).length}`;padded[id]={...source[1],id};}
       const full=loadGameState({...current,squad:{clubId:club.id,players:padded}})!;
       const fullActions=capture(full);
       assert.notEqual(fullActions.signAcademyPlayer(current.academy.candidates[0].player.id),null);

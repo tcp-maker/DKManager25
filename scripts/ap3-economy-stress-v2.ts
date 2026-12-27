@@ -25,7 +25,7 @@ import { seededRandom } from '../src/lib/seededRandom';
 import { decodeGameSave } from '../src/platform/saveCodec';
 import { saveStoredGameState, loadStoredGameResult, loadStoredBackupResult, restoreStoredBackup, createInternalSnapshot, listVersionedSaves, deleteStoredGameState } from '../src/platform/storage';
 import type { Player, PlayerPosition } from '../src/types/player';
-import { MIN_MATCH_SQUAD_SIZE } from '../src/types/squads';
+import { MAX_SQUAD_SIZE, MIN_MATCH_SQUAD_SIZE } from '../src/types/squads';
 import { ensureTacticalCoverage, tacticalEvidence } from './ap3-r2-tactical-coverage';
 
 const storage = new Map<string, string>();
@@ -234,6 +234,11 @@ function run(division:number,strategy:Strategy,careerSeed:string,maxSeasons:numb
     stage=isCup?'cup-match':'league-match';
     prepareMatch(fixture);
     const contract=tacticalEvidence(state);
+    const owned=Object.values(state.squad.players);
+    const naturalCounts=Object.fromEntries(positions.map(position=>[position,owned.filter(player=>player.position===position).length]));
+    evidence.emit({kind:'AP3-kickoff-roster-observation-v2',club:club.name,season:state.season,week:state.week,cup:isCup,fixtureId:fixture.id,
+      headcount:owned.length,maximum:MAX_SQUAD_SIZE,naturalCounts,naturalMissing:positions.filter(position=>!naturalCounts[position]),contract,
+      classification:'observation-not-new-acceptance-gate'});
     assert.ok(contract.playable,`R2: actual formation is not playable: ${club.name} S${state.season} W${state.week}, ${JSON.stringify(contract)}`);
     assert.ok(contract.starters>=MIN_MATCH_SQUAD_SIZE && contract.starters<=11 && positions.every(p=>contract.chains[p]>0));
     r2Balance.minimumStarters=Math.min(r2Balance.minimumStarters,contract.starters);
