@@ -1,0 +1,29 @@
+# AP0 – STOP C: afgrænset sikkerhedsafklaring før AP1+AP2-frigivelse
+27. december 2026 · STOP B [godkendt af brugeren](https://github.com/tcp-maker/DKManager25/issues/106#issuecomment-8125607540). Låst kandidat b626b86b32b93af9885756b675a89b3089e7267b. Ingen ny test, ingen dependency- eller produktændring, ingen deployment i denne afklaring. AP3 parkeret.
+
+## Revisionsbundet evidens
+[RV01](https://github.com/tcp-maker/DKManager25/blob/d444f2d4f3471cae01ec449bc0a43b6a18b0ee5f/docs/AP0-AP1-AP2-RV01.md) og de to originale audit-JSON i privat råarkiv fra [CI 52117192152](https://github.com/tcp-maker/DKManager25/actions/runs/52117192152). [Package-lock](https://github.com/tcp-maker/DKManager25/blob/b626b86b32b93af9885756b675a89b3089e7267b/package-lock.json), SHA-256 4733d9910497214d6657ef8285867ebede36df72382db8d72faf2d4c11fb46d0, [package.json](https://github.com/tcp-maker/DKManager25/blob/b626b86b32b93af9885756b675a89b3089e7267b/package.json), [Vite-konfiguration](https://github.com/tcp-maker/DKManager25/blob/b626b86b32b93af9885756b675a89b3089e7267b/vite.config.ts), [CI](https://github.com/tcp-maker/DKManager25/blob/b626b86b32b93af9885756b675a89b3089e7267b/.github/workflows/ci.yml), [Android build](https://github.com/tcp-maker/DKManager25/blob/b626b86b32b93af9885756b675a89b3089e7267b/.github/workflows/android-debug-apk.yml). Alle 8 sårbare pakker har dev:true i lock; npm audit --omit=dev rapporterer 0. Observeret scope er ikke en komplet sikkerhedstest.
+
+## Kildeafstemning og foreslået afhjælpning
+Tabellens mål er laveste versionsgrænse uden for de registrerede advisory-intervaller på fremadrettet opdateringsspor. Verificér aktuelle udgivelser, hele dependency-træet, faktisk kompatibilitet og ny audit før accept. Ingen versionsvalg er implementeret.
+
+| Prioritet | Pakke / nu / versionsmål | Eksisterende krav hos direkte ejer | Kilder |
+|---|---|---|---|
+| Critical | vite 8.3.0 → mindst 8.3.7 i 8.3-grenen | Direkte ^8.3.0 | [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) |
+| Critical | cross-spawn 7.0.6 → mindst 7.1.1 | @ionic/utils-subprocess ^7.0.3 | [Critical](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), [yderligere high](https://github.com/advisories/GHSA-w3gc-668g-rf8f) |
+| High | tar 7.5.22 → mindst 8.0.2 | @capacitor/cli ^7.5.3 (major-konflikt) | [arkivudpakning](https://github.com/advisories/GHSA-mhqm-9wj8-w7r4), [8.0.2-grænse](https://github.com/advisories/GHSA-7c32-79xj-j3jp) |
+| High | source-map-js 1.2.1 → mindst 1.2.2 | postcss ^1.2.1 | [GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q) |
+| Moderate | glob 13.0.6 → mindst 14.0.6 | rimraf ^13.0.3 (major-konflikt) | [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c) |
+| Moderate | minimatch 10.2.6 → mindst 11.0.8 | glob ^10.2.2 (major-konflikt) | [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) |
+| Moderate | postcss-selector-parser 6.1.4 → mindst 6.1.6 | postcss-nested ^6.1.1; tailwindcss ^6.1.2 | rå audit, [GHSA-67xj-gfww-g738](https://github.com/advisories/GHSA-67xj-gfww-g738) |
+| Moderate | semver 7.8.5 → mindst 7.8.6 | @capacitor/cli ^7.6.3 | rå audit, [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6) |
+
+Vite: critical advisory for eksplicit netværkseksponeret devserver; projektets Vite-config sætter ikke server.host og CI starter ikke devserver, men bruger Vite til build. Faktisk lokal udvikler-eksponering er ikke verificeret. Cross-spawn: de rapporterede risikoer knytter sig til Windows-processtart; den dokumenterede CI bruger Ubuntu; andre miljøer ikke verificeret. Tar og source-map-js angår build-/værktøjskæden; Capacitor CLI anvendes i Android build, PostCSS i frontend; faktisk behandling af utroværdige arkiver/source maps ikke påvist. Ingen dokumenteret udnyttelse; ingen konklusion om absolut sikkerhed. 3 indirekte major-konflikter betyder, at ukritisk tvangsopdatering kan ødelægge betroede arbejdsforløb. Undlad automatisk npm audit fix --force.
+
+## Kort, beslutningsrelevant plan (afventer godkendelse)
+1. Opret særskilt sikkerhedsgren fra den teknisk godkendte b626b86b; bevar AP1, AP2, STOP B, main og det hidtidige deployments uændret. Scope er kun build-/dev-dependencies, ingen AP3/spilregler.
+2. Afklar pakkeversioner og upstream-krav. Foretræk kompatible patch/minor-opdateringer og kontrollerede opdateringer af ejerpakker. Hvis major-konflikter ikke kan opløses via kompatibel upstream-opdatering, forelæg særskilt valg om en dokumenteret override eller anden afhjælpning/risikohåndtering. Ingen tvungen override uden kompatibilitetsgrundlag. Bevar produktionstræet så vidt muligt; stop hvis produktionsdependencies ændres uden særskilt afklaring. Gem før/efter lock-diff og audit.
+3. Ét samlet relevant CI-forløb efter klargjort kandidat: npm ci, audit alle/prod, typecheck, 283 ordinære tests, webbuild og hash-sammenligning. Android-build én gang, fordi Capacitor CLI's transitive afhængigheder er berørt. Ingen gentest af de 60 karrierer alene fordi dev-lock ændres, hvis produkt og simuleringsrelevant miljø er bevaret; vurder efter diff og build. Ingen nye historiske evidenstal dobbeltregnes.
+4. Målsætning 0 rapporterede fund i begge audits, ingen nye uafklarede risici, ingen usanktioneret produktændring og bestået relevant QA. Hvis mål ikke nås, stop og forelæg konkrete resterende risici og afhjælpning/afgrænsning; ikke implicit PASS. Arkivér rådata og RV. STOP C kommer først som selvstændig frigivelsesbeslutning efter dokumenteret afklaring. Ingen offentlig promotion eller AP3.
+
+**Anbefaling:** Afhjælp alle 8 registrerede dev-pakkeposter kontrolleret før frigivelsesgodkendelse. Isoleret STOP B er allerede godkendt og bevares revisionsbundet. Denne analyse er ikke en garanti for, at alle advisories er aktuelle eller at ingen andre sikkerhedsfund findes; den fastlægger et begrænset, auditbaseret arbejdsgrundlag.
