@@ -107,7 +107,7 @@ const EconomyView: React.FC = () => {
   const rows = [
     [forecast.isHome?'Billetsalg · ligahjemmekamp':'Billetsalg · udekamp (0 kr)', forecast.ticketRevenue], ['Sponsorindtægter', forecast.sponsorIncome], ['Medie- og TV-indtægter', forecast.mediaIncome],
     ['Billetsalg · pokal (afsluttet kamp)', forecast.cupTicketRevenue], ['Pokalpræmie (afsluttet kamp)', forecast.cupPrizeIncome],
-    ['Spillerlønninger', -forecast.wageBill], ['Trænerløn', -forecast.coachSalary], ['Klub- og stadiondrift', -forecast.operationsCost], ['Vedligeholdelse · træningsanlæg', -forecast.trainingMaintenance], ['Vedligeholdelse · medicinsk anlæg', -forecast.medicalMaintenance], ['Ungdomsakademi', -forecast.academyCost],
+    ['Spillerlønninger', -forecast.wageBill], ['Trænerløn', -forecast.coachSalary], ['Klub- og stadiondrift', -forecast.operationsCost], ['Pokaldrift', -forecast.cupOperationsCost], ['Vedligeholdelse · træningsanlæg', -forecast.trainingMaintenance], ['Vedligeholdelse · medicinsk anlæg', -forecast.medicalMaintenance], ['Ungdomsakademi', -forecast.academyCost],
     ['Renter', -forecast.interestCost],
     ['Afdrag på gæld', -forecast.principalRepayment],
   ] as const;

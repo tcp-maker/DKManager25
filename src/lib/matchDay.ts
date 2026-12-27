@@ -1,4 +1,4 @@
-import { canChangeTactics, getActiveMatchPlayers, getCurrentWeekMatch, getUpcomingCupFixture, type GameState } from '../context/GameContext';
+import { canChangeTactics, hasPlayableStartingLineup, getCurrentWeekMatch, getUpcomingCupFixture, type GameState } from '../context/GameContext';
 import { isCareerComplete } from './career';
 import { MIN_MATCH_SQUAD_SIZE } from '../types/squads';
 
@@ -15,7 +15,7 @@ export function getMatchDayStage(state: GameState): MatchDayStage {
   if (playedLeague && !cup) return 'settlement';
   if (!canChangeTactics(state)) return 'unavailable';
   if (Object.keys(state.squad.players).length < MIN_MATCH_SQUAD_SIZE) return cup ? 'cup-recruit' : 'recruit';
-  if (getActiveMatchPlayers(state).length < MIN_MATCH_SQUAD_SIZE) return cup ? 'cup-lineup' : 'lineup';
+  if (!hasPlayableStartingLineup(state)) return cup ? 'cup-lineup' : 'lineup';
   return cup ? 'cup-ready' : 'ready';
 }
 
