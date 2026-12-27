@@ -28,11 +28,12 @@ import { seededRandom } from '../src/lib/seededRandom';
 import { decodeGameSave } from '../src/platform/saveCodec';
 import { saveStoredGameState, loadStoredGameResult, loadStoredBackupResult, restoreStoredBackup, createInternalSnapshot, listVersionedSaves, deleteStoredGameState } from '../src/platform/storage';
 import type { Player, PlayerPosition } from '../src/types/player';
+import { MAX_SQUAD_SIZE } from '../src/types/squads';
 
 const profiles = {
   cautious: { target:11, reserve:3000000, coach:0, academy:0, facility:1, loan:false },
-  balanced: { target:13, reserve:2000000, coach:2, academy:2, facility:2, loan:false },
-  balancedYouth: { target:14, reserve:500000, coach:0, academy:0, facility:1, loan:false },
+  balanced: { target:16, reserve:2000000, coach:2, academy:2, facility:2, loan:false },
+  balancedYouth: { target:16, reserve:500000, coach:0, academy:0, facility:1, loan:false },
   aggressive: { target:18, reserve:500000, coach:5, academy:5, facility:5, loan:true },
 } as const;
 type Strategy=keyof typeof profiles;
@@ -158,7 +159,8 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     // only when real cash can cover 26 weeks of projected operating losses.
     // This is a test-manager decision, not a change to game economy rules.
     const currentCount=Object.keys(state.squad.players).length;
-    if(currentCount>=11||candidate.age>=35)return false;
+    const missingChain=!Object.values(state.squad.players).some(p=>p.position===candidate.position);
+    if((currentCount>=11&&!missingChain)||candidate.age>=35)return false;
     const weeklyDeficit=Math.max(0,estimateWeeklySalary(candidate)-forecast.net);
     return state.budget-price(candidate)>=(profile.reserve)&&
       state.budget-price(candidate)>=26*weeklyDeficit;
@@ -183,6 +185,18 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
         :rank(a,strategy)-rank(b,strategy)||a.id.localeCompare(b.id));
     // A playable eleven requires positions as well as headcount. When a role is
     // missing, do not stop at eleven or reject affordable veterans outright.
+    // Secure natural coverage of every chain before filling the preferred XI.
+    for(const position of positions){
+      if(count(position)>0)continue;
+      const market=Object.values(state.transferMarket).filter(p=>p.position===position);
+      const eligible=market.filter(p=>price(p)<=state.budget&&state.budget-price(p)>=profile.reserve&&sustainablePurchase(p))
+        .sort((a,b)=>price(a)-price(b)||estimateWeeklySalary(a)-estimateWeeklySalary(b)||a.id.localeCompare(b.id));
+      let purchased=false;
+      if(squad().length<MAX_SQUAD_SIZE){
+        for(const candidate of eligible){if(buy(candidate)){purchased=true;break;}}
+      }
+      if(!purchased)console.log(JSON.stringify({chainRecruitmentGap:true,season:state.season,week:state.week,strategy,stadiumPolicy,position,squadSize:squad().length,cash:state.budget,reserve:profile.reserve,marketCount:market.length,priceAffordable:market.filter(p=>price(p)<=state.budget).length,reserveAffordable:market.filter(p=>state.budget-price(p)>=profile.reserve).length,eligibleCount:eligible.length,capacityReached:squad().length>=MAX_SQUAD_SIZE}));
+    }
     for(const position of positions){
       while(count(position)<lineupTargets[position]&&squad().length<target){
         const emergency=squad().length<11;
@@ -191,7 +205,7 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
         if(!p||!buy(p))break;
       }
     }
-    while(squad().length<target){
+    while(squad().length<target&&positions.every(position=>count(position)>0)){
       const emergency=squad().length<11;
       const p=available(emergency).find(p=>emergency||state.budget-price(p)>=profile.reserve);
       if(!p||!buy(p))break;
@@ -202,8 +216,8 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
     // never prevent trying a cheaper sustainable player.
     if(strategy==='balancedYouth'||strategy==='balanced'){
       const veterans=squad().filter(p=>p.age>=35).length;
-      const desired=Math.min(20,Math.max(profile.target,profile.target+Math.min(veterans,6)));
-      while(squad().length<desired){
+      const desired=Math.min(MAX_SQUAD_SIZE,Math.max(profile.target,profile.target+Math.min(veterans,6)));
+      while(squad().length<desired&&positions.every(position=>count(position)>0)){
         const p=available(false).find(p=>p.age<30&&state.budget-price(p)>=profile.reserve);
         if(!p||!buy(p))break;
       }
