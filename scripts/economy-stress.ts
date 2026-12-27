@@ -402,8 +402,17 @@ export function run(division:number,strategy:Strategy,careerSeed?:string,maxSeas
       assert.equal(restored.budget,state.budget);assert.deepEqual(restored.economy.archivedWeeks,state.economy.archivedWeeks);
       actions=capture(restored);state=restored;
       if(profile.loan&&state.economy.debt===0)loan();
-      for(const candidate of [...state.academy.candidates].sort((a,b)=>b.player.asi-a.player.asi)){
-        if(Object.keys(state.squad.players).length>=profile.target)break;
+      // Academy recruitment must preserve room for missing natural positions.
+      const academyCandidates=[...state.academy.candidates];
+      while(academyCandidates.length){
+        const owned=Object.values(state.squad.players);
+        const missing=positions.filter(pos=>!owned.some(p=>p.position===pos));
+        if(owned.length>=MAX_SQUAD_SIZE)break;
+        const candidates=academyCandidates.filter(c=>missing.length?missing.includes(c.player.position):owned.length<profile.target);
+        candidates.sort((a,b)=>b.player.asi-a.player.asi||a.player.id.localeCompare(b.player.id));
+        const candidate=candidates[0];
+        if(!candidate)break;
+        academyCandidates.splice(academyCandidates.indexOf(candidate),1);
         if(action(()=>actions.signAcademyPlayer(candidate.player.id))===null)academySignings++;
       }
       // AP3-U2 diagnostics: distinguish manager purchasing decisions from
