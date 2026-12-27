@@ -1,0 +1,659 @@
+[
+  {
+    "id": 17960295272,
+    "name": "candidate-economy-d2-cautious-ap3-material-v1-b-s20-legacy",
+    "size": 26711,
+    "digest": "sha256:dc718b3e5c4fbb226d816e0073ebdae297058a12fc8526ddc9fd4036587b661c",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17960290235,
+    "name": "candidate-economy-d0-balanced-ap3-material-v1-c-s20-legacy",
+    "size": 31067,
+    "digest": "sha256:4dd4f77f112c0ff33647e0e1f07207539728d5eec3e56bb1dd0f938c660cf730",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17960225388,
+    "name": "candidate-stadium-d3-balanced-ap3-material-v1-a-s20-adapt",
+    "size": 29267,
+    "digest": "sha256:fd7cbb32ccdce850e9d4e2a0dd20abcd34f7dc59796c53023f7e431971b7d0c0",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17960185853,
+    "name": "candidate-economy-d1-balanced-ap3-material-v1-b-s20-legacy",
+    "size": 30696,
+    "digest": "sha256:01cc80bc8a5abb0ee91d781ed0fd20d06c11da36aa0cf096d9e08068316be3bb",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17960155584,
+    "name": "candidate-economy-d2-balanced-ap3-material-v1-b-s20-legacy",
+    "size": 30254,
+    "digest": "sha256:42f34bbb2e2c2f84b278f44863fc832dd8d5e265e93e12be9b542dedc6fee2e7",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17960115403,
+    "name": "candidate-stadium-d2-balanced-ap3-material-v1-b-s20-adapt",
+    "size": 30179,
+    "digest": "sha256:00e3142cbcf4868958875acaf14e3c8ad2662db1689b508bfc7be350461690a6",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17960091579,
+    "name": "candidate-economy-d2-cautious-ap3-material-v1-c-s20-legacy",
+    "size": 26643,
+    "digest": "sha256:8a3d3e85890b64bf689c14a1040844beb61cd96ca55d96ccf2bd22705e70e756",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17960060679,
+    "name": "candidate-stadium-d3-balanced-ap3-material-v1-c-s20-hold",
+    "size": 32648,
+    "digest": "sha256:a7a5fa91ca9dab5a255d00b6f8bce7362f4c2a26882ad0d0b80dfd7ddd9b2ff5",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17960036020,
+    "name": "candidate-stadium-d3-balanced-ap3-material-v1-c-s20-adapt",
+    "size": 29901,
+    "digest": "sha256:1e81e60d296d104cfc1b1b77eab244a9d9b250ab9eae911d91b3547c08113f1d",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959976256,
+    "name": "candidate-economy-d3-aggressive-ap3-material-v1-b-s20-legacy",
+    "size": 14830,
+    "digest": "sha256:01438c97ae697ae0b51ea59ee281338dcff150cfb515e3bc92f9d39b9cf097df",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959970044,
+    "name": "candidate-economy-d0-balanced-ap3-material-v1-b-s20-legacy",
+    "size": 36202,
+    "digest": "sha256:2bed4e99ac65fc4452da10e64fc0b24469a2ee1783ca8ec52b700f0ac5d0f63b",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959941488,
+    "name": "candidate-economy-d3-aggressive-ap3-material-v1-c-s20-legacy",
+    "size": 14797,
+    "digest": "sha256:cf732877ba14430493d67fe0851d447a475ff8e2563ce92c9e094b41ad6849e2",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959930585,
+    "name": "candidate-economy-d2-balanced-ap3-material-v1-c-s20-legacy",
+    "size": 30006,
+    "digest": "sha256:6a3fecdf05326213b24319cfb19f969e10c2363dcd82872820f10df169911a4e",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959916551,
+    "name": "candidate-economy-d2-balanced-ap3-material-v1-a-s20-legacy",
+    "size": 29495,
+    "digest": "sha256:166b15a77eb535b27e4701f0138a0f595876e68c79d0b47eb1a3b228bc138807",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959901499,
+    "name": "candidate-economy-d0-cautious-ap3-material-v1-b-s20-legacy",
+    "size": 27947,
+    "digest": "sha256:4c6cddf920c2d9063c7acea469a44d79dc1a7a1aa25d12856fabdd22bd9ee023",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959895019,
+    "name": "candidate-economy-d0-aggressive-ap3-material-v1-b-s20-legacy",
+    "size": 22065,
+    "digest": "sha256:2ff8ec79b3e03dbf525f440ff33de653f6385d5f40bf6dfe1e1d2325fc291a9c",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959890768,
+    "name": "candidate-economy-d1-aggressive-ap3-material-v1-c-s20-legacy",
+    "size": 16849,
+    "digest": "sha256:8f1dd27602ac2c7f15f1dd0bbadf99444c42b6aace16dcd659f449bd258600f3",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959861596,
+    "name": "candidate-stadium-d0-balanced-ap3-material-v1-a-s20-expand",
+    "size": 31230,
+    "digest": "sha256:a078f8a24e9a5e7bc3a8454c993cf39f0872cb62a56ab3a7796da3858d33c1dc",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959715691,
+    "name": "candidate-stadium-d0-balanced-ap3-material-v1-b-s20-hold",
+    "size": 36192,
+    "digest": "sha256:8b9b2ecdb3eb5d58bc9467405d7ad75c568cb7358b69cf856e8a1b71c6e65f4e",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959702373,
+    "name": "candidate-economy-d1-cautious-ap3-material-v1-a-s20-legacy",
+    "size": 27167,
+    "digest": "sha256:f5bcc43c2b4805253da7e195f17a1a7d3f5c10a60006c4113e6d0ea7360780b9",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959691197,
+    "name": "candidate-economy-d3-cautious-ap3-material-v1-a-s20-legacy",
+    "size": 23761,
+    "digest": "sha256:cad52d4c8d84bef57b492ebd0b573cf903f8830098546012aab016529197e17a",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959662469,
+    "name": "candidate-stadium-d1-balanced-ap3-material-v1-c-s20-expand",
+    "size": 30107,
+    "digest": "sha256:115445d8340168767b7fb6c258b7bb393b72a7b179297fafac6802e7e26bffa5",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959656771,
+    "name": "candidate-economy-d0-cautious-ap3-material-v1-a-s20-legacy",
+    "size": 28377,
+    "digest": "sha256:0292953e6b6f24d18d56d453a3f1519adbc39cd9558e58a2c11798b07fa40239",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959647512,
+    "name": "candidate-economy-d2-aggressive-ap3-material-v1-c-s20-legacy",
+    "size": 16540,
+    "digest": "sha256:37b653a5f2af9d337c1e7483e5b5c7b674b30a697135322e7b7ea77635f7970e",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959647482,
+    "name": "candidate-economy-d1-aggressive-ap3-material-v1-b-s20-legacy",
+    "size": 15198,
+    "digest": "sha256:066c9a8df33ad6a4918b67257fdf4d4c706a1807175987d7150bcd7f3c1737c9",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959646390,
+    "name": "candidate-stadium-d3-balanced-ap3-material-v1-a-s20-hold",
+    "size": 32486,
+    "digest": "sha256:599620706521ab07769501b54c2556f1bdee9cd725691ab11c17df2707b7740a",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959621918,
+    "name": "candidate-economy-d2-cautious-ap3-material-v1-a-s20-legacy",
+    "size": 26682,
+    "digest": "sha256:094f3f2e439853c72f560fb2964529152d83cd49f2d6d01a2ecd76d73702b7ab",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959595589,
+    "name": "ap3-candidate-preflight",
+    "size": 9562,
+    "digest": "sha256:00a5f4c5bccc7e07571cdec08c9386ef654e6618898846939c38ee4a855085f9",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959553049,
+    "name": "candidate-stadium-d3-balanced-ap3-material-v1-b-s20-adapt",
+    "size": 30188,
+    "digest": "sha256:12b306cbbf20ec916106c2743ee2b0c8eba2bdb933acb0d890cc8b94f8b05b6b",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959552724,
+    "name": "candidate-stadium-d1-balanced-ap3-material-v1-b-s20-expand",
+    "size": 30868,
+    "digest": "sha256:35f548a9779f73d570cf81010704c698fd762e06d75aadd6e7f08aab3214db39",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959527411,
+    "name": "candidate-stadium-d1-balanced-ap3-material-v1-a-s20-hold",
+    "size": 29955,
+    "digest": "sha256:825d360d39256adc60f3a9c959a96dc68be168b33905ee393d2ad411e79bd042",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959513072,
+    "name": "candidate-economy-d0-balanced-ap3-material-v1-a-s20-legacy",
+    "size": 30734,
+    "digest": "sha256:4b36b5b76457b1c179e18539c3fe18016f79f7568f365f3df91af2cb26cdfc8a",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959491714,
+    "name": "candidate-stadium-d1-balanced-ap3-material-v1-b-s20-adapt",
+    "size": 30868,
+    "digest": "sha256:6322b68d10755b6ba2f7781168623ff79abf37d1cdc80a5a64a8eed5efcce94e",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959469351,
+    "name": "candidate-economy-d0-cautious-ap3-material-v1-c-s20-legacy",
+    "size": 27974,
+    "digest": "sha256:67f55ecd8c45805a8b72558e2fffc286d61c016af0fa4fd00d29c242b46aa10d",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959467427,
+    "name": "candidate-stadium-d3-balanced-ap3-material-v1-b-s20-hold",
+    "size": 28235,
+    "digest": "sha256:be65e95a228267077bd4f1e937cea8c6de103f25c8fa251a5680ebd6156e912d",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959456518,
+    "name": "candidate-stadium-d1-balanced-ap3-material-v1-b-s20-hold",
+    "size": 30696,
+    "digest": "sha256:c31c2573b41b960e94b9912f7c65f5be2cf0fc0b5cd5a3d5634100becd0a439c",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959448026,
+    "name": "candidate-economy-d1-cautious-ap3-material-v1-b-s20-legacy",
+    "size": 26718,
+    "digest": "sha256:d132dd8070d70b1c015725817744a519f013ba053acaf36da0ea9e470941e017",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959407469,
+    "name": "candidate-stadium-d0-balanced-ap3-material-v1-b-s20-expand",
+    "size": 36519,
+    "digest": "sha256:eb30913f300c196062a272107c096ea78a64d2426ca6d364c5f974c97d3fa63b",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959398808,
+    "name": "candidate-economy-d3-balanced-ap3-material-v1-a-s20-legacy",
+    "size": 32494,
+    "digest": "sha256:dd640acec80baf5888798c195353ead18773ee864eaf47d8e1b2593a326ff065",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959397746,
+    "name": "candidate-economy-d3-balanced-ap3-material-v1-c-s20-legacy",
+    "size": 32661,
+    "digest": "sha256:99b73d8bc7b5525640ee335c18eeafb3b8dd4c83d2b791e567d1b9e43d6c076f",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959393545,
+    "name": "candidate-stadium-d3-balanced-ap3-material-v1-b-s20-expand",
+    "size": 30186,
+    "digest": "sha256:249f9fc2da5eaa69f5e9138063723366e4051b9b066dd2049c062e5737aca7e0",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959378022,
+    "name": "candidate-economy-d1-balanced-ap3-material-v1-c-s20-legacy",
+    "size": 30263,
+    "digest": "sha256:c3fe5340c77973b03839cf24076905ce6ee933748006a4f0372061f366e07516",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959264337,
+    "name": "candidate-economy-d3-cautious-ap3-material-v1-c-s20-legacy",
+    "size": 29466,
+    "digest": "sha256:711eeca0a60d310f60c3fe6a3bc2f4c58a02bcd0720f227888991b120cf0fd60",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959232978,
+    "name": "candidate-stadium-d0-balanced-ap3-material-v1-b-s20-adapt",
+    "size": 30074,
+    "digest": "sha256:0b8a8e247194322df536de40ad99f4562439dfef59113ce6dca6830ba94b4fe9",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959232750,
+    "name": "candidate-stadium-d1-balanced-ap3-material-v1-c-s20-hold",
+    "size": 30253,
+    "digest": "sha256:1895ee632b06dd3ebc9bdd94900d6ea290bf50ae009a9e55134c2089e565f832",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959197094,
+    "name": "candidate-stadium-d0-balanced-ap3-material-v1-c-s20-hold",
+    "size": 31062,
+    "digest": "sha256:b65693f6f412551c9c0161843d62dc04bdac70b8480259837302ed738fc46760",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959153510,
+    "name": "candidate-economy-d1-balanced-ap3-material-v1-a-s20-legacy",
+    "size": 29959,
+    "digest": "sha256:b90f0d9f9bb22d99474ec244b37ee9c024abf8b413add4aaa72d444697453f49",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959152501,
+    "name": "candidate-stadium-d2-balanced-ap3-material-v1-a-s20-hold",
+    "size": 29491,
+    "digest": "sha256:623e6534655a19cf0e8cc773a2622b6278215e9aa6e6c5b7081a8b886f0d27bd",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959124626,
+    "name": "candidate-economy-d3-balanced-ap3-material-v1-b-s20-legacy",
+    "size": 28237,
+    "digest": "sha256:4658d7d479d83d98bd2e6645807926ab38ef3e192a91b8ef5cc54dea2eee7277",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959109247,
+    "name": "candidate-stadium-d3-balanced-ap3-material-v1-c-s20-expand",
+    "size": 29902,
+    "digest": "sha256:8e3018b4ce5e3486beba5aca662fe2b7af9a9c2450291736fa284c7db2e253da",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959102134,
+    "name": "candidate-stadium-d2-balanced-ap3-material-v1-c-s20-adapt",
+    "size": 31716,
+    "digest": "sha256:ba01fabbd77c50db40a25a2db5ac5171d06099fda6b7ef724e06731f4e51df6f",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959069149,
+    "name": "candidate-stadium-d2-balanced-ap3-material-v1-b-s20-hold",
+    "size": 30240,
+    "digest": "sha256:f293f6115a3548fe8031301433ce6450f8c47b4f2a5add0f3ef498b6995c8de2",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959062932,
+    "name": "candidate-stadium-d0-balanced-ap3-material-v1-c-s20-expand",
+    "size": 32398,
+    "digest": "sha256:795cce4050cdb241a614aa3b441be3100aa1f6b7888a9ce9baefc4d40828fa7e",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959058203,
+    "name": "candidate-economy-d0-aggressive-ap3-material-v1-c-s20-legacy",
+    "size": 23744,
+    "digest": "sha256:441be77814dbcde22891a00ea33dd73eb3e5e288bd4a9ee86804d48b0268f04e",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17959029666,
+    "name": "candidate-economy-d3-aggressive-ap3-material-v1-a-s20-legacy",
+    "size": 15822,
+    "digest": "sha256:a05a7f1c93273cfb324bb0544199a366728abb57e6cf74f00f3fec1d5cd8e475",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958988352,
+    "name": "candidate-economy-d1-aggressive-ap3-material-v1-a-s20-legacy",
+    "size": 19704,
+    "digest": "sha256:65daa0408db64634bef4fda34c2df7e0f65e4aa25a2e1556c4ba10182e70d319",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958974098,
+    "name": "candidate-stadium-d2-balanced-ap3-material-v1-a-s20-adapt",
+    "size": 30224,
+    "digest": "sha256:a6a3acd91fcaea6478cfec3b174539b324c255e87c8d68b75cf1ddcb847e1fbd",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958969208,
+    "name": "candidate-stadium-d1-balanced-ap3-material-v1-c-s20-adapt",
+    "size": 30103,
+    "digest": "sha256:3f5a6ea7e2cee457d8deb2d60b7e4dd6f3a918373ba00b9a18e2434e4c7c5a22",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958959772,
+    "name": "candidate-stadium-d2-balanced-ap3-material-v1-b-s20-expand",
+    "size": 30174,
+    "digest": "sha256:4dde7b086ffc4600bab20a8775b861e095109fc07b179ab2c79c05798a1106ee",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958834322,
+    "name": "candidate-stadium-d1-balanced-ap3-material-v1-a-s20-adapt",
+    "size": 30977,
+    "digest": "sha256:52c6060d809f009cd94d053eff95005f1e437b5185af1ead6b4db28024a84f0d",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958803078,
+    "name": "candidate-stadium-d0-balanced-ap3-material-v1-a-s20-adapt",
+    "size": 29992,
+    "digest": "sha256:bd6d3393cc72d2b02080f9ee4bbdde8bed832e64e294b3876432fddbd108d998",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958794009,
+    "name": "candidate-stadium-d0-balanced-ap3-material-v1-a-s20-hold",
+    "size": 30724,
+    "digest": "sha256:c52b2203c0905dd387cbf0c0d7906785dc1b21ba77e2ff8ac7a70babc8c0db98",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958784088,
+    "name": "candidate-economy-d2-aggressive-ap3-material-v1-b-s20-legacy",
+    "size": 14897,
+    "digest": "sha256:4554578098c2ca23c66bc355cea0d8612982a91148dd980a2748b1211dd45b17",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958763890,
+    "name": "candidate-stadium-d0-balanced-ap3-material-v1-c-s20-adapt",
+    "size": 30227,
+    "digest": "sha256:cd72a47581dcfa74d53fef35b1ed855cf7433709215c03a55a96c28bf7441ef9",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958759222,
+    "name": "candidate-stadium-d3-balanced-ap3-material-v1-a-s20-expand",
+    "size": 29264,
+    "digest": "sha256:6edd1875cab9d9ac57cc65d67bfc39a398811d543e98fe977d40264956a28022",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958759040,
+    "name": "candidate-stadium-d2-balanced-ap3-material-v1-c-s20-hold",
+    "size": 30007,
+    "digest": "sha256:29756439a27ea5f113118527c13b54233dd8b07e9ed2f5b42d4441ce15d71e5d",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958754540,
+    "name": "candidate-economy-d1-cautious-ap3-material-v1-c-s20-legacy",
+    "size": 26719,
+    "digest": "sha256:bf7afe074f1c34433f5f39d81aa8f0f06e1266f205c02d233fec1bf254c1da09",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958748107,
+    "name": "candidate-stadium-d1-balanced-ap3-material-v1-a-s20-expand",
+    "size": 30979,
+    "digest": "sha256:35a6831522c1b9bd94085c45b0d0a3c24b82e29a4c9106c0624a6aaa481e561f",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958588687,
+    "name": "candidate-economy-d0-aggressive-ap3-material-v1-a-s20-legacy",
+    "size": 22776,
+    "digest": "sha256:b85acb8f8f2ec344d23e68717e0629772f82e05aeeed675302a32659d7357d40",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958579780,
+    "name": "candidate-economy-d2-aggressive-ap3-material-v1-a-s20-legacy",
+    "size": 15124,
+    "digest": "sha256:3ddd8f5df2de9c9eed0aa1f669a29d86b2609263a0053c623c36aeb8ec728f76",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958524241,
+    "name": "candidate-stadium-d2-balanced-ap3-material-v1-a-s20-expand",
+    "size": 30237,
+    "digest": "sha256:44ffec8d5447063773d1e3cfd02bbcf54c67102a0c9bead8b307b757f91319fd",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958469996,
+    "name": "candidate-economy-d3-cautious-ap3-material-v1-b-s20-legacy",
+    "size": 26342,
+    "digest": "sha256:3e0623d18f98ccfecc0f5ee40de338176f247543b95bb25291a3b4081db6e6ec",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  },
+  {
+    "id": 17958259819,
+    "name": "candidate-stadium-d2-balanced-ap3-material-v1-c-s20-expand",
+    "size": 31722,
+    "digest": "sha256:6705d6b71571792859439421426485b063832e298e518176be3619f475114020",
+    "expired": false,
+    "revision": "6e59839670b2d73449db46170565b8b77baa4797",
+    "run": 52067552696
+  }
+]
