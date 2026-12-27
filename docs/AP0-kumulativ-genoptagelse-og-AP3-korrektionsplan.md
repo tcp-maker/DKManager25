@@ -1,5 +1,48 @@
-# DKManager25 – AP0: kumulativ genoptagelse fra AP1 og AP3-korrektionsplan v1.0
+# DKManager25 – AP0: kumulativ implementeringsraket AP1–AP12 og genoptagelsesplan v1.1
 27. december 2026 · **Arbejdsplan til samlet godkendelse.** Brugerens beslutningsretning: genoptag fra det dokumenterede AP1-implementeringsgrundlag og arbejd kumulativt derfra. Ingen ændring af main, nuværende produktion, gemninger, acceptmål eller AP3-kode. Ingen ny test i dette trin.
+
+## 0. AP0 – den samlede implementeringsraket AP1–AP12
+
+AP0 er den tværgående styrings- og sammenhængsramme for raketten. Den er **ikke en selvstændig funktionel arbejdspakke** og heller ikke samtidig videreudvikling af alle 12. Pakkeregisteret fastholder helheden; AP0's aktive opgave ved hver overgang er alene at sammenholde det foregående godkendte kumulative grundlag med den næste pakke. Den enkelte pakke følger udvikling → samlet kvalitetssikring → samlet godkendelse → integration efter godkendelse.
+
+### Pakkeregister – oprindelig trin 8.2-disposition
+
+| AP | Pakkens idé (overskrift) | Kort formål | Oprindelige forbedringspunkter |
+|---|---|---|---|
+| AP1 | Gemning og datasikkerhed | Stabil gemning, beskadigede gemninger, sikkerhedskopiering, gendannelse og frigivelsesregression. | U5–U8, U16 (5) |
+| AP2 | Integreret karriere- og stresstest | Samlet test af sæsonskifte, økonomisk stresstålelighed, 20-sæsoners karriere, balance og CI. | Ø5, L9, L11, A10, U14 (5) |
+| AP3 | Økonomi og økonomisk balance | Afstemme indtægter, udgifter, lønninger, investeringer og økonomisk bæredygtighed over tid. | Ø1–Ø4, S4, S7, A1, A6, L5 (9) |
+| AP4 | Spillerudvikling og generationsskifte | Sikre sammenhæng mellem spillerudvikling, potentiale, alder, kontrakter, akademi og trupfornyelse. | S1, S2, S6, S11, A3–A5, A7–A9 (10) |
+| AP5 | Transfermarked og talentfordeling | Forbedre transferaktivitet, talentfordeling, rekruttering og markedsbalance. | S3, S5, A2 (3) |
+| AP6 | Formationer og taktik | Balancere formationsvalg, positionsdækning og taktiske fordele/ulemper. | F1–F5, S10 (6) |
+| AP7 | Kampmotor og sportslig realisme | Forbedre kamphændelser, resultater og sammenhæng mellem kampmotor og simulation. | F6–F8, L12 (4) |
+| AP8 | Pokalturnering | Sikre retfærdig, balanceret og sammenhængende pokalafvikling. | L6–L8 (3) |
+| AP9 | Liga og turneringsbalance | Sikre stillinger, tie-breakere, oprykning/nedrykning og ligabalance. | L1–L4 (4) |
+| AP10 | Trænere | Afstemme trænernes funktion, effekt og betydning. | S8–S9 (2) |
+| AP11 | Spiloplevelse, navigation og statistik | Forbedre brugerflade, navigation, kampvisning, mobiloplevelse og statistik. | F9–F14, L10, U1–U4 (11) |
+| AP12 | Ydeevne og teknisk vedligeholdelse | Sikre stabil ydeevne, effektiv teknisk drift og vedligeholdelse. | U9–U13, U15 (6) |
+| **Samlet** | **12 arbejdspakker** | **Én kumulativ implementeringsraket** | **68 forbedringspunkter** |
+
+Kilde: tidligere godkendt trin 8.2-oversigt i DKManager25-samtalen 23. december 2026 kl. 05.06 UTC; sammenholdt med dispositionen 24. december kl. 05.46 UTC (samme punktfordeling, mindre sproglige titelvarianter, bl.a. AP11 “Brugerflade, navigation og statistik”). De korte formål er redaktionelle sammenfatninger, ikke nye krav. Punktfordelingen er oprindelige forbedrings-ID'er; senere AP3-interne U-numre er særskilte lokale ID'er og må ikke forveksles med 8.2-registerets U-numre. Der er ikke samtidig foretaget status-/kodeverifikation af AP4–AP12.
+
+### Rakettens trin under AP0
+
+| Trin | Foregående godkendte grundlag | Næste pakke | Ny kumulativ kandidat |
+|---|---|---|---|
+| 1 | Startgrundlag | AP1 | AP1 |
+| 2 | AP1 | AP2 | AP1 + AP2 |
+| 3 | AP1–AP2 | AP3 | AP1–AP3 |
+| 4 | AP1–AP3 | AP4 | AP1–AP4 |
+| 5 | AP1–AP4 | AP5 | AP1–AP5 |
+| 6 | AP1–AP5 | AP6 | AP1–AP6 |
+| 7 | AP1–AP6 | AP7 | AP1–AP7 |
+| 8 | AP1–AP7 | AP8 | AP1–AP8 |
+| 9 | AP1–AP8 | AP9 | AP1–AP9 |
+| 10 | AP1–AP9 | AP10 | AP1–AP10 |
+| 11 | AP1–AP10 | AP11 | AP1–AP11 |
+| 12 | AP1–AP11 | AP12 | AP1–AP12 |
+
+**AP0 sammenholder den foregående og næste implementering:** godkendt AP1 → AP1+AP2 → AP1+AP2+AP3 → … → AP1+…+AP12. Kun den aktuelle overgang aktiveres. Det fulde register er et orienterings- og sporbarhedsværktøj; det giver ikke tilladelse til at inddrage fremtidige pakker i den igangværende udvikling. Det aktuelle trin er AP1; AP2 afventer AP1-porten, AP3 og senere pakker holdes ude af arbejdsrevisionen.
 
 ## 1. Faktisk revisionshistorik kontra godkendt implementeringsrækkefølge
 
