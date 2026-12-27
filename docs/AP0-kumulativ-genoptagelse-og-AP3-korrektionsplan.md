@@ -42,7 +42,7 @@ Kilde: tidligere godkendt trin 8.2-oversigt i DKManager25-samtalen 23. december 
 | 11 | AP1–AP10 | AP11 | AP1–AP11 |
 | 12 | AP1–AP11 | AP12 | AP1–AP12 |
 
-**AP0 sammenholder den foregående og næste implementering:** godkendt AP1 → AP1+AP2 → AP1+AP2+AP3 → … → AP1+…+AP12. Kun den aktuelle overgang aktiveres. Det fulde register er et orienterings- og sporbarhedsværktøj; det giver ikke tilladelse til at inddrage fremtidige pakker i den igangværende udvikling. Det aktuelle trin er AP1; AP2 afventer AP1-porten, AP3 og senere pakker holdes ude af arbejdsrevisionen.
+**AP0 sammenholder den foregående og næste implementering:** godkendt AP1 → AP1+AP2 → AP1+AP2+AP3 → … → AP1+…+AP12. Kun den aktuelle overgang aktiveres. Det fulde register er et orienterings- og sporbarhedsværktøj; det giver ikke tilladelse til at inddrage fremtidige pakker i den igangværende udvikling. Det aktuelle trin er AP1, samlet godkendt 27. december 2026 på [f3ed8e4b](https://github.com/tcp-maker/DKManager25/commit/f3ed8e4b545fd3ad598edd274f4f3e0ecddcf03d), med fysisk mobilforbehold; se [godkendelsesprotokol](https://github.com/tcp-maker/DKManager25/issues/106#issuecomment-8119317591). Den særskilte frigivelsesport udestår. AP2 afventer denne port, AP3 og senere pakker holdes ude af arbejdsrevisionen.
 
 ## 1. Faktisk revisionshistorik kontra godkendt implementeringsrækkefølge
 
