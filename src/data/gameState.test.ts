@@ -1,3 +1,4 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import { playRequiredCupMatch } from './cupTestHelper';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -19,7 +20,7 @@ beforeEach(() => {
   saved = null;
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
-    value: { getItem: () => saved, setItem: (_key: string, value: string) => { saved = value; }, removeItem: () => { saved = null; } },
+    value: createKeyedTestStorage(() => saved, value => { saved = value; }),
   });
 });
 

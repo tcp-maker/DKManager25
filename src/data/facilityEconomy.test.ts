@@ -1,3 +1,4 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { createElement } from 'react';
@@ -22,7 +23,7 @@ const capture=(state:GameState)=>{
 };
 const withStorage=(callback:()=>void)=>{
   const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage');let saved:string|null=null;
-  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>saved,setItem:(_key:string,value:string)=>{saved=value;},removeItem:()=>{saved=null;}}});
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:createKeyedTestStorage(() => saved, value => { saved = value; })});
   try{callback();}finally{if(old)Object.defineProperty(globalThis,'localStorage',old);else Reflect.deleteProperty(globalThis,'localStorage');}
 };
 const club=LEAGUES[0].teams[0];

@@ -1,3 +1,4 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import { playRequiredCupMatch } from './cupTestHelper';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -127,7 +128,7 @@ describe('weekly ASI development and season aging', () => {
     assert.equal(finished.squad.players[ids[11]].development,undefined);
     const priorStorage = Object.getOwnPropertyDescriptor(globalThis,'localStorage');
     let saved: string | null = null;
-    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>saved,setItem:(_key:string,value:string)=>{saved=value;},removeItem:()=>{saved=null;}}});
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:createKeyedTestStorage(() => saved, value => { saved = value; })});
     try {
       let actions!: ReturnType<typeof useGame>;
       const Capture = () => { actions = useGame();return null; };
@@ -161,7 +162,7 @@ describe('weekly ASI development and season aging', () => {
       transferMarket:{[marketYoung.id]:marketYoung,[marketOld.id]:marketOld}})!;
     const original = Object.getOwnPropertyDescriptor(globalThis,'localStorage');
     let saved: string | null = null;
-    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>saved,setItem:(_key:string,value:string)=>{saved=value;},removeItem:()=>{saved=null;}}});
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:createKeyedTestStorage(() => saved, value => { saved = value; })});
     try {
       let actions!: ReturnType<typeof useGame>;
       const Capture = () => { actions = useGame();return null; };

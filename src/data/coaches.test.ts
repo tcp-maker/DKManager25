@@ -1,3 +1,4 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import { getFormationRatingEffect } from '../lib/formations';
 import { playRequiredCupMatch } from './cupTestHelper';
 import assert from 'node:assert/strict';
@@ -24,9 +25,7 @@ const storageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStor
 let saved: string | null;
 beforeEach(() => {
   saved = null;
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
-    getItem: () => saved, setItem: (_key: string, value: string) => { saved = value; }, removeItem: () => { saved = null; },
-  } });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: createKeyedTestStorage(() => saved, value => { saved = value; }) });
 });
 afterEach(() => {
   if (storageDescriptor) Object.defineProperty(globalThis, 'localStorage', storageDescriptor);

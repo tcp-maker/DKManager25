@@ -10,7 +10,6 @@ on:
   push:
     branches:
       - main
-      - work/ap0-restart-from-ap1
   pull_request:
     branches:
       - main

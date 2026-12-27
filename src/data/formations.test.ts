@@ -1,3 +1,4 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import assert from 'node:assert/strict';
 import { describe,it } from 'node:test';
 import { createElement } from 'react';
@@ -27,7 +28,7 @@ const capture=(state:GameState)=>{
 const reload=(state:GameState)=>loadGameState(JSON.parse(JSON.stringify(state)))!;
 const withStorage=(callback:()=>void)=>{
   const prior=Object.getOwnPropertyDescriptor(globalThis,'localStorage');let saved:string|null=null;
-  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>saved,setItem:(_key:string,value:string)=>{saved=value;},removeItem:()=>{saved=null;}}});
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:createKeyedTestStorage(() => saved, value => { saved = value; })});
   try{callback();}finally{if(prior)Object.defineProperty(globalThis,'localStorage',prior);else Reflect.deleteProperty(globalThis,'localStorage');}
 };
 const seededRoll=(roll:number)=>{

@@ -1,3 +1,4 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import { getWeekForecast } from '../lib/economyPreview';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -140,7 +141,7 @@ describe('promotion and relegation across all four divisions', () => {
     const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
     let saved: string | null = null;
     Object.defineProperty(globalThis, 'localStorage', {
-      configurable: true, value: { getItem: () => saved, setItem: (_key: string, value: string) => { saved = value; }, removeItem: () => { saved = null; } },
+      configurable: true, value: createKeyedTestStorage(() => saved, value => { saved = value; }),
     });
     try {
       let actions!: ReturnType<typeof useGame>;
