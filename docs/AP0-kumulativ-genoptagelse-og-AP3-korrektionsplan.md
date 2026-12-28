@@ -25,6 +25,24 @@ Ved AP1 skete den samlede godkendelse før den nyindførte eksplicitte RV-port; 
 
 Ved hver frigivelse ajourføres ét kanonisk [frigivelsesregister](AP0-frigivelsesregister.md) med eksakt grundlag og kandidat, CI-/RV-referencer, råarkiv, forbehold, brugeraccept og deploymentstatus. Arbejdsgrene klassificeres som aktive, låste frigivelsesgrundlag, historiske eller parkerede. Dobbeltarbejde, overlappende rapporter og uklare referencer afklares ved den aktuelle overgang; historiske logs og unik kode bevares. Ingen massereorganisation, sletning af grene eller omskrivning af historik uden særskilt godkendelse. Main/produktion er eksplicit historisk undtagelse, indtil korrekt kumulativ kandidat kan frigives sikkert.
 
+### Ny AP0-overgangsnote – tabsfri lagringsbesparelse (filstørrelse), 28. december 2026
+
+**Registreret forbedringspunkt under AP0, med funktionel tilknytning til AP1 (U5–U8/U16) og regressionsverifikation i AP2/AP3.** AP0 er fortsat styringsrammen, ikke en ny selvstændig funktionel arbejdspakke.
+
+Ved AP3's 20-sæsoners diagnose på V2.4-kandidaten (lokal revisionsidentitet `0e3c80ff5897c0c8a8944a42fea8465d4dedd758`, tilsvarende isoleret kladde [3449e465](https://github.com/tcp-maker/DKManager25/commit/3449e465bde54319cafa489e5ee66bf875d68077)) er størrelsen på den aktive gemning blevet en begrænsning for samtidige reserve- og historikkopier inden for testens 5 MiB samlede browserkvote (5.242.880 bytes). Rådata er fra tre matchede, færdige stadionforløb i Superligaen, balanced, seed `ap3-material-v1-a`; alle aktive gemninger blev korrekt genlæst, men den strenge nul-kvotefejlsport blev ikke bestået.
+
+| Stadionpolitik | Nuværende aktiv gemning, UTF-16 bytes | Offline tabsløs gzip + Base64, UTF-16 bytes | Besparelse |
+|---|---:|---:|---:|
+| Hold | 3.540.420 | 578.320 | 83,7 % |
+| Expand | 3.540.922 | 580.072 | 83,6 % |
+| Adapt | 3.541.000 | 579.752 | 83,6 % |
+
+**Observation:** ca. 3,54 MB → 0,58 MB pr. gemning (ca. 83,6 % mindre). Den offline afprøvning kontrollerede, at den dekomprimerede JSON-tilstand var identisk med den oprindelige. Fem lige store komprimerede kopier ville fylde ca. 2,90 MB før metadata/overskrifter, mod ca. 17,70 MB i det nuværende format. Det er en størrelsesberegning, ikke endnu en måling af fem samtidigt eksisterende produktgemninger; mønsteret er heller ikke en garanti for alle karrierer.
+
+**Foreslået afgrænset afhjælpning:** undersøg en versionsmærket, tabsfri og browser-/PWA-kompatibel gemmeform, som bevarer læsning af almindelig JSON og eksisterende `dkm-dictionary-1`-gemninger, faktisk eksport/import, atomisk primær gemning, reservekopi og op til tre historikversioner. Verificér byteidentitet/tilstand efter dekomprimering, korrupte data, 5 MiB samlet kvote og afbrydelse, synkron lagring/ydelse samt mindst ét fuldt 20-sæsoners reelt karriereforløb og praktisk browser/iOS/Android efter relevant port. Den tidligere separate kvotefejl/afhjælpningskladde og de oprindelige H1-testresultater bevares. Ingen acceptgrænse lempes.
+
+**Status:** registreret og afgrænset til undersøgelse/udviklingskladde; komprimeringen er ikke implementeret eller godkendt i produktet. Det låste AP1+AP2-grundlag `abe7bcfe`, AP3's isolerede testresultater, STOP A/B/C og main/produktion ændres ikke. En konkret AP1-kompatibel korrektion skal verificeres særskilt og derefter indgå i AP0's kumulative overgangskontrol før frigivelse.
+
 ### Pakkeregister – oprindelig trin 8.2-disposition
 
 | AP | Pakkens idé (overskrift) | Kort formål | Oprindelige forbedringspunkter |

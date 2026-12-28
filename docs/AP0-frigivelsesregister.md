@@ -72,6 +72,10 @@ AP1+AP2 er et revisionslåst, autoriseret implementeringsgrundlag. Offentlig pro
 | STOP A (AP3) | Udestår: 100 % af obligatoriske P1–P10 individuelt/samlet, låst A/B/O, RV og samlet brugeraccept. |
 | Efterfølgende AP0-overgang | Først efter STOP A: særskilt kumulativ kandidat AP1+AP2+AP3, ændrede afhængigheder og kompatibilitet kontrolleres, STOP B/C og særskilt frigivelse. Main/offentlig produktion uændret. |
 
+## Ny afvigelse og forbedringspunkt – lagringsfilens størrelse (28. december 2026)
+
+AP3's færdige 20-sæsoners rådata dokumenterer en mulig tabsfri lagringsbesparelse på ca. **83,6 %**, fra ca. **3,54 MB til 0,58 MB pr. aktiv gemning** målt som UTF-16-bytes i browserlager (tre reelle terminaltilstande). Offline gzip+Base64-prøve, dekomprimeret JSON identisk; ingen produktimplementering eller ændring af historiske godkendelser. Den strenge stadionspecifikke kvoteport er fortsat ikke bestået. Se målinger, afgrænsning og foreslåede acceptkontroller i [AP0's kumulative styringsplan](AP0-kumulativ-genoptagelse-og-AP3-korrektionsplan.md#ny-ap0-overgangsnote--tabsfri-lagringsbesparelse-filstørrelse-28-december-2026). Funktionel tilknytning AP1, AP0-overgangskontrol, særskilt revisionsbundet RV og STOP A/B/C før integration; main og den låste AP1+AP2-frigivelse uændret.
+
 ## Kilde- og grenoprydning
 
 | Kilde | Klassifikation | Håndtering |
