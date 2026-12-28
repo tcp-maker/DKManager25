@@ -92,6 +92,10 @@ Oprindelig AP3-pilot før korrektion: 24/24 teknisk PASS, 5/24 materielt PASS; a
 
 Udestår fortsat fysisk WebKit/iPhone/PWA og Android, ekstern JSON-eksport/import og rollbackøvning på særskilt autoriseret kandidat, mobil performance og særskilt STOP A/B/C. De syv økonomiske balanceafvigelser behandles separat som AP3-diagnose; ingen ændring af satser eller tærskler. Main og den låste AP1+AP2-frigivelse ændres ikke.
 
+### Supplerende praktisk JSON-kontrol – ekstern eksport/import og codec-rollback
+
+**3/3 funktionelle Chromium-kontroller PASS**, faktisk SaveBackup-komponent og GameProvider fra kandidat `b5d00890d` og ældre AP3-pilot `0e3c80ff`: eksportknap og faktisk download af kompatibel backup-v1 JSON på 6.590.934 bytes; identisk JSON-state ved ny import, samt gammel UI-import og gemning i `dkm-dictionary-1`. Direkte gammel læsning af det nye `dkm-lz-1` giver forventet corrupt/ukendt format; ekstern backup er dermed en verificeret afgrænset codec-rollback-vej på identisk gameplaygrundlag. Ikke test af egentlig tilbagerulning til frigivet AP1+AP2, fysisk mobil, PWA eller iPhones Arkiver. Første harness havde en modulsti- og en JSON-semantikfejl, bevaret i rålog; ingen produktkodeændring. [DKManager25_AP0_RV_JSON_eksport_import_rollback_2026-12-28.zip](https://chatgpt.com/library?file_id=libfile_7c1afea1e37c8191a959aa7f596902bb&account_id=personal); SHA-256 `e7e55f74b2e67a2e43a9d053ae1955bf492fb1c8ce14aec26a143ce81e8d3c3a`. Fysisk iOS/PWA/Android, mobil performance, evt. versionsspecifik migrations-/rollbackplan og STOP A/B/C udestår. Ingen integration.
+
 ## Kilde- og grenoprydning
 
 | Kilde | Klassifikation | Håndtering |
