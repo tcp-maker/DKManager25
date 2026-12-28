@@ -125,7 +125,7 @@ test('KP6: separately verify lifetime and partial terminal ledger; a missing cas
 });
 
 test('P10: historical balancedYouth target, reserve, staffing and age-ranked transfer and academy costs; existing ranks unchanged',()=>{
-  assert.equal(POLICY_ID,'ap3-manager-policy-v2.2-draft');
+  assert.equal(POLICY_ID,'ap3-manager-policy-v2.4-XI-budget-envelope-draft');
   assert.deepEqual(profiles.balancedYouth,{target:14,reserve:500000,coach:0,academy:0,facility:1,loan:false});
   const base=getTeamSquad(club)[0];
   for(const [age,weight] of [[22,.85],[23,1],[29,1],[30,3],[34,3],[35,12]]){

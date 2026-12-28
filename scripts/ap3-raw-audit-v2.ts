@@ -59,7 +59,7 @@ let integrity=false,accountingPass=false,persistencePass=false;let comparisonSta
 try{
   const manifest=json('manifest-final.json');scenarioId=manifest.scenarioId;revision=manifest.revision;comparisonStatus=manifest.status;
   check(manifest.purpose==='comparison-only-not-acceptance','invalid scope');
-  check(manifest.managerPolicyId===undefined&&['ap3-manager-policy-v2.0-draft','ap3-manager-policy-v2.1-draft','ap3-manager-policy-v2.2-draft'].includes(manifest.policyId),'unexpected policy');
+  check(manifest.managerPolicyId===undefined&&['ap3-manager-policy-v2.0-draft','ap3-manager-policy-v2.1-draft','ap3-manager-policy-v2.2-draft','ap3-manager-policy-v2.3-cost-first-XI-draft','ap3-manager-policy-v2.4-XI-budget-envelope-draft'].includes(manifest.policyId),'unexpected policy');
   check(manifest.referenceManifestSha256==='11c54cfcb4159a26043e4d50b20a3da6d66df0258ec2ac3a5922473d9b463b1d','reference manifest changed');
   check(manifest.referencePlanSha256==='eb25d091dd2325e2bcb05fee9bf0e6e1901aff21f1cbab42ab69f44a0559c13e','reference plan changed');
   check(Array.isArray(manifest.files),'missing raw file manifest');

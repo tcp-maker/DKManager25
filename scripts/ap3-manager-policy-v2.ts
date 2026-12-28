@@ -12,7 +12,7 @@ import type { Player, PlayerPosition } from '../src/types/player';
 import { MAX_SQUAD_SIZE } from '../src/types/squads';
 import { ensureTacticalCoverage } from './ap3-r2-tactical-coverage';
 
-export const POLICY_ID = 'ap3-manager-policy-v2.2-draft';
+export const POLICY_ID = 'ap3-manager-policy-v2.4-XI-budget-envelope-draft';
 export const profiles = {
   cautious: { target:11, reserve:3000000, coach:0, academy:0, facility:1, loan:false },
   balanced: { target:13, reserve:2000000, coach:2, academy:2, facility:2, loan:false },
@@ -43,8 +43,8 @@ export type ManagerAction =
   | {kind:'facility'; facility:'training'|'medical'}
   | {kind:'stadium'; direction:StadiumChangeDirection; seats:number};
 type PoolEntry={player:Player;source:'market'|'academy';cost:number};
-type ForecastChange={cost?:number; wageDelta?:number; candidate?:Player; loan?:number;
-  operating?:NonNullable<Parameters<typeof getWeekForecast>[1]>; excludeId?:string; requiredImmediateReserve?:number};
+type ForecastChange={cost?:number; wageDelta?:number; candidate?:Player; candidates?:Player[]; loan?:number;
+  operating?:NonNullable<Parameters<typeof getWeekForecast>[1]>; excludeId?:string; excludeIds?:ReadonlySet<string>; requiredImmediateReserve?:number};
 type ReplacementPlan={cost:number|null; roles:Record<PlayerPosition,number>; candidates:{id:string;cost:number;position:PlayerPosition}[]};
 export type CashProjection={
   openingCash:number; immediateCost:number; addedLoan:number; replacement:ReplacementPlan;
@@ -110,7 +110,7 @@ const contextFor = (state:GameState):Context => {
  * Current holes are handled by recruitment, not counted a second time as a future bill.
  * A known current market price is an estimate, never a guaranteed future offer. */
 const replacementPlan = (ctx:Context,change:ForecastChange):ReplacementPlan=>{
-  const players=change.candidate?[...ctx.roster,change.candidate]:ctx.roster;
+  const players=change.candidates?[...ctx.roster,...change.candidates]:change.candidate?[...ctx.roster,change.candidate]:ctx.roster;
   const existing=deficits(players), after=deficits(players.filter(survives));
   const roles=Object.fromEntries(positions.map(pos=>[pos,Math.max(0,after[pos]-existing[pos])])) as Record<PlayerPosition,number>;
   if(ctx.state.season>=MAX_CAREER_SEASONS)return {cost:0,roles:{GK:0,DF:0,MF:0,FW:0},candidates:[]};
@@ -120,7 +120,7 @@ const replacementPlan = (ctx:Context,change:ForecastChange):ReplacementPlan=>{
     if(!roles[pos])continue;
     const known:PoolEntry[]=[];
     for(const entry of ctx.byRole[pos]){
-      if(entry.player.id!==change.excludeId)known.push(entry);
+      if(entry.player.id!==change.excludeId&&!change.excludeIds?.has(entry.player.id))known.push(entry);
       if(known.length===roles[pos])break;
     }
     if(known.length!==roles[pos])unknown=true;
@@ -191,13 +191,41 @@ const eligibleStage=(entry:PoolEntry,stage:Stage,ctx:Context)=>{
   if(stage==='natural-XI')return deficits(ctx.roster)[p.position]>0;
   return true;
 };
-const compareRecruit=(a:PoolEntry,b:PoolEntry,strategy:Strategy,stage:Stage,roster:Player[],remainingSeasons:number)=>{
+/** Ordinary prudent profiles require a budgeted natural XI before
+ * discretionary quality purchases; youth and aggressive profiles unchanged. */
+export const useCostFirst=(strategy:Strategy,roster:readonly Player[]) =>
+  (strategy==='balanced'||strategy==='cautious')&&totalDeficit(deficits(roster))>0;
+export const recruitCost=(p:Player,cost=price(p))=>cost+22*estimateWeeklySalary(p);
+export const compareRecruit=(a:PoolEntry,b:PoolEntry,strategy:Strategy,stage:Stage,roster:Player[],remainingSeasons:number,costFirst=useCostFirst(strategy,roster))=>{
   const shortage=(p:Player)=>stage==='kickoff'?(count(roster,p.position)===0?0:1):0;
   const policyRank=(x:PoolEntry)=>recruitmentRank(x.player,strategy,x.cost);
   return shortage(a.player)-shortage(b.player)||
     (strategy==='aggressive'?0:retirementPeak([...roster,a.player],remainingSeasons)-retirementPeak([...roster,b.player],remainingSeasons))||
+    (costFirst?recruitCost(a.player,a.cost)-recruitCost(b.player,b.cost):0)||
     policyRank(a)-policyRank(b)||a.player.id.localeCompare(b.player.id);
 };
+/** Quote a concrete, disjoint, position-complete XI using only current offers.
+ * Treat all identified acquisitions/wages as immediate for a conservative
+ * projection, including the retirement obligations of the entire quote.
+ * This is a feasibility estimate, not a transfer execution or price guarantee. */
+export function quoteXICompletion(s:GameState,entry:PoolEntry){
+  const c=contextFor(s);
+  const needed=deficits([...c.roster,entry.player]);
+  if(c.roster.length+1+totalDeficit(needed)>MAX_SQUAD_SIZE)return null;
+  const selected:PoolEntry[]=[entry];
+  for(const pos of positions){
+    if(needed[pos]===0)continue;
+    const pool=c.pool.filter(x=>x.player.id!==entry.player.id&&x.player.position===pos)
+      .sort((a,b)=>recruitCost(a.player,a.cost)-recruitCost(b.player,b.cost)||a.player.id.localeCompare(b.player.id));
+    if(pool.length<needed[pos])return null;
+    selected.push(...pool.slice(0,needed[pos]));
+  }
+  const ids=new Set(selected.map(x=>x.player.id));
+  const cost=selected.reduce((sum,x)=>sum+x.cost,0);
+  const wageDelta=selected.reduce((sum,x)=>sum+estimateWeeklySalary(x.player),0);
+  const projection=projectCash(s,{cost,wageDelta,candidates:selected.map(x=>x.player),excludeIds:ids});
+  return {players:selected.map(x=>({id:x.player.id,position:x.player.position,cost:x.cost,wage:estimateWeeklySalary(x.player)})),cost,wageDelta,projection};
+}
 const legalOffer=(s:GameState)=>s.economy.lastLoanWeekKey===`${s.season}-${s.week}`?0:
   calculateLoanOffer({cash:s.budget,debt:s.economy.debt,stadiumBookValue:s.economy.stadiumBookValue,squadValue:calculateSquadValue(s.squad.players)}).amount;
 const decisionAllowed=(s:GameState, strategy:Strategy, p:CashProjection, emergency:boolean, requiredImmediateReserve=0)=>{
@@ -273,7 +301,25 @@ export function manageWeek(adapter:ManagerAdapter,strategy:Strategy,stadiumPolic
     const s=state(),ctx=contextFor(s),stage=stages(s,strategy).find(x=>!excludedStages.has(x));
     if(!stage||ctx.roster.length>=MAX_SQUAD_SIZE)break;
     const emergency=stage==='kickoff';
-    const candidates=ctx.pool.filter(x=>eligibleStage(x,stage,ctx)).sort((a,b)=>compareRecruit(a,b,strategy,stage,ctx.roster,MAX_CAREER_SEASONS-s.season));
+    let candidates=ctx.pool.filter(x=>eligibleStage(x,stage,ctx)).sort((a,b)=>compareRecruit(a,b,strategy,stage,ctx.roster,MAX_CAREER_SEASONS-s.season,false));
+    let envelope:'not-needed'|'funded-XI'|'unfunded-cost-first'='not-needed';
+    let envelopeQuotes=0;
+    const quotes=new Map<string,NonNullable<ReturnType<typeof quoteXICompletion>>>();
+    if(useCostFirst(strategy,ctx.roster)){
+      const feasible:PoolEntry[]=[];
+      for(const entry of candidates){
+        envelopeQuotes++;
+        const quote=quoteXICompletion(s,entry);
+        if(quote&&quote.projection.complete&&quote.projection.minimumCash>=profile.reserve){
+          feasible.push(entry);quotes.set(entry.player.id,quote);
+        }
+      }
+      if(feasible.length){candidates=feasible;envelope='funded-XI';}
+      else {
+        envelope='unfunded-cost-first';
+        candidates.sort((a,b)=>compareRecruit(a,b,strategy,stage,ctx.roster,MAX_CAREER_SEASONS-s.season,true));
+      }
+    }
     let success=false,attempted=0;
     const rejected:Record<string,unknown>[]=[];
     const reasonCounts:Record<string,number>={};
@@ -295,9 +341,13 @@ export function manageWeek(adapter:ManagerAdapter,strategy:Strategy,stadiumPolic
         continue;
       }
       const result=execute({kind:entry.source==='market'?'buy':'academy-sign',id:p.id},decision,change,emergency);
-      if(result||state()!==s){success=true;break;}
+      if(result||state()!==s){
+        const quote=quotes.get(p.id);
+        if(quote)emit('XI-completion-quote',{selected:p.id,stage,totalCost:quote.cost,weeklyWages:quote.wageDelta,minimumCash:quote.projection.minimumCash,reserve:profile.reserve,players:quote.players});
+        success=true;break;
+      }
     }
-    emit('recruitment-pass',{stage,considered:candidates.length,attempted,rejected,reasonCounts,success,roster:owned(state()).length,cashBefore:s.budget,cash:state().budget,peakRetirementCohort:retirementPeak(owned(state()),MAX_CAREER_SEASONS-s.season),nextSeasonDeficits:deficits(owned(state()).filter(survives))});
+    emit('recruitment-pass',{stage,envelope,envelopeQuotes,considered:candidates.length,attempted,rejected,reasonCounts,success,roster:owned(state()).length,cashBefore:s.budget,cash:state().budget,peakRetirementCohort:retirementPeak(owned(state()),MAX_CAREER_SEASONS-s.season),nextSeasonDeficits:deficits(owned(state()).filter(survives))});
     if(success)excludedStages=new Set();else excludedStages.add(stage);
   }
   if(isGameOver(state())||!isKickoffPossible(state())){
