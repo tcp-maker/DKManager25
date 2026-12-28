@@ -149,7 +149,12 @@ function run(division:number,strategy:Strategy,careerSeed:string,maxSeasons:numb
     return state;
   };
   const action=(fn:()=>unknown)=>{const result=fn();sync();return result;};
-  const managerExecute=(op:ManagerAction):boolean=>{
+  // Evidence only: capture the real sequence, since academy and market
+  // acquisitions are interleaved by V2 rather than two artificial phases.
+  const managerSnapshot=()=>({cash:state.budget,debt:state.economy.debt,
+    roster:Object.values(state.squad.players).map(p=>({id:p.id,position:p.position})).sort((a,b)=>a.id.localeCompare(b.id))});
+  let managerActionOrdinal=0;
+  const performManagerAction=(op:ManagerAction):boolean=>{
     stage='manager:'+op.kind;
     switch(op.kind){
       case 'buy': {const player=state.transferMarket[op.id];return !!player&&action(()=>actions.addPlayer(player))===true;}
@@ -160,6 +165,12 @@ function run(division:number,strategy:Strategy,careerSeed:string,maxSeasons:numb
       case 'facility': return action(()=>op.facility==='training'?actions.upgradeTrainingFacility():actions.upgradeMedicalFacility())===null;
       case 'stadium': return action(()=>actions.changeStadium(op.direction,op.seats))===null;
     }
+  };
+  const managerExecute=(op:ManagerAction):boolean=>{
+    const before=managerSnapshot(),{season,week}=state,ordinal=++managerActionOrdinal;
+    const success=performManagerAction(op);
+    evidence.emit({kind:'AP3-manager-action-state-v1',season,week,ordinal,action:op,success,before,after:managerSnapshot()});
+    return success;
   };
   const economicDiagnosis=(reason:string)=>{
     const forecast=getWeekForecast(state);
@@ -380,13 +391,17 @@ function run(division:number,strategy:Strategy,careerSeed:string,maxSeasons:numb
       emit(JSON.stringify({rosterAudit:true,phase:'before-fill',club:club.name,season,strategy,stadiumPolicy,
         cash:state.budget,squadSize:recruitmentOpening.squad,squadByPosition:Object.fromEntries(positions.map(pos=>[pos,Object.values(state.squad.players).filter(p=>p.position===pos).length]))}));
     }
+    const managerOpening=managerSnapshot();managerActionOrdinal=0;
     manageWeek({getState:()=>state,execute:managerExecute,emit:row=>evidence.emit(row,false)},strategy,stadiumPolicy);
+    evidence.emit({kind:'AP3-manager-week-boundary-v1',season,week,club:club.name,division,strategy,
+      before:managerOpening,after:managerSnapshot(),actionCount:managerActionOrdinal,
+      academySigned:academySignings-recruitmentOpening.academySignings});
     if(week===1||recruitmentOpening.squad!==Object.keys(state.squad.players).length){
-      emit(JSON.stringify({recruitmentOutcome:true,club:club.name,division,season,week,strategy,
+      // These totals describe the combined pass, not an academy-only sequence.
+      emit(JSON.stringify({managerRecruitmentObservation:true,club:club.name,division,season,week,strategy,
         before:recruitmentOpening.squad,after:Object.keys(state.squad.players).length,cashBefore:recruitmentOpening.cash,cashAfter:state.budget,
-        affordableAfter:Object.values(state.transferMarket).filter(p=>price(p)<=state.budget).length}));
-      emit(JSON.stringify({academyTransitionAudit:true,club:club.name,division,season,week,strategy,
-        before:recruitmentOpening.squad,after:Object.keys(state.squad.players).length,signed:academySignings-recruitmentOpening.academySignings}));
+        affordableAfter:Object.values(state.transferMarket).filter(p=>price(p)<=state.budget).length,
+        academySigned:academySignings-recruitmentOpening.academySignings}));
       emit(JSON.stringify({rosterAudit:true,phase:'after-fill',club:club.name,season,week,strategy,stadiumPolicy,
         cash:state.budget,squadSize:Object.keys(state.squad.players).length,squadByPosition:Object.fromEntries(positions.map(pos=>[pos,Object.values(state.squad.players).filter(p=>p.position===pos).length]))}));
     }

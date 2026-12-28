@@ -85,7 +85,7 @@ export class RawEvidence {
     fs.mkdirSync(path.dirname(this.directory),{recursive:true});
     fs.mkdirSync(this.directory); // refuse to overwrite prior evidence
     this.meta={kind:'AP3-v2-run-manifest',purpose:'comparison-only-not-acceptance',scenarioId,scenario,revision,
-      policyId:POLICY_ID,referenceRevision:REFERENCE_REVISION,referenceManifestSha256:sha(manifest),referencePlanSha256:sha(planBytes),sourceSha256,
+      policyId:POLICY_ID,evidenceSchema:'ap3-raw-v2.1-manager-action-chronology',referenceRevision:REFERENCE_REVISION,referenceManifestSha256:sha(manifest),referencePlanSha256:sha(planBytes),sourceSha256,
       githubRunId:process.env.GITHUB_RUN_ID??null,diagnosticReason:job?null:process.env.AP3_DIAGNOSTIC_REASON,node:process.version};
     this.write('manifest-start.json',this.meta);
     fs.writeFileSync(this.filename('events.jsonl'),'');
