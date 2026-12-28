@@ -12,10 +12,12 @@ import type { Player, PlayerPosition } from '../src/types/player';
 import { MAX_SQUAD_SIZE } from '../src/types/squads';
 import { ensureTacticalCoverage } from './ap3-r2-tactical-coverage';
 
-export const POLICY_ID = 'ap3-manager-policy-v2.1-draft';
+export const POLICY_ID = 'ap3-manager-policy-v2.2-draft';
 export const profiles = {
   cautious: { target:11, reserve:3000000, coach:0, academy:0, facility:1, loan:false },
   balanced: { target:13, reserve:2000000, coach:2, academy:2, facility:2, loan:false },
+  // Historical RV13 profile (6e598396, economy-stress.ts), restored in V2.
+  balancedYouth: { target:14, reserve:500000, coach:0, academy:0, facility:1, loan:false },
   aggressive: { target:18, reserve:500000, coach:5, academy:5, facility:5, loan:true },
 } as const;
 export type Strategy = keyof typeof profiles;
@@ -23,9 +25,15 @@ export type StadiumPolicy = 'legacy'|'hold'|'expand'|'adapt';
 export const positions = ['GK','DF','MF','FW'] as const;
 export const lineupTargets: Record<PlayerPosition,number> = {GK:1,DF:4,MF:4,FW:2};
 const price = (p: Player) => p.askingPrice ?? p.value;
-const rank = (p:Player, strategy:Strategy) => strategy === 'cautious'
-  ? (price(p)+22*estimateWeeklySalary(p))/Math.max(p.asi,1)
-  : strategy === 'balanced' ? (price(p)+11*estimateWeeklySalary(p))/Math.max(p.asi,1)**2 : -p.asi;
+// Preserve the previously defined youth age weights, inside V2's existing
+// positional, retirement-cohort and prudent cash-projection priorities.
+// Academy candidates have zero acquisition cost, as in the other V2 profiles.
+export const recruitmentRank = (p:Player, strategy:Strategy, acquisitionCost=price(p)) => {
+  if(strategy==='aggressive')return -p.asi;
+  if(strategy==='cautious')return (acquisitionCost+22*estimateWeeklySalary(p))/Math.max(p.asi,1);
+  const base=(acquisitionCost+11*estimateWeeklySalary(p))/Math.max(p.asi,1)**2;
+  return strategy==='balancedYouth'?base*(p.age>=35?12:p.age>=30?3:p.age<23?0.85:1):base;
+};
 
 export type ManagerAction =
   | {kind:'buy'|'academy-sign'; id:string}
@@ -185,8 +193,7 @@ const eligibleStage=(entry:PoolEntry,stage:Stage,ctx:Context)=>{
 };
 const compareRecruit=(a:PoolEntry,b:PoolEntry,strategy:Strategy,stage:Stage,roster:Player[],remainingSeasons:number)=>{
   const shortage=(p:Player)=>stage==='kickoff'?(count(roster,p.position)===0?0:1):0;
-  const policyRank=(x:PoolEntry)=>x.source==='academy' && strategy!=='aggressive'
-    ? (strategy==='cautious'?22:11)*estimateWeeklySalary(x.player)/Math.max(x.player.asi,1)**(strategy==='balanced'?2:1):rank(x.player,strategy);
+  const policyRank=(x:PoolEntry)=>recruitmentRank(x.player,strategy,x.cost);
   return shortage(a.player)-shortage(b.player)||
     (strategy==='aggressive'?0:retirementPeak([...roster,a.player],remainingSeasons)-retirementPeak([...roster,b.player],remainingSeasons))||
     policyRank(a)-policyRank(b)||a.player.id.localeCompare(b.player.id);

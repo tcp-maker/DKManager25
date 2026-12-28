@@ -1,6 +1,8 @@
 /** Focused AP3 development fixtures. Not the 120-scenario acceptance matrix. */
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {createNewClubGameState,getCurrentFixture,hasPlayableStartingLineup,startRoundMatch,type GameState} from '../src/context/GameContext';
 import {LEAGUES, type LeagueMatchRecord} from '../src/data/leagues';
 import {getTeamSquad,selectMatchSquad} from '../src/data/players';
@@ -10,7 +12,7 @@ import {getStadiumChangePreview,getWeekForecast} from '../src/lib/economyPreview
 import {calculateStadiumChange,createEconomyTransaction,estimateWeeklySalary} from '../src/lib/economy';
 import {withAp2Harness} from '../src/data/ap2Harness';
 import type {CupRecord} from '../src/data/cup';
-import {assessAction,projectCash,retirementPeak} from './ap3-manager-policy-v2';
+import {assessAction,projectCash,retirementPeak,profiles,recruitmentRank,POLICY_ID} from './ap3-manager-policy-v2';
 import {bridge,ledgerSnapshot} from './ap3-raw-evidence-v2';
 
 const club=LEAGUES[0].teams[0],opponent=LEAGUES[0].teams[1];
@@ -120,4 +122,41 @@ test('KP6: separately verify lifetime and partial terminal ledger; a missing cas
   assert.equal(good.cashMismatch,0);assert.equal(good.debtMismatch,0);
   const bad=bridge(ledgerSnapshot(before),ledgerSnapshot({...after,budget:after.budget+100}));
   assert.equal(bad.cashMismatch,100);
+});
+
+test('P10: historical balancedYouth target, reserve, staffing and age-ranked transfer and academy costs; existing ranks unchanged',()=>{
+  assert.equal(POLICY_ID,'ap3-manager-policy-v2.2-draft');
+  assert.deepEqual(profiles.balancedYouth,{target:14,reserve:500000,coach:0,academy:0,facility:1,loan:false});
+  const base=getTeamSquad(club)[0];
+  for(const [age,weight] of [[22,.85],[23,1],[29,1],[30,3],[34,3],[35,12]]){
+    const player={...base,age};
+    const wage=estimateWeeklySalary(player),price=player.askingPrice??player.value,asi=Math.max(1,player.asi);
+    for(const cost of [price,0]){
+      assert.equal(recruitmentRank(player,'cautious',cost),(cost+22*wage)/asi);
+      assert.equal(recruitmentRank(player,'balanced',cost),(cost+11*wage)/asi**2);
+      assert.equal(recruitmentRank(player,'aggressive',cost),-player.asi);
+      assert.equal(recruitmentRank(player,'balancedYouth',cost),(cost+11*wage)/asi**2*weight);
+    }
+  }
+  const poor={...withRoster(),budget:500};
+  const candidate=Object.values(poor.transferMarket)[0];
+  const d=assessAction(poor,'balancedYouth',{cost:1000,candidate,excludeId:candidate.id,wageDelta:estimateWeeklySalary(candidate)});
+  assert.equal(d.allowed,false);assert.equal(d.loan,0);assert.equal(d.reason,'prudent-budget');
+});
+test('P10: all 120 frozen job specifications have an implemented strategy and supported runner parameters',()=>{
+  const read=(name:string)=>readFileSync(new URL('./ap3-reference/'+name,import.meta.url));
+  const manifest=read('ap3-material-manifest-v1.json'), planBytes=read('ap3-candidate-test-plan.json');
+  const hash=(b:Buffer)=>createHash('sha256').update(b).digest('hex');
+  assert.equal(hash(manifest),'11c54cfcb4159a26043e4d50b20a3da6d66df0258ec2ac3a5922473d9b463b1d');
+  assert.equal(hash(planBytes),'eb25d091dd2325e2bcb05fee9bf0e6e1901aff21f1cbab42ab69f44a0559c13e');
+  const plan=JSON.parse(planBytes.toString('utf8'));
+  assert.equal(plan.jobs.length,120);assert.equal(new Set(plan.jobs.map((j:{id:string})=>j.id)).size,120);
+  for(const j of plan.jobs){
+    assert.ok(Object.prototype.hasOwnProperty.call(profiles,j.strategy),j.id);
+    assert.ok(Number.isInteger(j.division)&&LEAGUES[j.division]&&Number.isInteger(j.seasons)&&j.seasons>=1&&j.seasons<=20,j.id);
+    assert.ok(j.seed&&j.seed!=='no-career'&&['legacy','hold','expand','adapt'].includes(j.policy),j.id);
+  }
+  const youth=plan.jobs.filter((j:{strategy:string})=>j.strategy==='balancedYouth');
+  assert.equal(youth.length,4);assert.deepEqual(youth.map((j:{division:number})=>j.division).sort(),[0,1,2,3]);
+  assert.ok(youth.every((j:{group:string;seasons:number})=>j.group==='P10'&&j.seasons===6));
 });
