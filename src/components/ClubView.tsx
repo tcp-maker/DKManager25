@@ -87,7 +87,7 @@ const ClubView: React.FC = () => {
         {(gameState.economy.consecutiveCrisisWeeks > 0 || gameState.economy.boardStatus.level === 'Krise') &&
           <p className="mt-2 text-sm font-semibold">{gameState.economy.consecutiveCrisisWeeks} afsluttede uger i træk i Krise.</p>}
 
-        <p className="mt-2 text-sm">Egenkapital: {formatCurrency(solvency.equity)} · Klubværdi: {formatCurrency(solvency.clubValue)} · Konkursgrænse: {formatCurrency(solvency.bankruptcyThreshold)} (−50%).</p>
+        <p className="mt-2 text-sm">Egenkapital: {formatCurrency(solvency.equity)} · Klubværdi: {formatCurrency(solvency.clubValue)} · Konkursgrænse: {formatCurrency(solvency.bankruptcyThreshold)} (egenkapital på 0 kr. eller derunder).</p>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           <div>
             <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide">Advarsler</h3>

@@ -225,8 +225,14 @@ it('includes maintenance in the exact bankruptcy threshold forecast and settleme
   const forecast=getWeekForecast(ready);
   assert.ok(forecast.net<0);
   const assets=forecast.squadValue+ready.economy.stadiumBookValue;
-  const closingCash=Math.floor(-assets/2)-assets;
-  const near=loadGameState({...ready,budget:closingCash-forecast.net})!;
+  const closingCash=-assets;
+  // Independently solve the opening balance including the new weekly overdraft interest.
+  const rate=0.20/22;
+  const candidate=Math.round((closingCash-forecast.net)/(1+rate));
+  const options=Array.from({length:7},(_,i)=>candidate+i-3);
+  const opening=options.find(c=>c+forecast.net-Math.round(Math.max(0,-c)*rate)===closingCash);
+  assert.notEqual(opening,undefined,'fixture must hit exact one-krone bankruptcy boundary');
+  const near=loadGameState({...ready,budget:opening!})!;
   assert.equal(near.economy.isBankrupt,false);
   const projected=getWeekForecast(near);
   assert.equal(projected.cashAfterSettlement,closingCash);

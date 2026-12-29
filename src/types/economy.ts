@@ -1,3 +1,4 @@
+import type { BankWarningEvent } from '../lib/bankCredit';
 export type EconomyTransactionType = 'income' | 'expense';
 
 export type EconomyTransactionCategory =
@@ -77,6 +78,7 @@ export interface EconomyState {
   boardStatus: BoardStatus;
   consecutiveCrisisWeeks: number;
   isBankrupt: boolean;
+  bankWarningHistory?: BankWarningEvent[];
   lastProcessedWeekKey: string | null;
   lastLoanWeekKey: string | null;
   lastWeekSummary: EconomyPeriodSummary | null;

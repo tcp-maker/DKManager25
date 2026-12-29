@@ -19,11 +19,11 @@ describe('AP2.1 economic stress trajectories', () => {
     }
   });
 
-  it('does not declare bankruptcy before the exact negative 50 percent asset boundary', () => {
+  it('does not declare bankruptcy before the exact exhaustion of pre-overdraft equity', () => {
     const gross = squadValue + stadiumBookValue;
-    assert.equal(solvency(-gross - gross / 2 + 1, 0).isBankrupt, false);
-    assert.equal(solvency(-gross - gross / 2, 0).isBankrupt, true);
-    assert.equal(solvency(-gross - gross / 2 - 1, 0).isBankrupt, true);
+    assert.equal(solvency(-gross + 1, 0).isBankrupt, false);
+    assert.equal(solvency(-gross, 0).isBankrupt, true);
+    assert.equal(solvency(-gross - 1, 0).isBankrupt, true);
   });
 
   it('detects the first bankrupt week of a persistently loss-making club', () => {
@@ -33,10 +33,10 @@ describe('AP2.1 economic stress trajectories', () => {
       cash -= 1_000_000;
       const status = solvency(cash, 0);
       if (status.isBankrupt && firstBankruptWeek === null) firstBankruptWeek = week;
-      if (week < 15) assert.equal(status.isBankrupt, false);
-      if (week >= 15) assert.equal(status.isBankrupt, true);
+      if (week < 10) assert.equal(status.isBankrupt, false);
+      if (week >= 10) assert.equal(status.isBankrupt, true);
     }
-    assert.equal(firstBankruptWeek, 15);
+    assert.equal(firstBankruptWeek, 10);
   });
 
   it('distinguishes indebtedness from cash and blocks further borrowing after equity collapses', () => {
@@ -49,14 +49,14 @@ describe('AP2.1 economic stress trajectories', () => {
   });
 
   it('recognizes recovery before bankruptcy, without retroactively erasing a bankruptcy', () => {
-    let cash = -14_000_000;
+    let cash = -9_000_000;
     assert.equal(solvency(cash, 0).isBankrupt, false);
     for (let week = 1; week <= 10; week++) {
       cash += 500_000;
       assert.equal(solvency(cash, 0).isBankrupt, false);
     }
-    assert.equal(cash, -9_000_000);
-    assert.equal(solvency(cash, 0).equity, 1_000_000);
+    assert.equal(cash, -4_000_000);
+    assert.equal(solvency(cash, 0).equity, 6_000_000);
     // Bankruptcy is a persistent game-state flag; a pure solvency calculation
     // must not be used to clear it after it has already been recorded.
   });

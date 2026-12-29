@@ -24,12 +24,12 @@ const SelectTeamView: React.FC<SelectTeamViewProps> = ({ onSelectClub }) => {
               <p className="mt-1 text-sm text-gray-600">Vælg en klub, som ansætter dig som manager i op til {MAX_CAREER_SEASONS} sæsoner. Ved konkurs ophører ansættelsen tidligere.</p>
             </div>
             <div className="rounded-xl bg-white/80 p-4 shadow-sm">
-              <p className="text-sm font-semibold text-blue-700">2. Få overblik</p>
-              <p className="mt-1 text-sm text-gray-600">Du starter med en tom trup. Brug ikke hele budgettet på transfers; der skal også være råd til løn og drift.</p>
+              <p className="text-sm font-semibold text-blue-700">2. Vælg startform</p>
+              <p className="mt-1 text-sm text-gray-600">Køb selv dine spillere, eller få en trup tildelt med penge tilbage i kassen.</p>
             </div>
             <div className="rounded-xl bg-white/80 p-4 shadow-sm">
-              <p className="text-sm font-semibold text-blue-700">3. Tag første beslutning</p>
-              <p className="mt-1 text-sm text-gray-600">Køb mindst {MIN_MATCH_SQUAD_SIZE} spillere (maks. {MAX_SQUAD_SIZE}), og vælg derefter Kampe for at sætte holdet.</p>
+              <p className="text-sm font-semibold text-blue-700">3. Gør holdet klar</p>
+              <p className="mt-1 text-sm text-gray-600">Sørg for mindst {MIN_MATCH_SQUAD_SIZE} spillere med positionsdækning (maks. {MAX_SQUAD_SIZE}), og vælg Kampe for at sætte holdet.</p>
             </div>
           </div>
         </div>

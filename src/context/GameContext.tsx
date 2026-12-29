@@ -1,3 +1,5 @@
+import { allocateStartRoster, createCareerMarket, type StartMode } from '../lib/startChoice';
+import {bankCreditPosition, normalizeBankWarningHistory, updateBankWarningHistory} from '../lib/bankCredit';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   createInitialLeagueMembership,
@@ -129,8 +131,8 @@ interface GameContextType {
   storageError: string | null;
   saveStatus: 'saving' | 'saved' | 'error';
   lastSavedAt: string | null;
-  selectClub: (club: Club) => void;
-  restartCurrentClub: () => void;
+  selectClub: (club: Club, mode?: StartMode, expectedState?: GameState) => string | null;
+  restartCurrentClub: (mode?: StartMode, expectedState?: GameState) => string | null;
   addPlayer: (player: Player) => boolean;
   sellPlayer: (playerId: string) => boolean;
   updatePlayer: (playerId: string, updates: Partial<Player>) => void;
@@ -241,22 +243,23 @@ const STARTING_BUDGET_BY_LEAGUE: Record<string, number> = {
 export const getStartingBudget = (league: string): number =>
   STARTING_BUDGET_BY_LEAGUE[league] ?? DEFAULT_STARTING_BUDGET;
 
-export const createNewClubGameState = (club: Club): GameState => {
+export const createNewClubGameState = (club: Club, mode: StartMode = 'A'): GameState => {
   const resolvedClub = getTeamById(club.id) ?? club;
   const initialState = createInitialGameState();
-  return reconcileGameState({
+  const opening: GameState = {
     ...initialState,
     selectedClub: resolvedClub,
     cupSeasons: [createCupSeason(1,initialState.leagueMembership)],
     budget: getStartingBudget(resolvedClub.league),
     squad: { clubId: resolvedClub.id, players: {} },
-    transferMarket: {
+    transferMarket: createCareerMarket({
       ...initialState.transferMarket,
       ...getTeamSquadRecord(resolvedClub),
-    },
+    }),
     stadiumCapacity: getStartingStadiumCapacity(resolvedClub.league),
     economy: createDefaultEconomyState(resolvedClub, getStartingStadiumCapacity(resolvedClub.league)),
-  });
+  };
+  return reconcileGameState(mode === 'B' ? allocateStartRoster(opening) : opening);
 };
 
 export const getCurrentFixture = (state: GameState) =>
@@ -441,7 +444,7 @@ const reconcileGameState = (state: GameState): GameState => {
   // retain its proportional non-cash write-down after reconciliation and reload.
   const stadiumBookValue = state.economy.stadiumBookValue;
   const repayment = getRepaymentPlan(state.economy);
-  const { equity, solvency, interestRate: weeklyInterestRate, averageWeekIncome: projectedIncome, averageWeekNet, averageTicketRevenue, totalWageBill } =
+  const { equity, solvency, bankCredit, interestRate: weeklyInterestRate, averageWeekIncome: projectedIncome, averageWeekNet, averageTicketRevenue, totalWageBill } =
     calculateOperatingForecast({
       selectedClub: state.selectedClub, fanCount: state.fanCount, fanMood: state.fanMood,
       stadiumCapacity: state.stadiumCapacity, players: state.squad.players, cash: state.budget, coachLevel: state.coachLevel, academyLevel:state.academy.level,
@@ -468,10 +471,11 @@ const reconcileGameState = (state: GameState): GameState => {
       loanBalances: repayment.loans,
       preferredWeeklyRepayment: repayment.max > 0 ? state.economy.preferredWeeklyRepayment : null,
       weeklyInterestRate,
+      bankWarningHistory: state.selectedClub ? updateBankWarningHistory(state.economy.bankWarningHistory,bankCredit,state.season,state.week) : [],
       isBankrupt,
       boardStatus: calculateBoardStatus({
         cash: state.budget,
-        debt: state.economy.debt,
+        debt: bankCredit.totalBankDebt,
         equity,
         wageBill: totalWageBill,
         projectedIncome,
@@ -518,6 +522,7 @@ const normalizeEconomyState = (
       ? parsedEconomy.consecutiveCrisisWeeks
       : 0,
     isBankrupt: parsedEconomy?.isBankrupt === true,
+    bankWarningHistory: normalizeBankWarningHistory(parsedEconomy?.bankWarningHistory),
     lastProcessedWeekKey: typeof parsedEconomy?.lastProcessedWeekKey === 'string' ? parsedEconomy.lastProcessedWeekKey : null,
     lastLoanWeekKey: typeof parsedEconomy?.lastLoanWeekKey === 'string' ? parsedEconomy.lastLoanWeekKey : null,
     lastWeekSummary: normalizePeriodSummary(parsedEconomy?.lastWeekSummary),
@@ -954,16 +959,20 @@ export const GameProvider = ({ children, initialState, observeStateCommit }: {
     return true;
   };
 
-  const selectClub = (club: Club) => {
-    setGameState(prev => ({ ...createNewClubGameState(club), managerArchive: prev.managerArchive }));
+  const selectClub = (club: Club, mode: StartMode = 'A', expectedState?: GameState): string | null => {
+    const prev = stateRef.current;
+    if (expectedState && prev !== expectedState) return 'Spiltilstanden er ændret. Vælg startformen igen.';
+    setGameState({ ...createNewClubGameState(club, mode), managerArchive: prev.managerArchive });
+    return null;
   };
 
-  const restartCurrentClub = () => {
-    setGameState(prev => {
-      if (!prev.selectedClub) return { ...createInitialGameState(), managerArchive: prev.managerArchive };
-      const entry = makeManagerArchiveEntry(prev, new Date().toISOString(), `${Date.now()}-${prev.selectedClub.id}`);
-      return { ...createNewClubGameState(prev.selectedClub), managerArchive: entry ? addManagerArchiveEntry(prev.managerArchive, entry) : prev.managerArchive };
-    });
+  const restartCurrentClub = (mode: StartMode = 'A', expectedState?: GameState): string | null => {
+    const prev = stateRef.current;
+    if (expectedState && prev !== expectedState) return 'Spiltilstanden er ændret. Vælg startformen igen.';
+    if (!prev.selectedClub) return 'Vælg først en klub.';
+    const entry = makeManagerArchiveEntry(prev, new Date().toISOString(), `${Date.now()}-${prev.selectedClub.id}`);
+    setGameState({ ...createNewClubGameState(prev.selectedClub, mode), managerArchive: entry ? addManagerArchiveEntry(prev.managerArchive, entry) : prev.managerArchive });
+    return null;
   };
 
   const addPlayer = (player: Player): boolean => {
@@ -1277,7 +1286,7 @@ export const GameProvider = ({ children, initialState, observeStateCommit }: {
 
       const repayment = applyLoanRepayment(prev.economy);
       const cupRecord = getUnsettledCupRecord(prev);
-      const { ticketRevenue, cupTicketRevenue, cupPrizeIncome, sponsorIncome, mediaIncome, wageBill, coachSalary, totalWageBill, operationsCost, cupOperationsCost, trainingMaintenance, medicalMaintenance, facilityMaintenance, academyCost, squadValue, interestCost, averageWeekIncome, averageWeekNet } =
+      const { ticketRevenue, cupTicketRevenue, cupPrizeIncome, sponsorIncome, mediaIncome, wageBill, coachSalary, totalWageBill, operationsCost, cupOperationsCost, trainingMaintenance, medicalMaintenance, facilityMaintenance, academyCost, squadValue, ordinaryInterestCost, overdraftInterestCost, averageWeekIncome, averageWeekNet } =
         calculateOperatingForecast({
           selectedClub: prev.selectedClub, fanCount: prev.fanCount, fanMood: prev.fanMood,
           stadiumCapacity: prev.stadiumCapacity, players: prev.squad.players, cash: prev.budget, coachLevel: prev.coachLevel, academyLevel:prev.academy.level,
@@ -1305,7 +1314,8 @@ export const GameProvider = ({ children, initialState, observeStateCommit }: {
       addOperatingTransaction('expense','operations',operationsCost,'Drift af stadion og klub');
       if(facilityMaintenance>0)addOperatingTransaction('expense','facility_maintenance',facilityMaintenance,
         `Ugentlig vedligeholdelse: træningsanlæg ${trainingMaintenance.toLocaleString('da-DK')} kr., medicinsk anlæg ${medicalMaintenance.toLocaleString('da-DK')} kr.`);
-      if(interestCost>0)addOperatingTransaction('expense','interest',interestCost,'Ugentlig rente på gæld');
+      if(ordinaryInterestCost>0)addOperatingTransaction('expense','interest',ordinaryInterestCost,'Ugentlig rente på almindeligt lån');
+      if(overdraftInterestCost>0)addOperatingTransaction('expense','interest',overdraftInterestCost,'Ugentlig rente på kassekredit');
       if(repayment.amount>0)addOperatingTransaction('expense','loan_repayment',repayment.amount,'Ugentligt afdrag på gæld');
       if(coachSalary>0)addOperatingTransaction('expense','coach_wages',coachSalary,`Ugentlig løn til cheftræner (${prev.coachLevel} stjerner)`);
       if(academyCost>0)addOperatingTransaction('expense','academy',academyCost,`Ugentlig drift af ungdomsakademi (niveau ${prev.academy.level})`);
@@ -1329,7 +1339,7 @@ export const GameProvider = ({ children, initialState, observeStateCommit }: {
       );
       const completedWeekBoardStatus = calculateBoardStatus({
         cash: updatedBudget,
-        debt: repayment.debt,
+        debt: repayment.debt + Math.max(0,-updatedBudget),
         equity: completedWeekEquity,
         wageBill: totalWageBill,
         projectedIncome: averageWeekIncome,
@@ -1378,6 +1388,7 @@ export const GameProvider = ({ children, initialState, observeStateCommit }: {
           preferredWeeklyRepayment: repayment.preferredWeeklyRepayment,
           consecutiveCrisisWeeks,
           isBankrupt: settledSolvency.isBankrupt,
+          bankWarningHistory: updateBankWarningHistory(prev.economy.bankWarningHistory,bankCreditPosition({cash:updatedBudget,squadValue,stadiumBookValue:prev.economy.stadiumBookValue,termDebt:repayment.debt}),prev.season,prev.week),
           lastProcessedWeekKey: currentWeekKey,
           transactions: combinedTransactions,
           transactionSequence: prev.economy.transactionSequence + newTransactions.length,

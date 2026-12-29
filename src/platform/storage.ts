@@ -216,8 +216,15 @@ const writeBrowserPrimary = (raw: string) => {
       do {
         history.pop();
         history = history.slice(0, HISTORY_LIMIT);
-        if (history.length) localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
-        else localStorage.removeItem(HISTORY_KEY);
+        if (history.length) {
+          try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
+          catch (error) {
+            // A reduced quota can be smaller than even the shortened history.
+            // No mutation occurred: continue pruning rather than abort the primary.
+            if (!isQuotaError(error)) throw error;
+            continue;
+          }
+        } else localStorage.removeItem(HISTORY_KEY);
         historyChanged = true;
         try {
           localStorage.setItem(STORAGE_KEY, raw);

@@ -51,7 +51,7 @@ it('AP2.1: controlled distressed-club boundary, real loss settlement, irreversib
     // Deliberate adverse fixture, not a representative starting career.
     const players=Object.fromEntries(Object.entries(initial.squad.players).map(([id,p])=>[id,{...p,salary:Math.max(p.salary,45_000)}]));
     const gross=calculateSquadValue(players)+initial.economy.stadiumBookValue;
-    const edge=Math.floor(-gross/2)-gross;
+    const edge=-gross;
     assert.equal(calculateClubSolvency(edge+1,calculateSquadValue(players),initial.economy.stadiumBookValue,0).isBankrupt,false);
     assert.equal(calculateClubSolvency(edge,calculateSquadValue(players),initial.economy.stadiumBookValue,0).isBankrupt,true);
     assert.equal(calculateClubSolvency(edge-1,calculateSquadValue(players),initial.economy.stadiumBookValue,0).isBankrupt,true);

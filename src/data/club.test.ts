@@ -180,6 +180,7 @@ describe('club/squad presentation with an existing saved squad', () => {
       .map(([, heading]) => heading);
     assert.deepEqual(headings, [
       'Økonomi',
+      'Kassekredit',
       'Ugeprognose',
       'Ugeregnskab',
       'Finansiering',

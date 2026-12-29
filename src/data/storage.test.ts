@@ -390,7 +390,7 @@ describe('AP1: primary save priority under storage limits', () => {
     const { encodeGameSave, decodeGameSave } = await import('../platform/saveCodec');
     const packed = encodeGameSave(next);
     assert.ok(JSON.stringify(next).length > 600000);
-    assert.equal(JSON.parse(packed).format, 'dkm-dictionary-1');
+    assert.equal(JSON.parse(packed).format, 'dkm-lz-1');
     browserValue = JSON.stringify(first);
     browserBackup = JSON.stringify(career(2, 'a'.repeat(100)));
     browserHistory = JSON.stringify([historical(3), historical(2), historical(1)]);
@@ -401,6 +401,42 @@ describe('AP1: primary save priority under storage limits', () => {
       assert.deepEqual(decodeGameSave(browserValue!), next);
       assert.deepEqual(JSON.parse(browserHistory!).map((item: { id: string }) => item.id), ['3', '2']);
       assert.deepEqual(JSON.parse(browserBackup!), first);
+      assert.match(storage.getSaveProtectionWarning() ?? '', /versionshistorikken/);
+    } finally { browserQuota = Infinity; await storage.deleteStoredGameState(); }
+  });
+
+  it('continues pruning if a reduced quota rejects even the shortened history', async () => {
+    native = false;
+    await storage.deleteStoredGameState();
+    const first = career(3, 'a'.repeat(100));
+    const next = career(4, 'b'.repeat(140));
+    browserValue = JSON.stringify(first);
+    browserBackup = JSON.stringify(career(2));
+    browserHistory = JSON.stringify([historical(3), historical(2), historical(1)]);
+    browserQuota = JSON.stringify(next).length;
+    try {
+      await storage.saveStoredGameState(next);
+      assert.deepEqual(JSON.parse(browserValue!), next);
+      assert.equal(browserHistory, null);
+      assert.match(storage.getSaveProtectionWarning() ?? '', /versionshistorikken/);
+      assert.match(storage.getSaveProtectionWarning() ?? '', /reservekopien/);
+    } finally { browserQuota = Infinity; await storage.deleteStoredGameState(); }
+  });
+
+  it('preserves active bytes when a reduced quota rejects shortened history and the primary', async () => {
+    native = false;
+    await storage.deleteStoredGameState();
+    const first = career(3, 'a'.repeat(100));
+    const next = career(4, 'b'.repeat(140));
+    const original = JSON.stringify(first);
+    browserValue = original;
+    browserBackup = JSON.stringify(career(2));
+    browserHistory = JSON.stringify([historical(3), historical(2), historical(1)]);
+    browserQuota = JSON.stringify(next).length - 1;
+    try {
+      await assert.rejects(storage.saveStoredGameState(next), /Quota exceeded/);
+      assert.equal(browserValue, original);
+      assert.deepEqual(storage.loadStoredGameResult(), { status: 'valid', state: first });
       assert.match(storage.getSaveProtectionWarning() ?? '', /versionshistorikken/);
     } finally { browserQuota = Infinity; await storage.deleteStoredGameState(); }
   });

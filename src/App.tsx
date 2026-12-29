@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { getCurrentWeekMatch, useGame } from './context/GameContext';
+import { getCurrentWeekMatch, useGame, type GameState } from './context/GameContext';
+import type { Club } from './types/clubs';
+import type { StartMode } from './lib/startChoice';
+import SelectStartView from './components/SelectStartView';
 import { getCareerWeekIndex } from './lib/academyRules';
 import CareerSummary from './components/CareerSummary';
 import ManagerArchiveView from './components/ManagerArchiveView';
@@ -36,6 +39,7 @@ const resolveViewFromLocation = (): AppView => {
 const App: React.FC = () => {
   const { gameState, storageError, saveStatus, lastSavedAt, selectClub, restartCurrentClub, resetGame } = useGame();
   const [activeView, setActiveView] = useState<AppView>(resolveViewFromLocation);
+  const [startChoice,setStartChoice] = useState<{club:Club;source:GameState;restart:boolean}|null>(null);
   const [isResetConfirmationOpen, setIsResetConfirmationOpen] = useState(false);
   const [isRestartConfirmationOpen, setIsRestartConfirmationOpen] = useState(false);
   const mainRef = useRef<HTMLElement | null>(null);
@@ -70,7 +74,7 @@ const App: React.FC = () => {
         return;
       }
 
-      if (isBankrupt || careerComplete) {
+      if (isBankrupt || careerComplete || startChoice) {
         return;
       }
 
@@ -120,7 +124,7 @@ const App: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isBankrupt, careerComplete]);
+  }, [isBankrupt, careerComplete, startChoice]);
 
   useEffect(() => {
     if (!isBankrupt) {
@@ -188,7 +192,7 @@ const App: React.FC = () => {
             <div className="grid gap-3 sm:grid-cols-2">
               <ConfirmAction
                 label="Genstart klub" confirmLabel="Bekræft genstart"
-                confirmMessage="Genstart bevarer din valgte klub, men nulstiller sæson, økonomi og trup. Du starter igen med divisionens startbudget og uden spillere. Fortsæt?"
+                confirmMessage="Genstart bevarer din valgte klub, men nulstiller sæson, økonomi og trup. Du vælger derefter, om du selv køber spillere eller får en trup tildelt. Fortsæt?"
                 onConfirm={handleStartNewGame} isOpen={isRestartConfirmationOpen} onOpenChange={setIsRestartConfirmationOpen}
                 buttonClassName="bg-amber-700 hover:bg-amber-800 text-white" confirmButtonClassName="bg-amber-700 hover:bg-amber-800 text-white"
               />
@@ -217,8 +221,20 @@ const App: React.FC = () => {
   };
 
   const handleStartNewGame = () => {
-    restartCurrentClub();
+    if (!selectedClub) return 'Vælg først en klub.';
+    setStartChoice({club:selectedClub,source:gameState,restart:true});
+    return null;
+  };
+
+  const confirmStartChoice = (mode: StartMode): string | null => {
+    if (!startChoice) return 'Vælg først en klub.';
+    const result = startChoice.restart
+      ? restartCurrentClub(mode,startChoice.source)
+      : selectClub(startChoice.club,mode,startChoice.source);
+    if (result) return result;
+    setStartChoice(null);
     setActiveView('team');
+    window.scrollTo({top:0,behavior:'instant'});
     return null;
   };
 
@@ -232,8 +248,10 @@ const App: React.FC = () => {
           {storageError}
         </p>
       )}
-      {!selectedClub ? (
-        <SelectTeamView onSelectClub={club => { selectClub(club); setActiveView('team'); window.scrollTo({top:0,behavior:'instant'}); }} />
+      {startChoice ? (
+        <SelectStartView club={startChoice.club} restart={startChoice.restart} onCancel={()=>setStartChoice(null)} onConfirm={confirmStartChoice} />
+      ) : !selectedClub ? (
+        <SelectTeamView onSelectClub={club => setStartChoice({club,source:gameState,restart:false})} />
       ) : isBankrupt ? (
         <main className="flex min-h-screen items-center justify-center px-4 py-8">
           <section
@@ -251,7 +269,7 @@ const App: React.FC = () => {
               </p>
               <p className="mt-3 text-sm leading-6 text-red-900/80">
                 {solvency.isBankrupt
-                  ? `Egenkapitalen på ${formatCurrency(solvency.equity)} har nået eller passeret konkursgrænsen på ${formatCurrency(solvency.bankruptcyThreshold)} (−50% af klubværdien på ${formatCurrency(solvency.clubValue)}).`
+                  ? `Egenkapitalen på ${formatCurrency(solvency.equity)} har nået eller passeret konkursgrænsen på ${formatCurrency(solvency.bankruptcyThreshold)} (egenkapital på 0 kr. eller derunder).`
                   : `${selectedClub.name} er allerede erklæret konkurs i dette gemte spil.`}
                 {' '}Du kan ikke fortsætte sæsonen fra denne gemte tilstand.
               </p>
