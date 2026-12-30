@@ -508,3 +508,10 @@ Brugerens "Ok" accepterer den foranstående særskilte anbefaling for de tre d0/
 ### Femte delserie – stadion expand med potentiel økonomi-genbrug
 
 Syv endnu udestående stadion expand-scenarier (balanced, S20: d0 seed c; d1/d2/d3 seed a og c) er startet som ny afgrænset testserie på samme frosne revision. Fem parallelt, to i kø; tre H5-scenarier kører fortsat. 3.080 planlagte direkte råuger; syv matchende økonomi legacy-mål forbliver afventende indtil individuel råvalidering, funktionel brovurdering og særskilt accept. `batch-plan.json` SHA256 `d6043c7f87612d2138b98c3bb4fd70b990e25173947f9f1ef872104a0645560e`. Målet er højst 14 dækkede kontraktjobs via syv direkte simulationer (mulig besparelse 140 sæsoner). Ingen nye PASS medregnet. 57/120 bestået, 2 tidligere vurderede materielle FAIL, 8 pågår, 53 afventer inkl. to i kø. Ingen ændring af produkt eller kontrakt; main og samlet AP3-accept fortsat STOP.
+
+
+### H5 – ti S20-kørsler afsluttet og S10-præfiksanalyse
+
+59/120 bestået (24 direkte + 35 godkendte broer); H5 25/36, P10 12/12. 10/11 nye H5 S20 direkte PASS, 8.492 direkte råuger i registeret. `progress-register.json` SHA256 `7cf8774342a96b40fe9a1c0893676cc6e8665de17b801514c1fb9870d24011ce`. Fem stadion expand kørende, to i kø; én H5 S20 kørende; 2 tidligere materielle FAIL, 53 afventer.
+
+Ni af de ti udestående S10-mål er individuelt vurderet betinget genbrugsegnede: 1.980 råuger og 90 årsregnskaber, identisk S5-præfiks, fulde S20-manifester/audits/klassifikatorer, S10-checkpoint og S11-åbningskontinuitet; runner verificerer hver committed save ved synkronisering, og horisont påvirker alene stop og afsluttende målefelter. Tidligere uafhængig S10/S20-præfiksparitet på 220 uger indgår som supplerende støtte. **Separat S10-slutfil og direkte S10-replay findes ikke**; ingen kunstig råmanifest eller direkte PASS påstås. `s10-reuse-review.json` SHA256 `62f198d569eed9a18fdb6ac89b81073509ec5a687e45672205fee8f2bf7762c7`. Ni forslag, nul godkendt endnu; afventer sidste S20-kørsel før samlet anbefaling om de ti broer. Main uændret.
