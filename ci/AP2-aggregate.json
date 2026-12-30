@@ -1,0 +1,1091 @@
+{
+  "revision": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+  "expected": 60,
+  "counts": {
+    "PASS": 60,
+    "FAIL": 0,
+    "INCOMPLETE": 0
+  },
+  "records": [
+    {
+      "index": 0,
+      "status": "PASS",
+      "summary": {
+        "index": 0,
+        "division": "Superliga",
+        "strategy": "forsigtig",
+        "seed": 101,
+        "club": "fckoebenhavn",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 15000000
+      }
+    },
+    {
+      "index": 1,
+      "status": "PASS",
+      "summary": {
+        "index": 1,
+        "division": "Superliga",
+        "strategy": "forsigtig",
+        "seed": 202,
+        "club": "broendby",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 15000000
+      }
+    },
+    {
+      "index": 2,
+      "status": "PASS",
+      "summary": {
+        "index": 2,
+        "division": "Superliga",
+        "strategy": "forsigtig",
+        "seed": 303,
+        "club": "midtjylland",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 15000000
+      }
+    },
+    {
+      "index": 3,
+      "status": "PASS",
+      "summary": {
+        "index": 3,
+        "division": "Superliga",
+        "strategy": "forsigtig",
+        "seed": 404,
+        "club": "nordsj\u00e6lland",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 15000000
+      }
+    },
+    {
+      "index": 4,
+      "status": "PASS",
+      "summary": {
+        "index": 4,
+        "division": "Superliga",
+        "strategy": "forsigtig",
+        "seed": 505,
+        "club": "agf",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 15000000
+      }
+    },
+    {
+      "index": 5,
+      "status": "PASS",
+      "summary": {
+        "index": 5,
+        "division": "Superliga",
+        "strategy": "balanceret",
+        "seed": 101,
+        "club": "fckoebenhavn",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 15000000
+      }
+    },
+    {
+      "index": 6,
+      "status": "PASS",
+      "summary": {
+        "index": 6,
+        "division": "Superliga",
+        "strategy": "balanceret",
+        "seed": 202,
+        "club": "broendby",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 15000000
+      }
+    },
+    {
+      "index": 7,
+      "status": "PASS",
+      "summary": {
+        "index": 7,
+        "division": "Superliga",
+        "strategy": "balanceret",
+        "seed": 303,
+        "club": "midtjylland",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 15000000
+      }
+    },
+    {
+      "index": 8,
+      "status": "PASS",
+      "summary": {
+        "index": 8,
+        "division": "Superliga",
+        "strategy": "balanceret",
+        "seed": 404,
+        "club": "nordsj\u00e6lland",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 15000000
+      }
+    },
+    {
+      "index": 9,
+      "status": "PASS",
+      "summary": {
+        "index": 9,
+        "division": "Superliga",
+        "strategy": "balanceret",
+        "seed": 505,
+        "club": "agf",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 15000000
+      }
+    },
+    {
+      "index": 10,
+      "status": "PASS",
+      "summary": {
+        "index": 10,
+        "division": "Superliga",
+        "strategy": "aggressiv",
+        "seed": 101,
+        "club": "fckoebenhavn",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 15000000
+      }
+    },
+    {
+      "index": 11,
+      "status": "PASS",
+      "summary": {
+        "index": 11,
+        "division": "Superliga",
+        "strategy": "aggressiv",
+        "seed": 202,
+        "club": "broendby",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 15000000
+      }
+    },
+    {
+      "index": 12,
+      "status": "PASS",
+      "summary": {
+        "index": 12,
+        "division": "Superliga",
+        "strategy": "aggressiv",
+        "seed": 303,
+        "club": "midtjylland",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 15000000
+      }
+    },
+    {
+      "index": 13,
+      "status": "PASS",
+      "summary": {
+        "index": 13,
+        "division": "Superliga",
+        "strategy": "aggressiv",
+        "seed": 404,
+        "club": "nordsj\u00e6lland",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 15000000
+      }
+    },
+    {
+      "index": 14,
+      "status": "PASS",
+      "summary": {
+        "index": 14,
+        "division": "Superliga",
+        "strategy": "aggressiv",
+        "seed": 505,
+        "club": "agf",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 15000000
+      }
+    },
+    {
+      "index": 15,
+      "status": "PASS",
+      "summary": {
+        "index": 15,
+        "division": "1. division",
+        "strategy": "forsigtig",
+        "seed": 101,
+        "club": "aalborg",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 12000000
+      }
+    },
+    {
+      "index": 16,
+      "status": "PASS",
+      "summary": {
+        "index": 16,
+        "division": "1. division",
+        "strategy": "forsigtig",
+        "seed": 202,
+        "club": "vejle",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 12000000
+      }
+    },
+    {
+      "index": 17,
+      "status": "PASS",
+      "summary": {
+        "index": 17,
+        "division": "1. division",
+        "strategy": "forsigtig",
+        "seed": 303,
+        "club": "fredericia",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 12000000
+      }
+    },
+    {
+      "index": 18,
+      "status": "PASS",
+      "summary": {
+        "index": 18,
+        "division": "1. division",
+        "strategy": "forsigtig",
+        "seed": 404,
+        "club": "hvidovre",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 12000000
+      }
+    },
+    {
+      "index": 19,
+      "status": "PASS",
+      "summary": {
+        "index": 19,
+        "division": "1. division",
+        "strategy": "forsigtig",
+        "seed": 505,
+        "club": "hilleroed",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 12000000
+      }
+    },
+    {
+      "index": 20,
+      "status": "PASS",
+      "summary": {
+        "index": 20,
+        "division": "1. division",
+        "strategy": "balanceret",
+        "seed": 101,
+        "club": "aalborg",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 12000000
+      }
+    },
+    {
+      "index": 21,
+      "status": "PASS",
+      "summary": {
+        "index": 21,
+        "division": "1. division",
+        "strategy": "balanceret",
+        "seed": 202,
+        "club": "vejle",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 12000000
+      }
+    },
+    {
+      "index": 22,
+      "status": "PASS",
+      "summary": {
+        "index": 22,
+        "division": "1. division",
+        "strategy": "balanceret",
+        "seed": 303,
+        "club": "fredericia",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 12000000
+      }
+    },
+    {
+      "index": 23,
+      "status": "PASS",
+      "summary": {
+        "index": 23,
+        "division": "1. division",
+        "strategy": "balanceret",
+        "seed": 404,
+        "club": "hvidovre",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 12000000
+      }
+    },
+    {
+      "index": 24,
+      "status": "PASS",
+      "summary": {
+        "index": 24,
+        "division": "1. division",
+        "strategy": "balanceret",
+        "seed": 505,
+        "club": "hilleroed",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 12000000
+      }
+    },
+    {
+      "index": 25,
+      "status": "PASS",
+      "summary": {
+        "index": 25,
+        "division": "1. division",
+        "strategy": "aggressiv",
+        "seed": 101,
+        "club": "aalborg",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 12000000
+      }
+    },
+    {
+      "index": 26,
+      "status": "PASS",
+      "summary": {
+        "index": 26,
+        "division": "1. division",
+        "strategy": "aggressiv",
+        "seed": 202,
+        "club": "vejle",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 12000000
+      }
+    },
+    {
+      "index": 27,
+      "status": "PASS",
+      "summary": {
+        "index": 27,
+        "division": "1. division",
+        "strategy": "aggressiv",
+        "seed": 303,
+        "club": "fredericia",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 12000000
+      }
+    },
+    {
+      "index": 28,
+      "status": "PASS",
+      "summary": {
+        "index": 28,
+        "division": "1. division",
+        "strategy": "aggressiv",
+        "seed": 404,
+        "club": "hvidovre",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 12000000
+      }
+    },
+    {
+      "index": 29,
+      "status": "PASS",
+      "summary": {
+        "index": 29,
+        "division": "1. division",
+        "strategy": "aggressiv",
+        "seed": 505,
+        "club": "hilleroed",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 12000000
+      }
+    },
+    {
+      "index": 30,
+      "status": "PASS",
+      "summary": {
+        "index": 30,
+        "division": "2. division",
+        "strategy": "forsigtig",
+        "seed": 101,
+        "club": "naestved",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 10500000
+      }
+    },
+    {
+      "index": 31,
+      "status": "PASS",
+      "summary": {
+        "index": 31,
+        "division": "2. division",
+        "strategy": "forsigtig",
+        "seed": 202,
+        "club": "roskilde",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 10500000
+      }
+    },
+    {
+      "index": 32,
+      "status": "PASS",
+      "summary": {
+        "index": 32,
+        "division": "2. division",
+        "strategy": "forsigtig",
+        "seed": 303,
+        "club": "fremad-amager",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 10500000
+      }
+    },
+    {
+      "index": 33,
+      "status": "PASS",
+      "summary": {
+        "index": 33,
+        "division": "2. division",
+        "strategy": "forsigtig",
+        "seed": 404,
+        "club": "b93",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 10500000
+      }
+    },
+    {
+      "index": 34,
+      "status": "PASS",
+      "summary": {
+        "index": 34,
+        "division": "2. division",
+        "strategy": "forsigtig",
+        "seed": 505,
+        "club": "thisted",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 10500000
+      }
+    },
+    {
+      "index": 35,
+      "status": "PASS",
+      "summary": {
+        "index": 35,
+        "division": "2. division",
+        "strategy": "balanceret",
+        "seed": 101,
+        "club": "naestved",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 10500000
+      }
+    },
+    {
+      "index": 36,
+      "status": "PASS",
+      "summary": {
+        "index": 36,
+        "division": "2. division",
+        "strategy": "balanceret",
+        "seed": 202,
+        "club": "roskilde",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 10500000
+      }
+    },
+    {
+      "index": 37,
+      "status": "PASS",
+      "summary": {
+        "index": 37,
+        "division": "2. division",
+        "strategy": "balanceret",
+        "seed": 303,
+        "club": "fremad-amager",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 10500000
+      }
+    },
+    {
+      "index": 38,
+      "status": "PASS",
+      "summary": {
+        "index": 38,
+        "division": "2. division",
+        "strategy": "balanceret",
+        "seed": 404,
+        "club": "b93",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 10500000
+      }
+    },
+    {
+      "index": 39,
+      "status": "PASS",
+      "summary": {
+        "index": 39,
+        "division": "2. division",
+        "strategy": "balanceret",
+        "seed": 505,
+        "club": "thisted",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 10500000
+      }
+    },
+    {
+      "index": 40,
+      "status": "PASS",
+      "summary": {
+        "index": 40,
+        "division": "2. division",
+        "strategy": "aggressiv",
+        "seed": 101,
+        "club": "naestved",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 10500000
+      }
+    },
+    {
+      "index": 41,
+      "status": "PASS",
+      "summary": {
+        "index": 41,
+        "division": "2. division",
+        "strategy": "aggressiv",
+        "seed": 202,
+        "club": "roskilde",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 10500000
+      }
+    },
+    {
+      "index": 42,
+      "status": "PASS",
+      "summary": {
+        "index": 42,
+        "division": "2. division",
+        "strategy": "aggressiv",
+        "seed": 303,
+        "club": "fremad-amager",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 10500000
+      }
+    },
+    {
+      "index": 43,
+      "status": "PASS",
+      "summary": {
+        "index": 43,
+        "division": "2. division",
+        "strategy": "aggressiv",
+        "seed": 404,
+        "club": "b93",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 10500000
+      }
+    },
+    {
+      "index": 44,
+      "status": "PASS",
+      "summary": {
+        "index": 44,
+        "division": "2. division",
+        "strategy": "aggressiv",
+        "seed": 505,
+        "club": "thisted",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 10500000
+      }
+    },
+    {
+      "index": 45,
+      "status": "PASS",
+      "summary": {
+        "index": 45,
+        "division": "3. division",
+        "strategy": "forsigtig",
+        "seed": 101,
+        "club": "fc-helsingoer",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 9500000
+      }
+    },
+    {
+      "index": 46,
+      "status": "PASS",
+      "summary": {
+        "index": 46,
+        "division": "3. division",
+        "strategy": "forsigtig",
+        "seed": 202,
+        "club": "frem",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 9500000
+      }
+    },
+    {
+      "index": 47,
+      "status": "PASS",
+      "summary": {
+        "index": 47,
+        "division": "3. division",
+        "strategy": "forsigtig",
+        "seed": 303,
+        "club": "holbaek",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 9500000
+      }
+    },
+    {
+      "index": 48,
+      "status": "PASS",
+      "summary": {
+        "index": 48,
+        "division": "3. division",
+        "strategy": "forsigtig",
+        "seed": 404,
+        "club": "broenshoej",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 9500000
+      }
+    },
+    {
+      "index": 49,
+      "status": "PASS",
+      "summary": {
+        "index": 49,
+        "division": "3. division",
+        "strategy": "forsigtig",
+        "seed": 505,
+        "club": "ishoej",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 9500000
+      }
+    },
+    {
+      "index": 50,
+      "status": "PASS",
+      "summary": {
+        "index": 50,
+        "division": "3. division",
+        "strategy": "balanceret",
+        "seed": 101,
+        "club": "fc-helsingoer",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 9500000
+      }
+    },
+    {
+      "index": 51,
+      "status": "PASS",
+      "summary": {
+        "index": 51,
+        "division": "3. division",
+        "strategy": "balanceret",
+        "seed": 202,
+        "club": "frem",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 9500000
+      }
+    },
+    {
+      "index": 52,
+      "status": "PASS",
+      "summary": {
+        "index": 52,
+        "division": "3. division",
+        "strategy": "balanceret",
+        "seed": 303,
+        "club": "holbaek",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 9500000
+      }
+    },
+    {
+      "index": 53,
+      "status": "PASS",
+      "summary": {
+        "index": 53,
+        "division": "3. division",
+        "strategy": "balanceret",
+        "seed": 404,
+        "club": "broenshoej",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 9500000
+      }
+    },
+    {
+      "index": 54,
+      "status": "PASS",
+      "summary": {
+        "index": 54,
+        "division": "3. division",
+        "strategy": "balanceret",
+        "seed": 505,
+        "club": "ishoej",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 9500000
+      }
+    },
+    {
+      "index": 55,
+      "status": "PASS",
+      "summary": {
+        "index": 55,
+        "division": "3. division",
+        "strategy": "aggressiv",
+        "seed": 101,
+        "club": "fc-helsingoer",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 9500000
+      }
+    },
+    {
+      "index": 56,
+      "status": "PASS",
+      "summary": {
+        "index": 56,
+        "division": "3. division",
+        "strategy": "aggressiv",
+        "seed": 202,
+        "club": "frem",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 9500000
+      }
+    },
+    {
+      "index": 57,
+      "status": "PASS",
+      "summary": {
+        "index": 57,
+        "division": "3. division",
+        "strategy": "aggressiv",
+        "seed": 303,
+        "club": "holbaek",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 9500000
+      }
+    },
+    {
+      "index": 58,
+      "status": "PASS",
+      "summary": {
+        "index": 58,
+        "division": "3. division",
+        "strategy": "aggressiv",
+        "seed": 404,
+        "club": "broenshoej",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 9500000
+      }
+    },
+    {
+      "index": 59,
+      "status": "PASS",
+      "summary": {
+        "index": 59,
+        "division": "3. division",
+        "strategy": "aggressiv",
+        "seed": 505,
+        "club": "ishoej",
+        "commit": "4f9bb6c6c1091e80c5c1de0456bff04afad27d73",
+        "plannedWeeks": 440,
+        "weeks": 440,
+        "status": "PASS",
+        "terminal": "completed",
+        "error": "",
+        "startCash": 9500000
+      }
+    }
+  ]
+}
