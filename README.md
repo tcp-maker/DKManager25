@@ -1,2 +1,2 @@
-# AP3 V2.17 targeted diagnostic pilot
-Seven original scenario identities: previous six B2 failures and new Næstved B1 regression. Product source and frozen thresholds unchanged. Optional balanced squad cover requires non-negative projected annual ordinary operating net, alongside original cash reserve. 138/138 local policy and identity tests passed. No main integration, no approval. Full 120-scenario rerun required after diagnostic success.
+# AP3 V2.17 full frozen comparison
+Pilot 52779020285: 7/7 direct scenarios PASS, 147 manifest files, 140 annual ledgers, 3080 weekly bridges, 11131 savepoints verified; 490/490 unit tests passed. Product baseline unchanged. Corrected AP2 evidence bridge target rev and exact changed test-only files; locally verified 60/60 historical AP2 cases. Full original 120 cases plus four controlled P10 cases and all controls; fixed original thresholds, no acceptance implied. No main integration.

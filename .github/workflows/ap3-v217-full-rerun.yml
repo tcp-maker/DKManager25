@@ -1,11 +1,11 @@
-name: AP3 V2.17 – optional cover sustainability pilot (7 original cases)
+name: AP3 V2.17 – complete 120 original cases and controlled P10
 on:
   push:
-    branches: [ci/ap3-v217-sustainable-cover-pilot-20261230]
+    branches: [ci/ap3-v217-full-rerun-20261230]
 permissions:
   contents: read
 concurrency:
-  group: ap3-v217-sustainable-cover-pilot
+  group: ap3-v217-fresh-full-frozen
   cancel-in-progress: false
 jobs:
   prepare:
@@ -18,7 +18,7 @@ jobs:
       - id: plan
         run: |
           cd "$RUNNER_TEMP/frozen"
-          node --input-type=module -e 'import {frozenJobs} from "./scripts/ap3-final-test-contract-draft.mjs"; console.log("matrix="+JSON.stringify({include:frozenJobs.filter(j=>["economy-d1-balanced-ap3-material-v1-a-s20-legacy", "stadium-d0-balanced-ap3-material-v1-a-s20-hold", "stadium-d0-balanced-ap3-material-v1-b-s20-hold", "stadium-d1-balanced-ap3-material-v1-a-s20-adapt", "stadium-d1-balanced-ap3-material-v1-a-s20-expand", "stadium-d1-balanced-ap3-material-v1-a-s20-hold", "stadium-d2-balanced-ap3-material-v1-c-s20-hold"].includes(j.id))}));' >> "$GITHUB_OUTPUT"
+          node --input-type=module -e 'import {frozenJobs} from "./scripts/ap3-final-test-contract-draft.mjs"; console.log("matrix="+JSON.stringify({include:frozenJobs}));' >> "$GITHUB_OUTPUT"
   scenario:
     needs: prepare
     name: ${{ matrix.id }}
@@ -45,7 +45,7 @@ jobs:
           SEED: ${{ matrix.seed }}
           HORIZON: ${{ matrix.seasons }}
           POLICY: ${{ matrix.policy }}
-        run: bash ci/scenario.sh "$RUNNER_TEMP/frozen" "$RUNNER_TEMP/evidence" "$RUNNER_TEMP/summary" "$GROUP" "$DIVISION" "$STRATEGY" "$SEED" "$HORIZON" "$POLICY"
+        run: bash ci/full-scenario.sh "$RUNNER_TEMP/frozen" "$RUNNER_TEMP/evidence" "$RUNNER_TEMP/summary" "$GROUP" "$DIVISION" "$STRATEGY" "$SEED" "$HORIZON" "$POLICY"
       - name: Preserve raw evidence, including failures
         if: always()
         uses: actions/upload-artifact@v4
@@ -80,5 +80,48 @@ jobs:
         with:
           name: controls
           path: ${{ runner.temp }}/controls
+          if-no-files-found: warn
+          retention-days: 30
+  aggregate:
+    needs: [prepare, scenario, controls]
+    if: ${{ always() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - run: bash ci/restore.sh "$RUNNER_TEMP/frozen"
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: summary-*
+          path: ${{ runner.temp }}/downloaded
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: controls
+          path: ${{ runner.temp }}/downloaded/controls
+      - name: Consolidate all original and new controlled evidence
+        run: |
+          set +e
+          out="$RUNNER_TEMP/aggregate"
+          python3 ci/consolidate.py "$RUNNER_TEMP/frozen" "$RUNNER_TEMP/downloaded" "$out"
+          rc=$?
+          cd "$RUNNER_TEMP/frozen"
+          for group in economy stadium H5; do
+            node scripts/ap3-matrix-evidence-v2.12-zero-equity.mjs aggregate "$out/direct-reports" "$out/$group.json" "$group" || rc=1
+          done
+          node scripts/ap3-matrix-evidence-v2.12-zero-equity.mjs matched-stadium "$out/direct-reports" "$out/matched-stadium.json" || rc=1
+          # Preserve the original natural aggregate even if the exact shortage is absent.
+          node scripts/ap3-p10-evidence-v2.mjs aggregate "$out/direct-reports" "$out/P10-natural.json"
+          python3 "$GITHUB_WORKSPACE/ci/extended-p10.py" "$out" || rc=1
+          exit "$rc"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aggregate-ap3-v217
+          path: ${{ runner.temp }}/aggregate
           if-no-files-found: warn
           retention-days: 30
