@@ -600,3 +600,10 @@ Samtidige økonomi- og stadionserier er nu samlet i ét løbende register med u�
 FC København, d0 balanced seed a, samme frosne V2.14 og tre faktisk gennemførte stadionpolitikker: hold: 3.000 pladser, 35.180.800 kontant, B2 3,26595 FAIL; expand: 8.500 pladser, 53.582.200 kontant, B2 2,85650 PASS; adapt: 8.500 pladser, 52.871.800 kontant, B2 2,81863 PASS. Alle med 0 gæld, 9.890 fans ved S20, B1 PASS. Hold resulterer i højere reserve i årsudgiftsmultipler trods lavere nominelt kontantbeløb; denominator sidste års ordinære udgifter varierer med stadionpolitik. Dette er matched observation, ikke isoleret kausal investeringsberegning. Ingen ændring til hold-strategi eller B2-tærskel anbefales alene på dette resultat.
 
 Tre yderligere økonomi 20-sæsonsscenarier direkte PASS (d0/d1 aggressive a, d1 cautious b), fire nye PASS i økonomiseriens første del. Aktuel samlet 86/120 (35 direkte, 51 godkendte broer), 3 materielle FAIL, 6 pågår, 25 afventer ved registerøjeblikket. Økonomi 24/36; stadion 14/36. 13.772 direkte råuger; samlet register SHA256 `f70c766650ed9a89c3bfd62f690cc076d6f909f298f917acbd14e1e9ff489af5`. Samlet AP3 fortsat STOP for integration.
+
+
+### Procesbeslutning – gennemfør før afvigelsesbehandling
+
+Brugeren: "Ja, nu gennemfører vi testen og kigger på afvigelser efterfølgende" og "Enig". Gennemfør de to allerede igangsatte, frosne delserier uden afbrydelse pga. enkelte materielle afvigelser. Registrér original PASS/FAIL og rådata; ingen yderligere afvigelsesdiagnose, nye testspor, produkt- eller kriterieændringer undervejs. Efter testserierne: samlet rådatavalidering, samlet afvigelses-/rodårsagsanalyse, nødvendig afhjælpning/målrettet gentest og særskilt samlet AP3-accept. STOP er fortsat gældende for main og frigivelse.
+
+Første seks af 14 nye økonomiscenarier direkte PASS. 88/120 (37 direkte, 51 godkendte broer); økonomi 26/36, stadion 14/36, H5 36/36, P10 12/12. 3 FAIL, 8 pågår, 21 afventer. 14.652 direkte råuger; samlet register SHA256 `bba6fe0f57189b37a31b7f5378a64f5e77e9febecc146f21b2edd4b8ce90559c`.
