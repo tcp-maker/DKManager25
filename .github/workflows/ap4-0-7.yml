@@ -1,0 +1,329 @@
+name: AP4.0.7 V217 robust career verification
+
+on:
+  push:
+    branches:
+      - test/ap4-0-5-v217-diagnostic
+    paths:
+      - '.github/workflows/ap4-0-7.yml'
+      - '.github/ap4-007/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ap4-0-7-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  career:
+    name: AP4.0.7 / ${{ matrix.arm }} / index ${{ matrix.index }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        include:
+          - arm: 'R1'
+            index: 0
+          - arm: 'R1+A4.2'
+            index: 0
+          - arm: 'R1'
+            index: 1
+          - arm: 'R1+A4.2'
+            index: 1
+          - arm: 'R1'
+            index: 2
+          - arm: 'R1+A4.2'
+            index: 2
+          - arm: 'R1'
+            index: 3
+          - arm: 'R1+A4.2'
+            index: 3
+          - arm: 'R1'
+            index: 4
+          - arm: 'R1+A4.2'
+            index: 4
+          - arm: 'R1+A4.2'
+            index: 5
+          - arm: 'R1'
+            index: 6
+          - arm: 'R1+A4.2'
+            index: 6
+          - arm: 'R1'
+            index: 7
+          - arm: 'R1+A4.2'
+            index: 7
+          - arm: 'R1'
+            index: 8
+          - arm: 'R1+A4.2'
+            index: 8
+          - arm: 'R1'
+            index: 9
+          - arm: 'R1+A4.2'
+            index: 9
+          - arm: 'R1+A4.2'
+            index: 10
+          - arm: 'R1'
+            index: 11
+          - arm: 'R1+A4.2'
+            index: 11
+          - arm: 'R1'
+            index: 12
+          - arm: 'R1+A4.2'
+            index: 12
+          - arm: 'R1'
+            index: 13
+          - arm: 'R1+A4.2'
+            index: 13
+          - arm: 'R1'
+            index: 14
+          - arm: 'R1+A4.2'
+            index: 14
+          - arm: 'R1'
+            index: 15
+          - arm: 'R1+A4.2'
+            index: 15
+          - arm: 'R1'
+            index: 16
+          - arm: 'R1+A4.2'
+            index: 16
+          - arm: 'R1'
+            index: 17
+          - arm: 'R1+A4.2'
+            index: 17
+          - arm: 'R1'
+            index: 18
+          - arm: 'R1+A4.2'
+            index: 18
+          - arm: 'R1'
+            index: 19
+          - arm: 'R1+A4.2'
+            index: 19
+          - arm: 'R1'
+            index: 20
+          - arm: 'R1+A4.2'
+            index: 20
+          - arm: 'R1'
+            index: 21
+          - arm: 'R1+A4.2'
+            index: 21
+          - arm: 'R1'
+            index: 22
+          - arm: 'R1+A4.2'
+            index: 22
+          - arm: 'R1'
+            index: 23
+          - arm: 'R1+A4.2'
+            index: 23
+          - arm: 'R1'
+            index: 24
+          - arm: 'R1+A4.2'
+            index: 24
+          - arm: 'R1+A4.2'
+            index: 25
+          - arm: 'R1'
+            index: 26
+          - arm: 'R1+A4.2'
+            index: 26
+          - arm: 'R1'
+            index: 27
+          - arm: 'R1+A4.2'
+            index: 27
+          - arm: 'R1'
+            index: 28
+          - arm: 'R1+A4.2'
+            index: 28
+          - arm: 'R1'
+            index: 29
+          - arm: 'R1+A4.2'
+            index: 29
+          - arm: 'R1'
+            index: 30
+          - arm: 'R1+A4.2'
+            index: 30
+          - arm: 'R1'
+            index: 31
+          - arm: 'R1+A4.2'
+            index: 31
+          - arm: 'R1'
+            index: 32
+          - arm: 'R1+A4.2'
+            index: 32
+          - arm: 'R1'
+            index: 33
+          - arm: 'R1+A4.2'
+            index: 33
+          - arm: 'R1'
+            index: 34
+          - arm: 'R1+A4.2'
+            index: 34
+          - arm: 'R1'
+            index: 35
+          - arm: 'R1+A4.2'
+            index: 35
+          - arm: 'R1'
+            index: 36
+          - arm: 'R1+A4.2'
+            index: 36
+          - arm: 'R1'
+            index: 37
+          - arm: 'R1+A4.2'
+            index: 37
+          - arm: 'R1'
+            index: 38
+          - arm: 'R1+A4.2'
+            index: 38
+          - arm: 'R1'
+            index: 39
+          - arm: 'R1+A4.2'
+            index: 39
+          - arm: 'R1+A4.2'
+            index: 40
+          - arm: 'R1'
+            index: 41
+          - arm: 'R1+A4.2'
+            index: 41
+          - arm: 'R1'
+            index: 42
+          - arm: 'R1+A4.2'
+            index: 42
+          - arm: 'R1'
+            index: 43
+          - arm: 'R1+A4.2'
+            index: 43
+          - arm: 'R1'
+            index: 44
+          - arm: 'R1+A4.2'
+            index: 44
+          - arm: 'R1'
+            index: 45
+          - arm: 'R1+A4.2'
+            index: 45
+          - arm: 'R1'
+            index: 46
+          - arm: 'R1+A4.2'
+            index: 46
+          - arm: 'R1'
+            index: 47
+          - arm: 'R1+A4.2'
+            index: 47
+          - arm: 'R1'
+            index: 48
+          - arm: 'R1+A4.2'
+            index: 48
+          - arm: 'R1'
+            index: 49
+          - arm: 'R1+A4.2'
+            index: 49
+          - arm: 'R1'
+            index: 50
+          - arm: 'R1+A4.2'
+            index: 50
+          - arm: 'R1'
+            index: 51
+          - arm: 'R1+A4.2'
+            index: 51
+          - arm: 'R1'
+            index: 52
+          - arm: 'R1+A4.2'
+            index: 52
+          - arm: 'R1'
+            index: 53
+          - arm: 'R1+A4.2'
+            index: 53
+          - arm: 'R1'
+            index: 54
+          - arm: 'R1+A4.2'
+            index: 54
+          - arm: 'R1+A4.2'
+            index: 55
+          - arm: 'R1'
+            index: 56
+          - arm: 'R1+A4.2'
+            index: 56
+          - arm: 'R1'
+            index: 57
+          - arm: 'R1+A4.2'
+            index: 57
+          - arm: 'R1'
+            index: 58
+          - arm: 'R1+A4.2'
+            index: 58
+          - arm: 'R1'
+            index: 59
+          - arm: 'R1+A4.2'
+            index: 59
+    env:
+      AP4_ARM: ${{ matrix.arm }}
+      AP2_CAREER_INDEX: ${{ matrix.index }}
+      AP2_RAW_DIR: ap4-raw
+      V217_SHA: daf27e9c8a0c0c3bb7ef997d755459f8e27f6e45
+      V217_TREE: 2e6d140b5ba0b5180118f806f532b259303af318
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify isolation and frozen source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse "$V217_SHA^{tree}")" = "$V217_TREE"
+          expected="$(printf '%s\n' .github/ap4-diagnostic/README.md .github/ap4-diagnostic/loader.mjs .github/workflows/ap4-0-5.yml .github/ap4-006/README.md .github/ap4-006/loader.mjs .github/workflows/ap4-0-6.yml .github/ap4-007/README.md .github/ap4-007/loader.mjs .github/workflows/ap4-0-7.yml vercel.json | sort)"
+          actual="$(git diff --name-only "$V217_SHA" HEAD | sort)"
+          test "$actual" = "$expected"
+          test "$(git diff --diff-filter=AM --name-only "$V217_SHA" HEAD | sort)" = "$expected"
+          git diff --exit-code "$V217_SHA" HEAD -- src package.json package-lock.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+      - name: Install exact V217 dependencies
+        run: npm ci
+      - name: Run isolated 20-season experiment
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$AP2_RAW_DIR"
+          printf 'arm=%s\nindex=%s\nbase_sha=%s\nbase_tree=%s\nworkflow_sha=%s\nrun_id=%s\nrun_attempt=%s\nnode=%s\n' "$AP4_ARM" "$AP2_CAREER_INDEX" "$V217_SHA" "$V217_TREE" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$(node --version)" > "$AP2_RAW_DIR/provenance.txt"
+          node --import ./.github/ap4-007/loader.mjs --test src/data/ap2CareerMatrix.test.ts 2>&1 | tee "$AP2_RAW_DIR/test.log"
+      - name: Validate terminal record and source integrity
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$AP2_RAW_DIR"
+          git diff --exit-code HEAD -- src package.json package-lock.json
+          python3 - <<'PY'
+          import json, os, pathlib
+          p=pathlib.Path(os.environ['AP2_RAW_DIR'])
+          i=int(os.environ['AP2_CAREER_INDEX'])
+          s=json.loads((p/f'career-{i}-summary.json').read_text())
+          records=[json.loads(line) for line in (p/f'career-{i}.jsonl').read_text().splitlines()]
+          weeks=[r for r in records if r['type']=='week']
+          assert s['index']==i and s['seed']==[101,202,303,404,505][i%5]
+          assert s['status']=='PASS' and len(weeks)==s['weeks']
+          assert s['terminal'] in ('completed','bankruptcy')
+          if s['terminal']=='completed':
+              assert s['weeks']==440
+              assert len([r for r in weeks if r['key'].endswith('-22')])==20
+          assert (p/f'career-{i}-initial.json').is_file()
+          assert (p/f'career-{i}-final.json').is_file()
+          print('Validated terminal record:',s)
+          PY
+      - name: Hash all raw records
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p "$AP2_RAW_DIR"
+          cd "$AP2_RAW_DIR"
+          find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap4-0-7-${{ matrix.arm }}-index-${{ matrix.index }}
+          path: ap4-raw/
+          if-no-files-found: error
+          retention-days: 30
