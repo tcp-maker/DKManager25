@@ -566,3 +566,18 @@ Alle syv stadion expand-scenarier afsluttet, 3.080/3.080 råuger, 6 direkte PASS
 ## AP3 – brugerens godkendelse af seks aktuelle økonomibroer (2026-12-30)
 
 Brugerens "Ok" accepterer foranstående særskilte anbefaling for seks stadionevidensbroer (d0 c; d1 c; d2 a/c; d3 a/c, balanced S20 expand → legacy) i `current-policy-bridge-review.json` SHA256 `2f74270255d021eb1b23c9ec0cdf5080f57f289cf95ecdfc88b4fa12e6cc5981`, register SHA256 `c493b1875debb294c8a91ef0fe11c4e91d8903dd76784394878d48d38c687622`. 2.640 genkontrollerede råuger; fuld råidentitet, samme V2.14 og streng kildevalidering bevares. Godkendelsen omfatter ikke d1 seed a (B2-S20 FAIL) eller samlet AP3. Efter accept 82/120 individuelt dokumenteret (31 direkte + 51 godkendte broer); økonomi 20/36, stadion 14/36, H5 36/36, P10 12/12. 3 FAIL, 6 økonomi pågår, 29 afventer inkl. kø. Main uændret, AP3 samlet STOP.
+
+
+### Tre konkretiserede materielle balanceafvigelser – afventer endelig disposition
+
+Brugeren beder om konkretisering og eventuel senere afhjælpning før AP3-helhedsaccept. Alle 3 har teknisk PASS, 440/440 uger, 0 negative kasseuger, 0 gæld ved afslutning, fuld naturlig XI-dækning og verificerede save commits. Originale FAIL fastholdes.
+
+| ID / klub | Krav | Faktisk | Økonomisk forklaring |
+|---|---|---|---|
+| economy-d2-cautious-a / Næstved BK | B1-S5 max 0,15 | 0,15485285216509348 (0,485 procentpoint over) | Normaliseret (I−E)/(I+E); I 42.357.000, E 30.997.800; B1 S10/S15/S20 = 0,09358/0,07912/0,05599 og B2 alle PASS. Midlertidigt højt overskud, retter sig allerede over tid. |
+| stadium-d0-balanced-a-hold / FC København | B2-S20 max 3 | 3,2659487560341627 | 35.180.800 kontant / 10.772.000 sidste års ordinære udgifter; 2.864.800 over reservegrænse. Hold-policy betyder forsætligt ingen udvidelse. B1 alle PASS. |
+| stadium-d1-balanced-a-expand / AaB | B2-S20 max 3 | 3,144277585498915 | 64.320.600 kontant / 20.456.400 sidste års ordinære udgifter; 2.951.400 over reservegrænse. Voksende billet-/sponsorindtægt, faldende lønandel. B1 alle PASS. |
+
+Næste faglige beslutning: adskil sund opsparing og langsigtet strategisk adfærd fra systematisk underinvestering/spilubalance. Sammenhold med øvrige matchende politikker og divisioner; ændr ikke globale satser, testgrænser eller tving kunstig brug af likviditet for enkeltstående udfald. Ved konstateret reel ubalance foreslås afgrænset manager-/produktrettelse med nødvendige målrettede gentests; ellers kræves særskilt dokumenteret dispositionsgodkendelse. Ingen automatisk PASS eller samlet godkendelse.
+
+Arkiv af afsluttet femte delserie inkl. afsluttende individkontroller og seks godkendte broer: `DKManager25_AP3_V214_stadion_expand_afsluttet_2026-12-30.zip`, Library `libfile_1db6720d0ec08191958abaf4470cc8cb`, SHA256 `71f74e53ea7a875fb6dc5241335d863191310988ced943048fd1f2fcc20e8b01`, 14.119.339 bytes (232.297.553 råbytes, 162 arkivelementer). ZIP test bestået. Ingen tidligere råsimulationer duplikeret. Samlet register i aktive sjette serie SHA256 `a200d588c249a90048ecffc30e9fd9d97345fd60ac90e3f5991df3a05a4f63c8`: 82/120, 3 afvigelser, 6 pågår, 29 afventer. Main uændret.
