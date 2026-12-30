@@ -1,0 +1,111 @@
+name: AP3 V2.16 – P10 unchanged and AP2 regression matrix
+on:
+  push:
+    branches: [ci/ap3-v216-p10-ap2-20261230]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ci/restore.sh "$RUNNER_TEMP/frozen"
+      - id: plan
+        run: |
+          cd "$RUNNER_TEMP/frozen"
+          node --input-type=module -e 'import {frozenJobs} from "./scripts/ap3-final-test-contract-draft.mjs"; console.log("matrix="+JSON.stringify({include:frozenJobs.filter(j=>j.group==="P10")}));' >> "$GITHUB_OUTPUT"
+  p10:
+    needs: prepare
+    name: ${{ matrix.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - run: |
+          bash ci/restore.sh "$RUNNER_TEMP/frozen"
+          npm ci --prefix "$RUNNER_TEMP/frozen"
+          npm ci --prefix ci/tooling
+      - run: bash ci/scenario.sh "$RUNNER_TEMP/frozen" "$RUNNER_TEMP/evidence" "$RUNNER_TEMP/summary" "${{ matrix.group }}" "${{ matrix.division }}" "${{ matrix.strategy }}" "${{ matrix.seed }}" "${{ matrix.seasons }}" "${{ matrix.policy }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raw-${{ matrix.id }}
+          path: ${{ runner.temp }}/evidence
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: summary-${{ matrix.id }}
+          path: ${{ runner.temp }}/summary
+          retention-days: 30
+  ap2:
+    name: AP2 career batch ${{ matrix.batch }} (5 indices)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        batch: [0,1,2,3,4,5,6,7,8,9,10,11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - run: |
+          bash ci/restore.sh "$RUNNER_TEMP/frozen"
+          npm ci --prefix "$RUNNER_TEMP/frozen"
+          npm ci --prefix ci/tooling
+      - run: bash ci/ap2-matrix.sh "$RUNNER_TEMP/frozen" "$RUNNER_TEMP/evidence" "${{ matrix.batch }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap2-batch-${{ matrix.batch }}
+          path: ${{ runner.temp }}/evidence
+          retention-days: 30
+  p10-aggregate:
+    needs: [prepare,p10]
+    if: ${{ always() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - run: bash ci/restore.sh "$RUNNER_TEMP/frozen"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: summary-P10-*
+          path: ${{ runner.temp }}/reports
+          merge-multiple: true
+      - run: node "$RUNNER_TEMP/frozen/scripts/ap3-p10-evidence-v2.mjs" aggregate "$RUNNER_TEMP/reports" "$RUNNER_TEMP/P10.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: P10-aggregate
+          path: ${{ runner.temp }}/P10.json
+  ap2-aggregate:
+    needs: ap2
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ap2-batch-*
+          path: ${{ runner.temp }}/ap2
+      - run: python ci/aggregate-ap2.py "$RUNNER_TEMP/ap2" "$RUNNER_TEMP/AP2.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: AP2-aggregate
+          path: ${{ runner.temp }}/AP2.json
