@@ -1,0 +1,100 @@
+name: AP4.0.6 V217 candidate diagnosis
+
+on:
+  push:
+    branches:
+      - test/ap4-0-5-v217-diagnostic
+    paths:
+      - '.github/workflows/ap4-0-6.yml'
+      - '.github/ap4-006/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ap4-0-6-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  career:
+    name: AP4.0.6 / ${{ matrix.arm }} / index ${{ matrix.index }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        arm: ['R1', 'L1', 'RL1']
+        index: [55, 10, 25, 40, 5]
+    env:
+      AP4_ARM: ${{ matrix.arm }}
+      AP2_CAREER_INDEX: ${{ matrix.index }}
+      AP2_RAW_DIR: ap4-raw
+      V217_SHA: daf27e9c8a0c0c3bb7ef997d755459f8e27f6e45
+      V217_TREE: 2e6d140b5ba0b5180118f806f532b259303af318
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify isolation and frozen source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse "$V217_SHA^{tree}")" = "$V217_TREE"
+          expected="$(printf '%s\n' .github/ap4-diagnostic/README.md .github/ap4-diagnostic/loader.mjs .github/workflows/ap4-0-5.yml .github/ap4-006/README.md .github/ap4-006/loader.mjs .github/workflows/ap4-0-6.yml vercel.json | sort)"
+          actual="$(git diff --name-only "$V217_SHA" HEAD | sort)"
+          test "$actual" = "$expected"
+          test "$(git diff --diff-filter=AM --name-only "$V217_SHA" HEAD | sort)" = "$expected"
+          git diff --exit-code "$V217_SHA" HEAD -- src package.json package-lock.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+      - name: Install exact V217 dependencies
+        run: npm ci
+      - name: Run isolated 20-season experiment
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$AP2_RAW_DIR"
+          printf 'arm=%s\nindex=%s\nbase_sha=%s\nbase_tree=%s\nworkflow_sha=%s\nrun_id=%s\nrun_attempt=%s\nnode=%s\n' "$AP4_ARM" "$AP2_CAREER_INDEX" "$V217_SHA" "$V217_TREE" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$(node --version)" > "$AP2_RAW_DIR/provenance.txt"
+          node --import ./.github/ap4-006/loader.mjs --test src/data/ap2CareerMatrix.test.ts 2>&1 | tee "$AP2_RAW_DIR/test.log"
+      - name: Validate terminal record and source integrity
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$AP2_RAW_DIR"
+          git diff --exit-code HEAD -- src package.json package-lock.json
+          python3 - <<'PY'
+          import json, os, pathlib
+          p=pathlib.Path(os.environ['AP2_RAW_DIR'])
+          i=int(os.environ['AP2_CAREER_INDEX'])
+          s=json.loads((p/f'career-{i}-summary.json').read_text())
+          records=[json.loads(line) for line in (p/f'career-{i}.jsonl').read_text().splitlines()]
+          weeks=[r for r in records if r['type']=='week']
+          assert s['index']==i and s['seed']==101
+          assert s['status']=='PASS' and len(weeks)==s['weeks']
+          assert s['terminal'] in ('completed','bankruptcy')
+          if s['terminal']=='completed':
+              assert s['weeks']==440
+              assert len([r for r in weeks if r['key'].endswith('-22')])==20
+          assert (p/f'career-{i}-initial.json').is_file()
+          assert (p/f'career-{i}-final.json').is_file()
+          print('Validated terminal record:',s)
+          PY
+      - name: Hash all raw records
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p "$AP2_RAW_DIR"
+          cd "$AP2_RAW_DIR"
+          find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap4-0-6-${{ matrix.arm }}-index-${{ matrix.index }}
+          path: ap4-raw/
+          if-no-files-found: error
+          retention-days: 30
