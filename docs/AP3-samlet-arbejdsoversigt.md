@@ -586,3 +586,10 @@ Arkiv af afsluttet femte delserie inkl. afsluttende individkontroller og seks go
 ### Syvende delserie – sidste 20 stadionjobs
 
 Alle 20 endnu udestående hold/adapt-stadionscenarier fra den låste matrix er planlagt og kørsler startet på uændret V2.14. Først d1 seed a hold/adapt for at sammenholde med expand-B2-afvigelsen. 8.800 planlagte råuger; to samtidige jobs mens sjette økonomiserie kører, derefter op til otte inden for eksisterende samtidighedsramme. `batch-plan.json` SHA256 `290cca30a05e14d51b64bbdd3d1af243707a8ecebaf5d7eeaaecc78fbea9e8f6`. 14 økonomiscenarier og 20 stadionjobs er nu planlagt/kørende af de 35 udestående; kun det matchende d1 balanced seed a economy legacy afventer særskilt dispositionsbeslutning (expand-kilden FAIL). Aktuel status 82/120, 3 oprindelige materielle FAIL, 8 pågår, 27 afventer inkl. kø. Ingen ekstra testmatrix eller ændrede satser. Samlet AP3-accept fortsat STOP.
+
+
+### Første sjette-delserie-resultat – B1 seed-sammenligning
+
+Næstved, d2 cautious seed b, S20: direkte PASS, 440 råuger. B1-S5 = 0,14129 (mod seed a 0,15485 og max 0,15); B1 S10/S15/S20 = 0,08218/0,07437/0,04653; alle B2 PASS, nul negative kasseuger, gæld nul. Samme klub, strategi og kontrakt, forskelligt seed. Foreløbig evidens for seedfølsom, ikke universel B1-afvigelse; seed a's originale FAIL fastholdes, seed c afventer; ikke en begrundelse for ændrede tærskler.
+
+Samtidige økonomi- og stadionserier er nu samlet i ét løbende register med uændret direkte/bridge-adskillelse. 83/120 bestået (32 direkte + 51 godkendte broer), 3 materielle FAIL, 7 pågår, 27 afventer. 12.452 direkte råuger. Samlet register SHA256 `8b7c86fa817f182c4c9db1e72594cb894871fe71c3321f235fecff232d902cde`. Ingen samlet AP3-accept endnu.
