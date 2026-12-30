@@ -7,7 +7,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$evidence" "$summary"
 cd "$source_dir"
 rev="$(git rev-parse HEAD)"
-test "$rev" = 4f9bb6c6c1091e80c5c1de0456bff04afad27d73
+test "$rev" = 31b555cb129a1d9bf08a101dbabd60ce88d995a9
 test -z "$(git status --porcelain --untracked-files=no)"
 loader="$root/ci/tooling/node_modules/tsx/dist/loader.mjs"
 unset AP3_DIAGNOSTIC_REASON AP3_REFERENCE_SCENARIO_ID
