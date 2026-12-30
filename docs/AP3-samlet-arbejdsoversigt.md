@@ -536,3 +536,12 @@ Brugerens "Godkend" accepterer anbefalingen om samtlige ti konkret vurderede H5 
 74/120 individuelt dokumenteret (29 direkte PASS, 45 godkendte broer); H5 36/36, P10 12/12, økonomi 14/36, stadion 12/36. 3 materielle FAIL (herunder 2 tidligere vurderede observationer), 2 pågår, 41 afventer. 11.132 direkte råuger; `progress-register.json` (femte delserie) SHA256 `4858f44caa9f8a42f5e40f660aecd97a08e856000788aa9296a7f5b78356853f`. Fire af syv nye stadion expand-scenarier direkte PASS, ét materielt FAIL, to pågår.
 
 Ny B2-S20-afvigelse: 1. divisions balanced seed a sluttede med 64.320.600 kr. kontant og 0 gæld; reserve 3,1443 gange sidste fulde sæsons ordinære udgifter, 4,81 % over maksimum 3. B1 alle fire tidspunkter PASS, B3 nul negative uger, 494/494 fulde XI-kickoffs, 1.611/1.611 gemninger verificeret, ingen kvotefejl. Reserveudvikling S5/S10/S15/S20 = 0,812/1,372/2,033/3,144. Afgørende observeret mekanisme: stigende billet-/sponsorindtægt, lønandel faldende over vinduerne 47,4% → 19,8%; positiv akkumulering uden gæld, ikke fejl i regnskab eller insolvens. Dette er foreløbig faglig diagnose, ikke ændring af tærskel eller endelig disposition. B2-S20 forbliver oprindeligt FAIL; matched økonomi-mål ikke godkendt. Main uændret.
+
+
+### AP3 – mål og næste afgrænsede økonomiserie
+
+Brugeren fastholder **samlet isoleret AP3-godkendelse** som hovedmål, ikke numerisk testfremdrift alene. Før samlet beslutning kræves individuel dokumentation af samtlige kontraktjobs, faglig/formel afklaring af hver materiel afvigelse, samlede evalueringskrav inkl. matched stadion- og øvrige aggregater, og integreret isoleret AP3-helhedsvurdering. Ingen ny hovedintegration før særskilt accept og efterfølgende AP0:3-gate.
+
+Fjerde/femte overlap: fire direkte stadion expand PASS er individuelt genvalideret til matchende økonomi legacy-mål (1.760 råuger, fulde krav og streng lagring); ét B2-S20 FAIL udelukket fra PASS-bro, to kilder afventer. `current-policy-bridge-review.json` SHA256 `978768ae2073abead7e7ac8d59b71812cb5c8fb4802ec8cc4331312ec27da642`. Forslagene medregnes først efter samlet særskilt accept.
+
+Sjette delserie: 14 udestående cautious/aggressive økonomiscenarier, der ikke har stadium expand-counterpart, er startet (6 parallelt, 8 i kø; 6.160 planlagte uger). `batch-plan.json` SHA256 `1d489f92423cad4fc097ac1a8ec4f91ad4a71cd890028fd76c53e122feecad7e`. Samme frosne produkt og testkontrakt. Aktuel status 74/120 individuelt dokumenteret, 3 oprindelige materielle FAIL, 8 pågår, 35 afventer inkl. kø. Ingen nye broer medregnet. Main uændret.
