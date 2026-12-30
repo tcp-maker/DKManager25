@@ -1,8 +1,9 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createNewClubGameState, GameProvider, loadGameState, purchasePlayer, useGame, type GameState } from '../context/GameContext';
+import { createNewClubGameState, GameProvider, getUpcomingCupFixture, loadGameState, purchasePlayer, useGame, type GameState } from '../context/GameContext';
 import { LEAGUES, getSeasonFixtures } from './leagues';
 import { getTeamSquad, selectMatchSquad } from './players';
 import { calculatePeriodSummary, calculateBoardStatus, createEconomyTransaction } from '../lib/economy';
@@ -22,7 +23,7 @@ const capture=(state:GameState)=>{
 };
 const withStorage=(callback:()=>void)=>{
   const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage');let saved:string|null=null;
-  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>saved,setItem:(_key:string,value:string)=>{saved=value;},removeItem:()=>{saved=null;}}});
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:createKeyedTestStorage(() => saved, value => { saved = value; })});
   try{callback();}finally{if(old)Object.defineProperty(globalThis,'localStorage',old);else Reflect.deleteProperty(globalThis,'localStorage');}
 };
 const club=LEAGUES[0].teams[0];
@@ -88,7 +89,11 @@ it('charges a single combined fee each actual week, including cup weeks, with no
     const actions=capture(state);
     actions.recordMatchResult(fixture,1,1);
     const played=loadGameState()!;
+    const cupFixture=getUpcomingCupFixture(played);
     playRequiredCupMatch(actions,played);
+    const cupHome=Boolean(cupFixture?.isHome);
+    const preSettlement=loadGameState()!;
+    const expectedCupOperations=cupHome?120*Math.max(0,Math.min(preSettlement.fanCount,preSettlement.stadiumCapacity)-500):0;
     const forecast=getWeekForecast(loadGameState()!);
     const key=`1-${fixture.week}`;
     assert.equal(actions.handleNextWeek(key),fixture.isHome?forecast.ticketRevenue:0);
@@ -101,6 +106,10 @@ it('charges a single combined fee each actual week, including cup weeks, with no
     assert.equal(maintenance[0].type,'expense');
     assert.match(maintenance[0].description,/træningsanlæg 12[.]000 kr[.], medicinsk anlæg 8[.]000 kr/);
     assert.equal(period.find(t=>t.category==='operations')?.amount,forecast.operationsCost);
+    const cupCosts=period.filter(t=>t.category==='cup_operations');
+    assert.equal(cupCosts.length,Number(cupHome));
+    assert.ok(cupCosts.every(t=>t.type==='expense'));
+    assert.equal(cupCosts.reduce((n,t)=>n+t.amount,0),expectedCupOperations);
     assert.equal(state.budget,cash+forecast.net);
     assert.equal(state.budget,forecast.cashAfterSettlement);
     assert.deepEqual(state.economy.lastWeekSummary,calculatePeriodSummary(period,1,fixture.week));
@@ -112,7 +121,7 @@ it('charges a single combined fee each actual week, including cup weeks, with no
   assert.equal(state.economy.transactions.filter(t=>t.category==='facility_maintenance').length,22);
   assert.equal(state.economy.transactions.filter(t=>t.category==='facility_maintenance').reduce((n,t)=>n+t.amount,0),440000);
   const completedCupMatches=state.cupSeasons[0].matches.filter(m=>m.isUserMatch);
-    assert.equal(state.economy.transactionSequence,11+99+22+completedCupMatches.length+completedCupMatches.filter(m=>m.homeTeamId===club.id).length);
+    assert.equal(state.economy.transactionSequence,11+99+22+completedCupMatches.length+2*completedCupMatches.filter(m=>m.homeTeamId===club.id).length);
 }));
 
 it('preserves legacy accounts and levels on reload and charges only the first still-unsettled week at its actual levels, alongside wages, academy, interest and principal',()=>withStorage(()=>{
@@ -216,8 +225,14 @@ it('includes maintenance in the exact bankruptcy threshold forecast and settleme
   const forecast=getWeekForecast(ready);
   assert.ok(forecast.net<0);
   const assets=forecast.squadValue+ready.economy.stadiumBookValue;
-  const closingCash=Math.floor(-assets/2)-assets;
-  const near=loadGameState({...ready,budget:closingCash-forecast.net})!;
+  const closingCash=-assets;
+  // Independently solve the opening balance including the new weekly overdraft interest.
+  const rate=0.20/22;
+  const candidate=Math.round((closingCash-forecast.net)/(1+rate));
+  const options=Array.from({length:7},(_,i)=>candidate+i-3);
+  const opening=options.find(c=>c+forecast.net-Math.round(Math.max(0,-c)*rate)===closingCash);
+  assert.notEqual(opening,undefined,'fixture must hit exact one-krone bankruptcy boundary');
+  const near=loadGameState({...ready,budget:opening!})!;
   assert.equal(near.economy.isBankrupt,false);
   const projected=getWeekForecast(near);
   assert.equal(projected.cashAfterSettlement,closingCash);

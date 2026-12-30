@@ -180,6 +180,7 @@ describe('club/squad presentation with an existing saved squad', () => {
       .map(([, heading]) => heading);
     assert.deepEqual(headings, [
       'Økonomi',
+      'Kassekredit',
       'Ugeprognose',
       'Ugeregnskab',
       'Finansiering',
@@ -236,7 +237,9 @@ describe('club/squad presentation with an existing saved squad', () => {
     const clubMarkup = renderSaved(ClubView);
     const stadiumMarkup = renderSaved(StadiumView);
     assert.match(clubMarkup, /Klubfaciliteter/);
-    assert.match(stadiumMarkup, /Stadion Udvidelse/);
+    assert.match(stadiumMarkup, /Stadionombygning/);
+    assert.match(stadiumMarkup, /Udbyg/);
+    assert.match(stadiumMarkup, /Reducér/);
     assert.doesNotMatch(stadiumMarkup, /Træningsanlæg|Medicinsk anlæg|Facilitets Standard/);
   });
 

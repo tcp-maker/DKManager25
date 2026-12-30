@@ -1,3 +1,5 @@
+import { allocateStartRoster, createCareerMarket, type StartMode } from '../lib/startChoice';
+import {bankCreditPosition, normalizeBankWarningHistory, updateBankWarningHistory} from '../lib/bankCredit';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   createInitialLeagueMembership,
@@ -23,7 +25,6 @@ import {
   canonicalizePlayerId,
   calculateSquadStrength,
   getCalibratedMatchPerformanceRating,
-  getBalancedOpponentStrength,
   getMatchPerformanceRating,
   getTeamSquad,
   getCurrentTeamSquad,
@@ -47,8 +48,12 @@ import {
   createDefaultEconomyState,
   createEconomyTransaction,
   getTransactionSequence,
-  STADIUM_UPGRADE_COST,
   STADIUM_UPGRADE_SEATS,
+  STADIUM_MIN_CAPACITY,
+  calculateStadiumChange,
+  calculateStadiumBookValueAfterChange,
+  getStartingStadiumCapacity,
+  type StadiumChangeDirection,
 } from '../lib/economy';
 import type { EconomyPeriodSummary, EconomyState, EconomyTransaction } from '../types/economy';
 import type { Player } from '../types/player';
@@ -73,7 +78,7 @@ import { changePlaybackSpeed, DEFAULT_MATCH_SPEED, getElapsedMatchMs, isMatchSpe
 import { ACADEMY_CYCLE_WEEKS, getCareerWeekIndex, isAcademyLevel, type AcademyLevel } from '../lib/academyRules';
 import { createAcademyState, normalizeAcademyState, getAcademySaleWeeksRemaining, settleAcademyWeek, retireAndRenewPlayers, type AcademyState } from '../lib/academy';
 import { developPlayerPool } from '../lib/playerDevelopment';
-import { projectAiSquad } from '../lib/aiSquadDevelopment';
+import { AI_MIN_SQUAD_SIZE, hasAiNaturalXI, projectAiSquad } from '../lib/aiSquadDevelopment';
 import type { MatchDevelopmentContext } from '../lib/developmentRules';
 import { loadStoredGameState, saveStoredGameState } from '../platform/storage';
 
@@ -126,14 +131,15 @@ interface GameContextType {
   storageError: string | null;
   saveStatus: 'saving' | 'saved' | 'error';
   lastSavedAt: string | null;
-  selectClub: (club: Club) => void;
-  restartCurrentClub: () => void;
+  selectClub: (club: Club, mode?: StartMode, expectedState?: GameState) => string | null;
+  restartCurrentClub: (mode?: StartMode, expectedState?: GameState) => string | null;
   addPlayer: (player: Player) => boolean;
   sellPlayer: (playerId: string) => boolean;
   updatePlayer: (playerId: string, updates: Partial<Player>) => void;
   setStartingLineup: (playerIds: string[]) => void;
   setFormation: (formation: Formation) => string | null;
   upgradeStadium: () => void;
+  changeStadium: (direction: StadiumChangeDirection, seats: number) => string | null;
   upgradeTrainingFacility: () => string | null;
   upgradeMedicalFacility: () => string | null;
   setCoachLevel: (level: number) => string | null;
@@ -157,6 +163,7 @@ const GameContext = createContext<GameContextType | undefined>(undefined);
 const VALID_TRANSACTION_CATEGORIES = new Set<EconomyTransaction['category']>([
   'ticket_sales',
   'cup_ticket_sales',
+  'cup_operations',
   'cup_prize',
   'sponsor',
   'media_income',
@@ -236,21 +243,23 @@ const STARTING_BUDGET_BY_LEAGUE: Record<string, number> = {
 export const getStartingBudget = (league: string): number =>
   STARTING_BUDGET_BY_LEAGUE[league] ?? DEFAULT_STARTING_BUDGET;
 
-export const createNewClubGameState = (club: Club): GameState => {
+export const createNewClubGameState = (club: Club, mode: StartMode = 'A'): GameState => {
   const resolvedClub = getTeamById(club.id) ?? club;
   const initialState = createInitialGameState();
-  return reconcileGameState({
+  const opening: GameState = {
     ...initialState,
     selectedClub: resolvedClub,
     cupSeasons: [createCupSeason(1,initialState.leagueMembership)],
     budget: getStartingBudget(resolvedClub.league),
     squad: { clubId: resolvedClub.id, players: {} },
-    transferMarket: {
+    transferMarket: createCareerMarket({
       ...initialState.transferMarket,
       ...getTeamSquadRecord(resolvedClub),
-    },
-    economy: createDefaultEconomyState(resolvedClub, initialState.stadiumCapacity),
-  });
+    }),
+    stadiumCapacity: getStartingStadiumCapacity(resolvedClub.league),
+    economy: createDefaultEconomyState(resolvedClub, getStartingStadiumCapacity(resolvedClub.league)),
+  };
+  return reconcileGameState(mode === 'B' ? allocateStartRoster(opening) : opening);
 };
 
 export const getCurrentFixture = (state: GameState) =>
@@ -430,13 +439,12 @@ const normalizeTransactions = (transactions: unknown): EconomyTransaction[] => {
 
 const reconcileGameState = (state: GameState): GameState => {
   const journal = compactEconomyJournal(state.economy);
-  // The floor uses historical construction cost, not the current purchase price.
-  const stadiumBookValue = Math.max(
-    state.economy.stadiumBookValue,
-    calculateStadiumBookValue(state.selectedClub, state.stadiumCapacity),
-  );
+  // Legacy saves receive a fallback valuation in normalizeEconomyState.
+  // Never reapply a construction-value floor here: a stadium reduction must
+  // retain its proportional non-cash write-down after reconciliation and reload.
+  const stadiumBookValue = state.economy.stadiumBookValue;
   const repayment = getRepaymentPlan(state.economy);
-  const { equity, solvency, interestRate: weeklyInterestRate, averageWeekIncome: projectedIncome, averageWeekNet, averageTicketRevenue, totalWageBill } =
+  const { equity, solvency, bankCredit, interestRate: weeklyInterestRate, averageWeekIncome: projectedIncome, averageWeekNet, averageTicketRevenue, totalWageBill } =
     calculateOperatingForecast({
       selectedClub: state.selectedClub, fanCount: state.fanCount, fanMood: state.fanMood,
       stadiumCapacity: state.stadiumCapacity, players: state.squad.players, cash: state.budget, coachLevel: state.coachLevel, academyLevel:state.academy.level,
@@ -463,10 +471,11 @@ const reconcileGameState = (state: GameState): GameState => {
       loanBalances: repayment.loans,
       preferredWeeklyRepayment: repayment.max > 0 ? state.economy.preferredWeeklyRepayment : null,
       weeklyInterestRate,
+      bankWarningHistory: state.selectedClub ? updateBankWarningHistory(state.economy.bankWarningHistory,bankCredit,state.season,state.week) : [],
       isBankrupt,
       boardStatus: calculateBoardStatus({
         cash: state.budget,
-        debt: state.economy.debt,
+        debt: bankCredit.totalBankDebt,
         equity,
         wageBill: totalWageBill,
         projectedIncome,
@@ -490,7 +499,7 @@ const normalizeEconomyState = (
     transactions.length+getArchivedTransactionCount(archivedWeeks));
   const historyIncompleteThroughSeason = getIncompleteHistoryThroughSeason(
     {transactions,archivedWeeks,transactionSequence},parsedEconomy?.historyIncompleteThroughSeason,state.season,state.week);
-  const stadiumBookValue = isSafeInteger(parsedEconomy?.stadiumBookValue) && parsedEconomy.stadiumBookValue > 0
+  const stadiumBookValue = isSafeInteger(parsedEconomy?.stadiumBookValue) && parsedEconomy.stadiumBookValue >= 0
     ? parsedEconomy.stadiumBookValue
     : calculateStadiumBookValue(state.selectedClub, state.stadiumCapacity);
   const debt = isSafeInteger(parsedEconomy?.debt) && parsedEconomy.debt > 0
@@ -513,6 +522,7 @@ const normalizeEconomyState = (
       ? parsedEconomy.consecutiveCrisisWeeks
       : 0,
     isBankrupt: parsedEconomy?.isBankrupt === true,
+    bankWarningHistory: normalizeBankWarningHistory(parsedEconomy?.bankWarningHistory),
     lastProcessedWeekKey: typeof parsedEconomy?.lastProcessedWeekKey === 'string' ? parsedEconomy.lastProcessedWeekKey : null,
     lastLoanWeekKey: typeof parsedEconomy?.lastLoanWeekKey === 'string' ? parsedEconomy.lastLoanWeekKey : null,
     lastWeekSummary: normalizePeriodSummary(parsedEconomy?.lastWeekSummary),
@@ -571,6 +581,33 @@ const normalizePendingMatch = (state: GameState, raw: unknown): PendingMatch | n
     ...(playback?{playback}:{}), records: normalized };
 };
 
+// Formation/style previews share the same immutable ownership maps. Memoize
+// only opponent strength for that exact club, week and ownership revision;
+// never cache results or state transitions. Weak keys permit collection.
+type AiStrength = { strength: ReturnType<typeof calculateSquadStrength>; baseline: ReturnType<typeof calculateSquadStrength> };
+const aiStrengthMemo = new WeakMap<GameState['squad']['players'],
+  WeakMap<GameState['transferMarket'], Map<string, AiStrength>>>();
+const getAiStrength = (state:GameState, fixture:ScheduledMatch):AiStrength|null => {
+  const opponentClub=getTeamById(fixture.opponentId,state.leagueMembership);
+  if (!opponentClub || opponentClub.id === state.selectedClub?.id || opponentClub.id===state.squad.clubId) return null;
+  let markets=aiStrengthMemo.get(state.squad.players);
+  if(!markets){markets=new WeakMap();aiStrengthMemo.set(state.squad.players,markets);}
+  let entries=markets.get(state.transferMarket);
+  if(!entries){entries=new Map();markets.set(state.transferMarket,entries);}
+  const key=[state.squad.clubId,state.season,state.week,opponentClub.id,opponentClub.baseRating].join(':');
+  const existing=entries.get(key);if(existing)return existing;
+  const unavailableIds = new Set([...Object.keys(state.squad.players), ...Object.keys(state.transferMarket)]);
+  const opponentSquad=projectAiSquad(
+    getCurrentTeamSquad(opponentClub,state.squad,state.transferMarket),
+    state.season,state.week,opponentClub.id,opponentClub.baseRating,unavailableIds);
+  const opponentLineup=selectMatchSquad(opponentSquad);
+  // A faulty projection must not silently become an anonymous balanced XI.
+  if (opponentSquad.length < AI_MIN_SQUAD_SIZE || opponentLineup.length !== 11 || !hasAiNaturalXI(opponentLineup)) return null;
+  const result={strength:calculateSquadStrength(opponentLineup),baseline:calculateSquadStrength(selectMatchSquad(getTeamSquad(opponentClub)))};
+  if(entries.size>=12)entries.clear();
+  entries.set(key,result);return result;
+};
+
 /** Calculate the exact setup used by the match engine, also used in the live
  * pre-match UI. Position fits are based on the selected formation slots. */
 export const getMatchTacticalSetup = (state: GameState, fixture: ScheduledMatch) => {
@@ -581,18 +618,9 @@ export const getMatchTacticalSetup = (state: GameState, fixture: ScheduledMatch)
   const players=slots.filter((player):player is Player=>Boolean(player));
   const strength=calculateSquadStrength(players);
   const baseline=calculateSquadStrength(selectMatchSquad(getTeamSquad(selectedClub)));
-  // Resolve the AI club's actual available players, excluding transferred-out players.
-  const opponentClub=getTeamById(fixture.opponentId);
-  const opponentSquad=opponentClub
-    ? projectAiSquad(getCurrentTeamSquad(opponentClub,state.squad,state.transferMarket),state.season,state.week)
-    : [];
-  const opponentLineup=selectMatchSquad(opponentSquad);
-  const opponentStrength=opponentLineup.length===11
-    ? calculateSquadStrength(opponentLineup)
-    : getBalancedOpponentStrength(fixture.opponentRating);
-  const opponentBaseline=opponentClub
-    ? calculateSquadStrength(selectMatchSquad(getTeamSquad(opponentClub)))
-    : opponentStrength;
+  const opponent=getAiStrength(state,fixture);
+  if(!opponent)return null;
+  const opponentStrength=opponent.strength,opponentBaseline=opponent.baseline;
   const fullLineupRating=getCalibratedMatchPerformanceRating(strength,baseline,selectedClub.baseRating,fixture.isHome);
   // Experimental reduced-lineup handicap; applied to rating deviation, not the club baseline.
   const playerCountFactor=Math.pow(Math.min(11,players.length)/11,0.75);
@@ -751,7 +779,7 @@ export const loadGameState = (savedState: unknown = loadStoredGameState()): Game
       formation: selectedClub ? normalizeFormation(parsed.formation) : DEFAULT_FORMATION,
       transferMarket: normalizeTransferMarket(parsed.transferMarket, players),
       fanCount: normalizeSavedInteger(parsed.fanCount, initialState.fanCount, 0),
-      stadiumCapacity: normalizeSavedInteger(parsed.stadiumCapacity, initialState.stadiumCapacity, 1),
+      stadiumCapacity: normalizeSavedInteger(parsed.stadiumCapacity, initialState.stadiumCapacity, STADIUM_MIN_CAPACITY),
       trainingFacilityLevel: clampFacilityLevel(parsed.trainingFacilityLevel),
       medicalFacilityLevel: clampFacilityLevel(parsed.medicalFacilityLevel),
       coachLevel: selectedClub ? normalizeCoachLevel(parsed.coachLevel) : 0,
@@ -872,7 +900,12 @@ export const updateOwnedPlayer = (state: GameState, playerId: string, updates: P
   });
 };
 
-export const GameProvider = ({ children, initialState }: { children: ReactNode; initialState?: unknown }) => {
+export const GameProvider = ({ children, initialState, observeStateCommit }: {
+  children: ReactNode;
+  initialState?: unknown;
+  /** Optional QA observation of the actual in-memory action commit, before persistence. */
+  observeStateCommit?: (state: Readonly<GameState>) => void;
+}) => {
   const [gameState, setReactGameState] = useState<GameState>(() => loadGameState(initialState) ?? reconcileGameState(createInitialGameState()));
   const [storageError, setStorageError] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'error'>('saving');
@@ -901,6 +934,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     const next = typeof update === 'function' ? update(stateRef.current) : update;
     if (next === stateRef.current) return;
     stateRef.current = next;
+    observeStateCommit?.(stateRef.current);
     // Save transitions at the action boundary, not after a component re-render.
     persist(next);
     setReactGameState(next);
@@ -925,16 +959,20 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     return true;
   };
 
-  const selectClub = (club: Club) => {
-    setGameState(prev => ({ ...createNewClubGameState(club), managerArchive: prev.managerArchive }));
+  const selectClub = (club: Club, mode: StartMode = 'A', expectedState?: GameState): string | null => {
+    const prev = stateRef.current;
+    if (expectedState && prev !== expectedState) return 'Spiltilstanden er ændret. Vælg startformen igen.';
+    setGameState({ ...createNewClubGameState(club, mode), managerArchive: prev.managerArchive });
+    return null;
   };
 
-  const restartCurrentClub = () => {
-    setGameState(prev => {
-      if (!prev.selectedClub) return { ...createInitialGameState(), managerArchive: prev.managerArchive };
-      const entry = makeManagerArchiveEntry(prev, new Date().toISOString(), `${Date.now()}-${prev.selectedClub.id}`);
-      return { ...createNewClubGameState(prev.selectedClub), managerArchive: entry ? addManagerArchiveEntry(prev.managerArchive, entry) : prev.managerArchive };
-    });
+  const restartCurrentClub = (mode: StartMode = 'A', expectedState?: GameState): string | null => {
+    const prev = stateRef.current;
+    if (expectedState && prev !== expectedState) return 'Spiltilstanden er ændret. Vælg startformen igen.';
+    if (!prev.selectedClub) return 'Vælg først en klub.';
+    const entry = makeManagerArchiveEntry(prev, new Date().toISOString(), `${Date.now()}-${prev.selectedClub.id}`);
+    setGameState({ ...createNewClubGameState(prev.selectedClub, mode), managerArchive: entry ? addManagerArchiveEntry(prev.managerArchive, entry) : prev.managerArchive });
+    return null;
   };
 
   const addPlayer = (player: Player): boolean => {
@@ -980,41 +1018,35 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     return null;
   };
 
-  const upgradeStadium = () => {
-    const cost = STADIUM_UPGRADE_COST;
-    if (isGameOver(stateRef.current) || gameState.budget < cost) {
-      return;
-    }
-
+  const changeStadium = (direction: StadiumChangeDirection, seats: number): string | null => {
+    const current = stateRef.current;
+    if (isGameOver(current)) return 'Managerkarrieren er afsluttet.';
+    const change = calculateStadiumChange(current.stadiumCapacity, direction, seats);
+    if (!change) return 'Ugyldig stadionændring eller færre end 500 pladser.';
+    if (current.budget < change.cost) return 'Klubben har ikke råd til ombygningen.';
     setGameState(prev => {
-      if (isGameOver(prev) || prev.budget < cost) {
-        return prev;
-      }
-
-      const nextCapacity = prev.stadiumCapacity + STADIUM_UPGRADE_SEATS;
+      const next = calculateStadiumChange(prev.stadiumCapacity, direction, seats);
+      if (!next || isGameOver(prev) || prev.budget < next.cost) return prev;
+      // A reduction removes the proportional carrying value of the seats disposed of.
+      // This is a non-cash write-down, distinct from the cash demolition fee.
+      const bookValue = calculateStadiumBookValueAfterChange(prev.stadiumCapacity, prev.economy.stadiumBookValue, next);
       const transaction = createEconomyTransaction(
-        prev.economy.transactionSequence + 1,
-        prev.season,
-        prev.week,
-        'expense',
-        'stadium_upgrade',
-        cost,
-        'Udvidelse af stadion med 2.500 pladser',
+        prev.economy.transactionSequence + 1, prev.season, prev.week,
+        'expense', 'stadium_upgrade', next.cost,
+        direction === 'expand' ? `Stadionudbygning: ${seats} pladser` : `Stadionreduktion: ${seats} pladser`,
       );
-
-      return reconcileGameState({
-        ...prev,
-        budget: prev.budget - cost,
-        stadiumCapacity: nextCapacity,
-        economy: {
-          ...prev.economy,
-          stadiumBookValue: prev.economy.stadiumBookValue + cost,
+      return reconcileGameState({ ...prev, budget: prev.budget - next.cost,
+        stadiumCapacity: next.nextCapacity,
+        economy: { ...prev.economy, stadiumBookValue: bookValue,
           transactions: [...prev.economy.transactions, transaction],
-          transactionSequence: prev.economy.transactionSequence + 1,
-        },
+          transactionSequence: prev.economy.transactionSequence + 1 },
       });
     });
+    return null;
   };
+
+  // Compatibility adapter; exactly the same transaction and validation as variable construction.
+  const upgradeStadium = () => { changeStadium('expand', STADIUM_UPGRADE_SEATS); };
 
   const upgradeTrainingFacility = (): string | null => {
     if (isGameOver(stateRef.current)) return 'Managerkarrieren er afsluttet.';
@@ -1130,7 +1162,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
     if(!canChangeAcademy(prev))return 'Talenter kan kun optages før kampstart.';
     const candidate=prev.academy.candidates.find(c=>c.player.id===id);
     if(!candidate)return 'Talentet er ikke længere tilgængeligt.';
-    if(Object.keys(prev.squad.players).length>=MAX_SQUAD_SIZE)return 'Truppen er fuld (maks. 20 spillere).';
+    if(Object.keys(prev.squad.players).length>=MAX_SQUAD_SIZE)return `Truppen er fuld (maks. ${MAX_SQUAD_SIZE} spillere).`;
     if(Object.prototype.hasOwnProperty.call(prev.squad.players,id)||Object.prototype.hasOwnProperty.call(prev.transferMarket,id))return 'Spilleren er allerede registreret.';
     const player={...candidate.player,isForSale:false,askingPrice:undefined};
     const academy={...prev.academy,candidates:prev.academy.candidates.filter(c=>c.player.id!==id),
@@ -1254,7 +1286,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
 
       const repayment = applyLoanRepayment(prev.economy);
       const cupRecord = getUnsettledCupRecord(prev);
-      const { ticketRevenue, cupTicketRevenue, cupPrizeIncome, sponsorIncome, mediaIncome, wageBill, coachSalary, totalWageBill, operationsCost, trainingMaintenance, medicalMaintenance, facilityMaintenance, academyCost, squadValue, interestCost, averageWeekIncome, averageWeekNet } =
+      const { ticketRevenue, cupTicketRevenue, cupPrizeIncome, sponsorIncome, mediaIncome, wageBill, coachSalary, totalWageBill, operationsCost, cupOperationsCost, trainingMaintenance, medicalMaintenance, facilityMaintenance, academyCost, squadValue, ordinaryInterestCost, overdraftInterestCost, averageWeekIncome, averageWeekNet } =
         calculateOperatingForecast({
           selectedClub: prev.selectedClub, fanCount: prev.fanCount, fanMood: prev.fanMood,
           stadiumCapacity: prev.stadiumCapacity, players: prev.squad.players, cash: prev.budget, coachLevel: prev.coachLevel, academyLevel:prev.academy.level,
@@ -1269,8 +1301,10 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       };
       // League and cup receipts share the one weekly settlement, but have distinct ledger categories.
       if(currentFixture.isHome) addOperatingTransaction('income','ticket_sales',ticketRevenue,`Billetindtægter fra ligahjemmekamp i uge ${prev.week}`);
-      if (cupRecord && isCompletedCupHomeMatch(cupRecord, prev.selectedClub.id))
+      if (cupRecord && isCompletedCupHomeMatch(cupRecord, prev.selectedClub.id)) {
         addOperatingTransaction('income','cup_ticket_sales',cupTicketRevenue,`Billetindtægter fra pokalhjemmekamp · ${CUP_ROUND_NAMES[cupRecord.round]}`);
+        addOperatingTransaction('expense','cup_operations',cupOperationsCost,`Marginal pokaldrift · ${CUP_ROUND_NAMES[cupRecord.round]}`);
+      }
       if (cupRecord && cupPrizeIncome > 0) addOperatingTransaction('income','cup_prize',cupPrizeIncome,
         `Pokalpræmie · ${CUP_ROUND_NAMES[cupRecord.round]}${cupRecord.winnerId === prev.selectedClub.id ? ' · sejr' : ' · finalist'}`);
       addOperatingTransaction('income','sponsor',sponsorIncome,
@@ -1280,7 +1314,8 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       addOperatingTransaction('expense','operations',operationsCost,'Drift af stadion og klub');
       if(facilityMaintenance>0)addOperatingTransaction('expense','facility_maintenance',facilityMaintenance,
         `Ugentlig vedligeholdelse: træningsanlæg ${trainingMaintenance.toLocaleString('da-DK')} kr., medicinsk anlæg ${medicalMaintenance.toLocaleString('da-DK')} kr.`);
-      if(interestCost>0)addOperatingTransaction('expense','interest',interestCost,'Ugentlig rente på gæld');
+      if(ordinaryInterestCost>0)addOperatingTransaction('expense','interest',ordinaryInterestCost,'Ugentlig rente på almindeligt lån');
+      if(overdraftInterestCost>0)addOperatingTransaction('expense','interest',overdraftInterestCost,'Ugentlig rente på kassekredit');
       if(repayment.amount>0)addOperatingTransaction('expense','loan_repayment',repayment.amount,'Ugentligt afdrag på gæld');
       if(coachSalary>0)addOperatingTransaction('expense','coach_wages',coachSalary,`Ugentlig løn til cheftræner (${prev.coachLevel} stjerner)`);
       if(academyCost>0)addOperatingTransaction('expense','academy',academyCost,`Ugentlig drift af ungdomsakademi (niveau ${prev.academy.level})`);
@@ -1304,7 +1339,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
       );
       const completedWeekBoardStatus = calculateBoardStatus({
         cash: updatedBudget,
-        debt: repayment.debt,
+        debt: repayment.debt + Math.max(0,-updatedBudget),
         equity: completedWeekEquity,
         wageBill: totalWageBill,
         projectedIncome: averageWeekIncome,
@@ -1353,6 +1388,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
           preferredWeeklyRepayment: repayment.preferredWeeklyRepayment,
           consecutiveCrisisWeeks,
           isBankrupt: settledSolvency.isBankrupt,
+          bankWarningHistory: updateBankWarningHistory(prev.economy.bankWarningHistory,bankCreditPosition({cash:updatedBudget,squadValue,stadiumBookValue:prev.economy.stadiumBookValue,termDebt:repayment.debt}),prev.season,prev.week),
           lastProcessedWeekKey: currentWeekKey,
           transactions: combinedTransactions,
           transactionSequence: prev.economy.transactionSequence + newTransactions.length,
@@ -1365,6 +1401,9 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
   };
 
   const recordMatchResult = (fixture: ScheduledMatch, userGoals: number, opponentGoals: number, details?: MatchDetails) => {
+    // Historical deterministic QA invokes an injected result in the server-side harness.
+    // Browser/PWA users must start via startRoundMatch and finish its committed playback.
+    if (typeof window !== 'undefined') return;
     setGameState(prev => {
       const isCup=canStartCurrentCupFixture(prev,fixture.id);
       const current = isCup?getUpcomingCupFixture(prev):getCurrentFixture(prev);
@@ -1421,6 +1460,7 @@ export const GameProvider = ({ children, initialState }: { children: ReactNode; 
         setStartingLineup,
         setFormation,
         upgradeStadium,
+        changeStadium,
         upgradeTrainingFacility,
         upgradeMedicalFacility,
         setCoachLevel,
@@ -1450,3 +1490,4 @@ export const useGame = () => {
   }
   return context;
 };
+

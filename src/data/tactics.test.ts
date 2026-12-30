@@ -1,3 +1,4 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import assert from 'node:assert/strict';
 import { describe,it } from 'node:test';
 import { createElement } from 'react';
@@ -164,7 +165,7 @@ describe('tactical persistence and match UI',()=>{
   it('stores the chosen tactics and effect at kickoff, locks changes through settlement, and preserves match history',()=>{
     const state=stateFor();
     const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage');let saved:string|null=null;
-    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>saved,setItem:(_key:string,value:string)=>{saved=value;},removeItem:()=>{saved=null;}}});
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:createKeyedTestStorage(() => saved, value => { saved = value; })});
     const capture=(initialState:GameState)=>{
       let actions!:ReturnType<typeof useGame>;
       const Capture=()=>{actions=useGame();return null;};

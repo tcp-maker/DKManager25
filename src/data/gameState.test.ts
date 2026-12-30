@@ -1,9 +1,10 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import { playRequiredCupMatch } from './cupTestHelper';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { createNewClubGameState, finishRoundMatch, GameProvider, getCurrentWeekMatch, loadGameState, MATCH_DURATION_MS, purchasePlayer, sellOwnedPlayer, startRoundMatch, updateOwnedPlayer, useGame } from '../context/GameContext';
+import { createNewClubGameState, finishRoundMatch, GameProvider, getCurrentWeekMatch, getCurrentCupRecord, getUpcomingCupFixture, loadGameState, MATCH_DURATION_MS, purchasePlayer, sellOwnedPlayer, startRoundMatch, updateOwnedPlayer, useGame } from '../context/GameContext';
 import { createDefaultEconomyState, createEconomyTransaction } from '../lib/economy';
 import { buildLeagueStandings, buildRoundMatchRecords, buildSeasonArchiveEntry, getLeagueSeasonSchedule, getSeasonFixtures, LEAGUES, normalizeLeagueMatchRecords } from './leagues';
 import { getCurrentTeamSquad, getTeamSquadRecord, normalizePlayerRecord, PLAYER_REGISTRY, TRANSFER_MARKET_PLAYERS } from './players';
@@ -19,7 +20,7 @@ beforeEach(() => {
   saved = null;
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
-    value: { getItem: () => saved, setItem: (_key: string, value: string) => { saved = value; }, removeItem: () => { saved = null; } },
+    value: createKeyedTestStorage(() => saved, value => { saved = value; }),
   });
 });
 
@@ -61,7 +62,7 @@ describe('club and squad save migration', () => {
     assert.equal(state.startingLineup.length, 11);
   });
 
-  it('caps purchases at 20 players and prevents match results with fewer than eight', () => {
+  it('caps purchases at the shared squad limit and prevents match results with too few players', () => {
     let state = createNewClubGameState(club);
     state = { ...state, budget: 1000000000 };
     const marketPlayers = Object.values(state.transferMarket);
@@ -568,7 +569,7 @@ describe('resumable matchday progression', () => {
   it('rejects invalid lineups and stale or damaged pending records without changing the saved round', () => {
     const state = withLineup();
     const fixture = getSeasonFixtures(club)[0];
-    const underfilled = { ...state, startingLineup: state.startingLineup.slice(0, 3) };
+    const underfilled = { ...state, startingLineup: state.startingLineup.slice(0, 7) };
     assert.equal(startRoundMatch(underfilled, fixture.id), underfilled);
     assert.equal(startRoundMatch(state, getSeasonFixtures(club)[1].id), state);
     const live = startRoundMatch(state, fixture.id, 1000);
@@ -612,7 +613,12 @@ describe('resumable matchday progression', () => {
       assert.equal(state.leagueMatches.length, fixture.week * 6);
       assert.ok(getCurrentWeekMatch(state));
       const actions = captureActions(JSON.parse(JSON.stringify(state)));
+      const cupFixture=getUpcomingCupFixture(state);
       playRequiredCupMatch(actions,state);
+      const settlementState=cupFixture ? loadGameState()! : state;
+      const cupRecord=getCurrentCupRecord(settlementState);
+      const cupHome=Boolean(cupRecord?.winnerId && cupRecord.homeTeamId===club.id);
+      const expectedCupOperations=cupHome ? 120*Math.max(0,Math.min(settlementState.fanCount,settlementState.stadiumCapacity)-500) : 0;
       assert.notEqual(actions.handleNextWeek(`1-${fixture.week}`), null);
       assert.equal(actions.handleNextWeek(`1-${fixture.week}`), null);
       state = loadGameState()!;
@@ -623,6 +629,9 @@ describe('resumable matchday progression', () => {
       assert.equal(period.filter(t => t.category === 'sponsor').length, 1);
       assert.equal(period.filter(t => t.category === 'wages').length, 1);
       assert.equal(period.filter(t => t.category === 'operations').length, 1);
+      const cupCharges=period.filter(t=>t.category==='cup_operations');
+      assert.equal(cupCharges.length,Number(cupHome));
+      assert.equal(cupCharges.reduce((sum,t)=>sum+t.amount,0),expectedCupOperations);
       assert.equal(state.budget, before.budget + period.reduce((sum, t) => sum + (t.type === 'income' ? t.amount : -t.amount), 0));
     }
     assert.equal(state.season, 2);
@@ -634,6 +643,6 @@ describe('resumable matchday progression', () => {
     assert.ok(buildLeagueStandings(club, 1, state.leagueMatches).every(team => team.played === 22));
     assert.ok(buildLeagueStandings(club, 2, state.leagueMatches).every(team => team.played === 0));
     const completedCupMatches=state.cupSeasons[0].matches.filter(m=>m.isUserMatch);
-    assert.equal(state.economy.transactionSequence, 99+completedCupMatches.length+completedCupMatches.filter(m=>m.homeTeamId===club.id).length);
+    assert.equal(state.economy.transactionSequence, 99+completedCupMatches.length+2*completedCupMatches.filter(m=>m.homeTeamId===club.id).length);
   });
 });

@@ -1,3 +1,4 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import { playRequiredCupMatch } from './cupTestHelper';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -18,9 +19,7 @@ const storageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStor
 let saved: string | null;
 beforeEach(() => {
   saved = null;
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
-    getItem: () => saved, setItem: (_key: string, value: string) => { saved = value; }, removeItem: () => { saved = null; },
-  } });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: createKeyedTestStorage(() => saved, value => { saved = value; }) });
 });
 afterEach(() => {
   if (storageDescriptor) Object.defineProperty(globalThis, 'localStorage', storageDescriptor);
@@ -264,25 +263,25 @@ describe('fixed season interest and equity bankruptcy', () => {
     }
   });
 
-  it('uses gross positive assets and includes overdraft as a liability at the exact -50% boundary', () => {
+  it('uses gross positive assets and includes overdraft as a liability at the exact 100% pre-overdraft equity boundary', () => {
     const gross = 10000000;
-    const at = calculateClubSolvency(-15000000, 7000000, 3000000, 0);
-    assert.deepEqual(at, { clubValue: gross, equity: -gross / 2, bankruptcyThreshold: -gross / 2, equityRatio: -0.5, isBankrupt: true });
-    assert.equal(calculateClubSolvency(-14999999, 7000000, 3000000, 0).isBankrupt, false);
-    assert.equal(calculateClubSolvency(-15000001, 7000000, 3000000, 0).isBankrupt, true);
+    const at = calculateClubSolvency(-10000000, 7000000, 3000000, 0);
+    assert.deepEqual(at, { clubValue: gross, equity: 0, bankruptcyThreshold: 0, equityRatio: 0, isBankrupt: true });
+    assert.equal(calculateClubSolvency(-9999999, 7000000, 3000000, 0).isBankrupt, false);
+    assert.equal(calculateClubSolvency(-10000001, 7000000, 3000000, 0).isBankrupt, true);
     assert.equal(calculateClubSolvency(1000000, 6000000, 3000000, 15000000).isBankrupt, true);
-    assert.equal(calculateClubSolvency(-151, 101, 0, 0).isBankrupt, false);
-    assert.equal(calculateClubSolvency(-152, 101, 0, 0).isBankrupt, true);
-    assert.equal(calculateClubSolvency(0, 0, 0, 0).isBankrupt, false);
+    assert.equal(calculateClubSolvency(-100, 101, 0, 0).isBankrupt, false);
+    assert.equal(calculateClubSolvency(-101, 101, 0, 0).isBankrupt, true);
+    assert.equal(calculateClubSolvency(0, 0, 0, 0).isBankrupt, true);
     assert.equal(calculateClubSolvency(-1, 0, 0, 0).isBankrupt, true);
   });
 
   it('closes the save at the threshold on reload, but does not close one krone above even after multiple crisis weeks', () => {
     const base = createState();
     const assets = calculateSquadValue(base.squad.players) + base.economy.stadiumBookValue;
-    const above = loadGameState({ ...base, budget: Math.floor(-1.5 * assets) + 1, economy: { ...base.economy, consecutiveCrisisWeeks: 10 } })!;
+    const above = loadGameState({ ...base, budget: -assets + 1, economy: { ...base.economy, consecutiveCrisisWeeks: 10 } })!;
     assert.equal(above.economy.isBankrupt, false);
-    const at = loadGameState({ ...above, budget: Math.floor(-1.5 * assets) })!;
+    const at = loadGameState({ ...above, budget: -assets })!;
     assert.equal(at.economy.isBankrupt, true);
     assert.equal(at.pendingMatch, null);
     assert.equal(loadGameState({ ...at, budget: 100000000 })!.economy.isBankrupt, true);
@@ -292,14 +291,14 @@ describe('fixed season interest and equity bankruptcy', () => {
     assert.equal(startRoundMatch(at, getSeasonFixtures(club)[0].id), at);
     const html = renderToStaticMarkup(createElement(GameProvider, { initialState: at, children: createElement(App) }));
     assert.match(html, /dreje nøglen om/);
-    assert.match(html, /−50%/);
+    assert.match(html, /egenkapital på 0 kr. eller derunder/);
     assert.doesNotMatch(html, /tre sammenhængende/);
   });
 
   it('warns before settlement, closes on crossing the threshold, and cannot settle again', () => {
     const base = createState(1000000);
     const assets = calculateSquadValue(base.squad.players) + base.economy.stadiumBookValue;
-    const state = loadGameState({ ...base, fanCount: 0, budget: Math.floor(-1.5 * assets) + base.economy.debt + 1 })!;
+    const state = loadGameState({ ...base, fanCount: 0, budget: -assets + base.economy.debt + 1 })!;
     assert.equal(state.economy.isBankrupt, false);
     const actions = capture(state);
     actions.recordMatchResult(getSeasonFixtures(club)[0], 0, 2);
