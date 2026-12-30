@@ -1,0 +1,165 @@
+name: AP0:3 – cumulative AP1, AP2 fresh and approved AP3 revision
+on:
+  push:
+    branches: [ci/ap0-3-v217-cumulative-20261230]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - run: |
+          bash ci/restore.sh "$RUNNER_TEMP/frozen"
+          npm ci --prefix "$RUNNER_TEMP/frozen"
+          npm ci --prefix ci/tooling
+      - run: bash ci/controls.sh "$RUNNER_TEMP/frozen" "$RUNNER_TEMP/controls"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: controls
+          path: ${{ runner.temp }}/controls
+          retention-days: 30
+  ap2:
+    name: AP2 fresh career batch ${{ matrix.batch }} (5 indices)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        batch: [0,1,2,3,4,5,6,7,8,9,10,11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - run: |
+          bash ci/restore.sh "$RUNNER_TEMP/frozen"
+          npm ci --prefix "$RUNNER_TEMP/frozen"
+          npm ci --prefix ci/tooling
+      - run: bash ci/ap2-matrix.sh "$RUNNER_TEMP/frozen" "$RUNNER_TEMP/evidence" "${{ matrix.batch }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ap2-batch-${{ matrix.batch }}
+          path: ${{ runner.temp }}/evidence
+          retention-days: 30
+  ap3-bridge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ci/restore.sh "$RUNNER_TEMP/frozen"
+      - uses: actions/download-artifact@v4
+        with:
+          name: aggregate-ap3-v217
+          run-id: 52781037625
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/approved
+      - run: python ci/verify-ap3-bridge.py "$RUNNER_TEMP/frozen" "$RUNNER_TEMP/approved" "$RUNNER_TEMP/bridge.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: AP3-bridge
+          path: ${{ runner.temp }}/bridge.json
+          retention-days: 30
+  ap0-storage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - run: |
+          bash ci/restore.sh "$RUNNER_TEMP/frozen"
+          npm ci --prefix "$RUNNER_TEMP/frozen"
+          npm ci --prefix ci/tooling
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-stadium-d0-balanced-ap3-material-v1-a-s20-hold
+          run-id: 52781037625
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/fixtures
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-stadium-d0-balanced-ap3-material-v1-a-s20-expand
+          run-id: 52781037625
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/fixtures
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-stadium-d0-balanced-ap3-material-v1-a-s20-adapt
+          run-id: 52781037625
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/fixtures
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-economy-d2-balanced-ap3-material-v1-a-s20-legacy
+          run-id: 52781037625
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/fixtures
+      - run: |
+          python ci/verify-fixtures.py "$RUNNER_TEMP/fixtures"
+          loader="$GITHUB_WORKSPACE/ci/tooling/node_modules/tsx/dist/loader.mjs"
+          cd "$RUNNER_TEMP/frozen"
+          node --import "$loader" scripts/ap0-real-save-five-copies.ts "$RUNNER_TEMP/fixtures" > "$RUNNER_TEMP/five-copy.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: AP0-storage
+          path: ${{ runner.temp }}/five-copy.json
+          retention-days: 30
+  ap2-aggregate:
+    needs: ap2
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ap2-batch-*
+          path: ${{ runner.temp }}/ap2
+      - run: python ci/aggregate-ap2.py "$RUNNER_TEMP/ap2" "$RUNNER_TEMP/AP2.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: AP2-aggregate
+          path: ${{ runner.temp }}/AP2.json
+          retention-days: 30
+  cumulative:
+    needs: [controls, ap2-aggregate, ap3-bridge, ap0-storage]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: controls
+          path: ${{ runner.temp }}/collected/controls
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: AP2-aggregate
+          path: ${{ runner.temp }}/collected/AP2-aggregate
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: AP3-bridge
+          path: ${{ runner.temp }}/collected/AP3-bridge
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: AP0-storage
+          path: ${{ runner.temp }}/collected/AP0-storage
+      - run: python ci/cumulative-register.py "$RUNNER_TEMP/collected" "$RUNNER_TEMP/AP0-3.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: AP0-3-cumulative
+          path: ${{ runner.temp }}/AP0-3.json
+          retention-days: 30

@@ -1,0 +1,26 @@
+{
+  "purpose": "AP0:3 cumulative, actual current-candidate SaveBackup UI and GameProvider in isolated Chromium, not physical iOS/Android or published PWA",
+  "sourceRevision": "062c2e75f3184a3d87e668ef6723a6e5ba038d19",
+  "productRevision": "0133373591b7b23c9f725e4df6221c75c5adadea",
+  "fixtureRun": 52781037625,
+  "tests": {
+    "export": {
+      "status": "PASS",
+      "bytes": 6763163,
+      "exactState": true
+    },
+    "importRoundtrip": {
+      "status": "PASS",
+      "differentClub": true,
+      "exactState": true
+    },
+    "closeReopen": {
+      "status": "PASS",
+      "noFixtureInjected": true,
+      "exactState": true
+    }
+  },
+  "status": "PASS",
+  "pageErrors": [],
+  "browserVersion": "158.0.8127.0"
+}

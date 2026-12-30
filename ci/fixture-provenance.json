@@ -1,0 +1,30 @@
+[
+  {
+    "scenario": "stadium-d0-balanced-ap3-material-v1-a-s20-hold",
+    "artifactId": 18255166004,
+    "archiveSha256": "sha256:a3277c235a102a5c16687b4aacead9b424792e12ad14164d7a137910edb763e2",
+    "primarySha256": "063d81206a5ae49d2d49f0d785364ad5af28e0cf7a7d057e975ef05cbe9a0328",
+    "bytes": 607516
+  },
+  {
+    "scenario": "stadium-d0-balanced-ap3-material-v1-a-s20-expand",
+    "artifactId": 18253939565,
+    "archiveSha256": "sha256:bb77a4efe1751b97f6d88bc8d322d6fd0f06daea1e3d539bd3cf57c2799ce8d3",
+    "primarySha256": "52a657d94543be24e4ca3db33416bdff6d55f73286ee057ff14c3e25c4bb8889",
+    "bytes": 610537
+  },
+  {
+    "scenario": "stadium-d0-balanced-ap3-material-v1-a-s20-adapt",
+    "artifactId": 18254632306,
+    "archiveSha256": "sha256:cdf0dce8de9258e4b356255627477a84d1f5a4d1f131128122bd6a573dadbbde",
+    "primarySha256": "73a3c3f3288e4c4c7815a8e464922064836820f6fec01ce551e7b9378227fbd3",
+    "bytes": 610240
+  },
+  {
+    "scenario": "economy-d2-balanced-ap3-material-v1-a-s20-legacy",
+    "artifactId": 18254695881,
+    "archiveSha256": "sha256:987e28bb248a554c7f0596eff660d2bf2faf626f8ef49524039f4c7fa6922a44",
+    "primarySha256": "56e89ee698cfb9505b752608cc9e3f1f7769e5e85fcf049f10b182cb7a7f13c4",
+    "bytes": 592119
+  }
+]
