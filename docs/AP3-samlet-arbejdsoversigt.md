@@ -497,3 +497,9 @@ Efter accept 46/120 dokumenteret bestået (14 direkte + 32 godkendte broer); øk
 ## AP3 – godkendelse af tre historiske økonomi/stadion-evidensbroer (2026-12-30)
 
 Brugerens "Ok" accepterer den foranstående særskilte anbefaling for de tre d0/d1/d2 balanced seed b s20 legacy → expand-broer. Grundlag: `older-policy-overlap-review.json` SHA256 `4067d3290f99b144befab42520c4b610ed99ed4be9680afaa9728600e8b83543`; kilderevisionsbro tidligere godkendt i `b96d5bbd8c34ffc3ae4f9d638dca34a25ad3fcad`. 1.320 råuger er genvalideret. Godkendelsen gælder kun disse tre konkrete måljobs, med bevaret oprindelig råidentitet og særskilt stadion matched observation. Ingen ny direkte simulation påstås. 35 godkendte broer i alt efter registrering; samlet AP3-accept og integration fortsat STOP.
+
+
+### Opfølgningskontrol
+
+- 57/120 dokumenteret bestået (22 direkte + 35 godkendte broer); 2 tidligere vurderede materielle FAIL, 3 pågår, 58 afventer. H5 23/36, økonomi 14/36, stadion 8/36, P10 12/12. 7.612 direkte råuger i registeret. `progress-register.json` SHA256 `06a2219184388d5d807d24fdd3fa73029f309433e1cbc024a92224ecb8b4d6d4`.
+- H5 S20: 8/11 nye afsluttet direkte PASS; 4.267/4.840 planlagte uger ved kontrolpunkt. Alle 11/11 S5-præfikser nu verificeret identiske med uafhængige tidligere S5-evidenser (1.210/1.210 uger; 8.126/8.126 relevante råobservationer; 0 afvigelser). `five-year-prefix-review.json` SHA256 `060fcf58ce9266931fd1595c78495692a4e2d270dadc2ce0dd0ed6d1e0089f74`. Ingen S10-bro medregnet før særskilt vurdering/godkendelse. Main uændret.
