@@ -1,7 +1,7 @@
-name: AP3 diagnostic B1 – foundation coach priority
+name: AP3 diagnostic B1 – annual capital coverage
 on:
   push:
-    branches: [ci/ap3-v215-b1-staff-priority-pilot-20261230]
+    branches: [ci/ap3-v215-b1-capital-coverage-pilot-20261230]
 permissions:
   contents: read
 jobs:
@@ -20,11 +20,11 @@ jobs:
           loader="$GITHUB_WORKSPACE/ci/tooling/node_modules/tsx/dist/loader.mjs"
           cd "$RUNNER_TEMP/pilot"
           set -o pipefail
-          node --import "$loader" --test scripts/ap3-b1-staff-priority.test.ts scripts/ap3-cautious-succession.test.ts | tee "$RUNNER_TEMP/unit.log"
+          node --import "$loader" --test scripts/ap3-b1-capital-coverage.test.ts scripts/ap3-b1-staff-priority.test.ts scripts/ap3-cautious-succession.test.ts | tee "$RUNNER_TEMP/unit.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: b1-pilot-controls
+          name: b1-coverage-controls
           path: ${{ runner.temp }}/unit.log
   pilot:
     name: Næstved seed ${{ matrix.seed }} – 20 seasons
@@ -48,7 +48,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: b1-pilot-${{ matrix.seed }}
+          name: b1-coverage-${{ matrix.seed }}
           path: ${{ runner.temp }}/evidence
           if-no-files-found: warn
           retention-days: 30
