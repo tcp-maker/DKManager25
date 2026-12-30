@@ -7,11 +7,11 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$evidence" "$summary"
 cd "$source_dir"
 rev="$(git rev-parse HEAD)"
-test "$rev" = 31b555cb129a1d9bf08a101dbabd60ce88d995a9
+test "$rev" = 062c2e75f3184a3d87e668ef6723a6e5ba038d19
 test -z "$(git status --porcelain --untracked-files=no)"
 loader="$root/ci/tooling/node_modules/tsx/dist/loader.mjs"
 unset AP3_DIAGNOSTIC_REASON AP3_REFERENCE_SCENARIO_ID
-export AP3_TEST_CONTRACT=ap3-final-v2.16-A-draft AP3_START_MODEL=A AP3_SCENARIO_ID="$id" AP3_RAW_DIR="$evidence/$id" AP3_SOURCE_REVISION="$rev"
+export AP3_TEST_CONTRACT=ap3-final-v2.17-A-draft AP3_START_MODEL=A AP3_SCENARIO_ID="$id" AP3_RAW_DIR="$evidence/$id" AP3_SOURCE_REVISION="$rev"
 test ! -e "$AP3_RAW_DIR"
 printf '%s\n' "$rev" > "$evidence/source-revision.txt"
 node -v > "$evidence/node-version.txt"
