@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "test/ap4-0-5-v217-diagnostic": false
+    }
+  }
+}
