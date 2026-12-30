@@ -3,10 +3,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
 target="${1:?target required}"
-echo '863474eca133958dfd3a533d0add0d69cb898c2d431577b65c10673c2d373d98  pilot.bundle' | sha256sum -c -
+echo '4e19f52913d869235334335f0cbbafa289924426641fb32ab1e22be756143510  pilot.bundle' | sha256sum -c -
 git init -q "$target"
 git -C "$target" fetch --no-tags "$root/pilot.bundle" HEAD
 git -C "$target" checkout -q --detach FETCH_HEAD
-test "$(git -C "$target" rev-parse HEAD)" = ec408fb48dafcef717d815ae0a3e10e7b76b3967
-test "$(git -C "$target" rev-parse HEAD^{tree})" = cb419e758bebc1d26ea651fe28a31c44e4fa542a
+test "$(git -C "$target" rev-parse HEAD)" = 497cbdc5847349a8e79e2c59bbc24ba56a62f5b8
+test "$(git -C "$target" rev-parse HEAD^{tree})" = 0cae77bbcf3a515fc41e1bd4007c28540cefedd7
 test -z "$(git -C "$target" status --porcelain --untracked-files=no)"
