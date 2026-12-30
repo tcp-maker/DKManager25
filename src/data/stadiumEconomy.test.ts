@@ -1,3 +1,4 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { createElement } from 'react';
@@ -16,7 +17,7 @@ const capture=(state:GameState)=>{
 };
 const withStorage=(callback:()=>void)=>{
   const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage');let saved:string|null=null;
-  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>saved,setItem:(_key:string,value:string)=>{saved=value;},removeItem:()=>{saved=null;}}});
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:createKeyedTestStorage(() => saved, value => { saved = value; })});
   try{callback();}finally{if(old)Object.defineProperty(globalThis,'localStorage',old);else Reflect.deleteProperty(globalThis,'localStorage');}
 };
 const offer=(state:GameState)=>calculateLoanOffer({cash:state.budget,debt:state.economy.debt,
@@ -29,7 +30,7 @@ it('charges precisely 2.5m for 2,500 seats while retaining all starting stadium 
   assert.equal(TICKET_PRICE,150);
   for(const [index,l] of LEAGUES.entries())for(const team of l.teams){
     const initial=createNewClubGameState(team);
-    assert.equal(initial.stadiumCapacity,3000);
+    assert.equal(initial.stadiumCapacity,[3000,1800,1000,500][index]);
     assert.equal(initial.economy.stadiumBookValue,[3800000,2800000,2100000,1500000][index]);
     assert.equal(calculateStadiumBookValue(team,8000),initial.economy.stadiumBookValue+1000000);
   }
@@ -105,15 +106,19 @@ it('forecasts the actual home or away week and demand-dependent payback at the n
   for(const l of LEAGUES){
     const team=l.teams[0],initial=createNewClubGameState(team);
     const fixtures=getSeasonFixtures(team,initial.leagueMembership);
-    for(const [fans,net,payback] of [[1200,-15000,null],[3000,-15000,null],[3500,28500,88],[4000,72000,35],[5500,202500,13]] as const){
-      const home=loadGameState({...initial,fanCount:fans,week:fixtures.find(f=>f.isHome)!.week})!;
-      const away=loadGameState({...initial,fanCount:fans,week:fixtures.find(f=>!f.isHome)!.week})!;
+    // Hold physical capacity fixed across divisions to isolate demand and venue.
+    // Candidate formula: 75 kr average gate - 60 kr average marginal cost + 12 kr sponsor per extra spectator - 6 kr per built seat.
+    for(const [fans,net,payback] of [[1200,-15000,null],[3000,-15000,null],[3500,-1500,null],[4000,12000,209],[5500,52500,48]] as const){
+      const home=loadGameState({...initial,stadiumCapacity:3000,fanCount:fans,week:fixtures.find(f=>f.isHome)!.week})!;
+      const away=loadGameState({...initial,stadiumCapacity:3000,fanCount:fans,week:fixtures.find(f=>!f.isHome)!.week})!;
       const h=getStadiumUpgradePreview(home),a=getStadiumUpgradePreview(away);
       assert.equal(h.netChange,net);
       assert.equal(h.paybackWeeks,payback);
       assert.equal(a.netChange,h.netChange);
       assert.equal(a.paybackWeeks,h.paybackWeeks);
-      assert.equal(h.operationsChange,15000);
+      const extraAttendees=Math.max(0,Math.min(fans,5500)-Math.min(fans,3000));
+      assert.equal(h.operationsChange,15000+120*extraAttendees);
+      assert.equal(a.operationsChange,15000);
       assert.equal(h.cash,initial.budget-2500000);
       assert.equal(h.before.equity,h.after.equity);
       assert.equal(h.after.ticketRevenue,Math.min(fans,5500)*150);
@@ -125,12 +130,16 @@ it('forecasts the actual home or away week and demand-dependent payback at the n
 it('displays the approved price and full-demand payback and does not promise returns without demand',()=>{
   const initial=createNewClubGameState(club);
   const render=(state:GameState)=>renderToStaticMarkup(createElement(GameProvider,{initialState:state,children:createElement(StadiumView)}));
-  const funded=render(loadGameState({...initial,fanCount:5500})!);
-  assert.match(funded,/Hver udvidelse koster 2[.]500[.]000 kr/);
-  assert.match(funded,/Udvid stadion \(2[.]500[.]000 kr\)/);
-  assert.match(funded,/tilbagebetalingstid: ca. 13 uger/);
-  const low=render(loadGameState({...initial,budget:2499999})!);
-  assert.match(low,/Ikke råd/);
+  const funded=render(loadGameState({...initial,fanCount:3500})!);
+  assert.match(funded,/Stadionombygning/);
+  for(const step of [500,1000,1500,2000,2500])assert.match(funded,new RegExp(`<option value="${step}"`));
+  assert.match(funded,/<option value="reduce">Reducér/);
+  assert.match(funded,/Ombygningspris: <strong>500[.]000 kr<\/strong>/);
+  assert.match(funded,/Udbyg stadion \(500[.]000 kr\)/);
+  assert.match(funded,/tilbagebetalingstid: <strong>48 uger/);
+  const low=render(loadGameState({...initial,budget:499999,fanCount:1200})!);
+  assert.match(low,/Klubben har ikke råd/);
   assert.match(low,/Ingen tilbagebetalingstid/);
   assert.match(low,/Du mangler 1 kr/);
+  assert.match(low,/<button[^>]*disabled[^>]*>Udbyg stadion/);
 });

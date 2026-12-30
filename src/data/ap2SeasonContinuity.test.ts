@@ -44,3 +44,4 @@ describe('AP2.2: 20-season league continuity stress', () => {
     assert.equal(records.length, 20 * 132);
   });
 });
+

@@ -1,3 +1,4 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import assert from 'node:assert/strict';
 import {describe,it} from 'node:test';
 import {createElement} from 'react';
@@ -125,7 +126,7 @@ describe('adjustable match playback',()=>{
   it('persists user controls before and during the match and preserves selection for the next round',()=>{
     const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage');let saved:string|null=null;
     const originalNow=Date.now;let time=startedAt;Date.now=()=>time;
-    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>saved,setItem:(_key:string,value:string)=>{saved=value;},removeItem:()=>{saved=null;}}});
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:createKeyedTestStorage(() => saved, value => { saved = value; })});
     const capture=(initialState:GameState)=>{
       let actions!: ReturnType<typeof useGame>;
       const Capture=()=>{actions=useGame();return null;};

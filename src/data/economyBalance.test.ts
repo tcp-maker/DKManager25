@@ -1,18 +1,20 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createNewClubGameState, GameProvider, loadGameState, purchasePlayer, useGame, type GameState } from '../context/GameContext';
+import { createNewClubGameState, GameProvider, getUpcomingCupFixture, loadGameState, purchasePlayer, useGame, type GameState } from '../context/GameContext';
 import { getSeasonFixtures, LEAGUES } from './leagues';
 import { getTeamSquad, selectMatchSquad } from './players';
-import { calculateAttendanceEstimate, calculatePeriodSummary, calculateWeeklyMediaIncome, calculateTicketRevenue, createEconomyTransaction, TICKET_PRICE } from '../lib/economy';
+import { calculateAttendanceEstimate, calculatePeriodSummary, calculateWeeklyMediaIncome, calculateWeeklySponsorIncome, calculateWeeklyOperationsCost, calculateTicketRevenue, createEconomyTransaction, TICKET_PRICE } from '../lib/economy';
 import { getWeekForecast, getStadiumUpgradePreview } from '../lib/economyPreview';
 import { playRequiredCupMatch } from './cupTestHelper';
 import EconomyView from '../components/EconomyView';
 import StadiumView from '../components/StadiumView';
 
 const budgets=[15000000,12000000,10500000,9500000];
-const media=[90000,75000,60000,45000];
+// AP3 isolated linear comparison tariff; historical AP2 remains unchanged.
+const media=[90000,80000,70000,60000];
 const buyXI=(state:GameState)=>selectMatchSquad(getTeamSquad(state.selectedClub)).reduce((next,p)=>purchasePlayer(next,p.id),state);
 const capture=(state:GameState)=>{
   let actions!:ReturnType<typeof useGame>;
@@ -22,7 +24,7 @@ const capture=(state:GameState)=>{
 };
 const withStorage=(callback:()=>void)=>{
   const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage');let saved:string|null=null;
-  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>saved,setItem:(_key:string,value:string)=>{saved=value;},removeItem:()=>{saved=null;}}});
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:createKeyedTestStorage(() => saved, value => { saved = value; })});
   try{callback();}finally{if(old)Object.defineProperty(globalThis,'localStorage',old);else Reflect.deleteProperty(globalThis,'localStorage');}
 };
 it('can buy a full club XI with at least 1.7m reserve at every starting club, and all 48 clubs have 11 home and 11 away fixtures',()=>{
@@ -41,7 +43,17 @@ it('can buy a full club XI with at least 1.7m reserve at every starting club, an
   }
   assert.equal(lowest,1710000);
 });
-it('changes only actual gate receipts with venue, while average operations and stadium preview stay identical',()=>{
+it('graduated media and ordinary operating contribution increase at every adjacent promotion for the same club',()=>{
+  const base=LEAGUES[3].teams[0];
+  const clubs=LEAGUES.map(league=>({...base,league:league.name}));
+  const sponsors=clubs.map(c=>calculateWeeklySponsorIncome(c,1200,75,3000,'none'));
+  const operating=clubs.map(c=>calculateWeeklyOperationsCost(c,1200,3000));
+  const contribution=clubs.map((c,i)=>calculateWeeklyMediaIncome(c)+sponsors[i]-operating[i]);
+  assert.deepEqual(clubs.map(c=>calculateWeeklyMediaIncome(c)),media);
+  for(let i=0;i<3;i++)assert.ok(sponsors[i]>sponsors[i+1]);
+  assert.deepEqual(contribution.slice(0,3).map((n,i)=>n-contribution[i+1]),[17000,9000,11000]);
+});
+it('changes actual gate receipts and marginal attendance costs with venue, while representative weekly net and payback stay identical',()=>{
   for(const [i,{teams}] of LEAGUES.entries()){
     const club=teams[0],base=buyXI(createNewClubGameState(club));
     const fixtures=getSeasonFixtures(club,base.leagueMembership);
@@ -49,20 +61,24 @@ it('changes only actual gate receipts with venue, while average operations and s
     const away=loadGameState({...base,week:fixtures.find(f=>!f.isHome)!.week})!;
     const h=getWeekForecast(home),a=getWeekForecast(away);
     assert.equal(h.mediaIncome,media[i]);assert.equal(a.mediaIncome,h.mediaIncome);
-    assert.equal(h.ticketRevenue,1200*TICKET_PRICE);assert.equal(a.ticketRevenue,0);
+    const attendance=Math.min(1200,base.stadiumCapacity);
+    const marginalCost=120*Math.max(0,attendance-500); // AP3 A120/500 comparison tariff
+    assert.equal(h.ticketRevenue,attendance*TICKET_PRICE);assert.equal(a.ticketRevenue,0);
     assert.equal(h.income-a.income,h.ticketRevenue);
-    assert.equal(h.expenses,a.expenses);
+    assert.equal(h.expenses-a.expenses,marginalCost);
+    assert.equal(h.operationsCost-a.operationsCost,marginalCost);
     assert.equal(h.averageWeekIncome,a.averageWeekIncome);
     assert.equal(h.averageWeekNet,a.averageWeekNet);
     assert.equal(h.averageTicketRevenue,h.ticketRevenue/2);
-    assert.equal(h.cashAfterSettlement-a.cashAfterSettlement,h.ticketRevenue);
+    assert.equal(h.cashAfterSettlement-a.cashAfterSettlement,h.ticketRevenue-marginalCost);
     assert.deepEqual(home.economy.boardStatus,away.economy.boardStatus);
     const previewHome=getStadiumUpgradePreview({...home,fanCount:5500});
     const previewAway=getStadiumUpgradePreview({...away,fanCount:5500});
-    assert.equal(previewHome.ticketChange,187500);
+    const newCapacity=base.stadiumCapacity+2500;
+    assert.equal(previewHome.ticketChange,75*(Math.min(5500,newCapacity)-Math.min(5500,base.stadiumCapacity)));
     assert.equal(previewHome.netChange,previewAway.netChange);
     assert.equal(previewHome.paybackWeeks,previewAway.paybackWeeks);
-    assert.equal(previewHome.after.ticketRevenue,5500*TICKET_PRICE);
+    assert.equal(previewHome.after.ticketRevenue,Math.min(5500,newCapacity)*TICKET_PRICE);
     assert.equal(previewAway.after.ticketRevenue,0);
   }
 });
@@ -76,7 +92,11 @@ it('settles every real league week exactly once in all four divisions, with 11 h
       actions.recordMatchResult(fixture,user,opponent);
       const played=loadGameState()!;
       assert.equal(played.week,fixture.week);
+      const cupFixture=getUpcomingCupFixture(played);
       playRequiredCupMatch(actions,played);
+      const cupHome=Boolean(cupFixture?.isHome);
+      const preSettlement=loadGameState()!;
+      const expectedCupOperations=cupHome?120*Math.max(0,Math.min(preSettlement.fanCount,preSettlement.stadiumCapacity)-500):0;
       const forecast=getWeekForecast(loadGameState()!);
       assert.equal(actions.handleNextWeek(`1-${fixture.week}`),fixture.isHome?forecast.ticketRevenue:0);
       assert.equal(actions.handleNextWeek(`1-${fixture.week}`),null);
@@ -88,6 +108,10 @@ it('settles every real league week exactly once in all four divisions, with 11 h
       assert.equal(entries.filter(t=>t.category==='wages').length,1);
       assert.equal(entries.filter(t=>t.category==='sponsor').length,1);
       assert.equal(entries.filter(t=>t.category==='operations').length,1);
+      const cupCosts=entries.filter(t=>t.category==='cup_operations');
+      assert.equal(cupCosts.length,Number(cupHome));
+      assert.ok(cupCosts.every(t=>t.type==='expense'));
+      assert.equal(cupCosts.reduce((n,t)=>n+t.amount,0),expectedCupOperations);
       assert.equal(settled.budget,forecast.cashAfterSettlement);
       assert.equal(settled.budget,cash+forecast.net);
       assert.equal(settled.economy.lastWeekSummary?.net,calculatePeriodSummary(entries,1,fixture.week).net);
@@ -98,7 +122,7 @@ it('settles every real league week exactly once in all four divisions, with 11 h
     assert.equal(final.economy.transactions.filter(t=>t.season===1&&t.category==='ticket_sales').length,11);
     assert.equal(final.economy.transactions.filter(t=>t.season===1&&t.category==='media_income').reduce((n,t)=>n+t.amount,0),22*media[i]);
     const completedCupMatches=final.cupSeasons[0].matches.filter(m=>m.isUserMatch);
-    assert.equal(final.economy.transactionSequence,11+99+completedCupMatches.length+completedCupMatches.filter(m=>m.homeTeamId===club.id).length);
+    assert.equal(final.economy.transactionSequence,11+99+completedCupMatches.length+2*completedCupMatches.filter(m=>m.homeTeamId===club.id).length);
     assert.equal(final.budget,initial.budget+operatingNet);
     assert.ok(final.cupSeasons[0].matches.length===47);
   }
@@ -113,7 +137,7 @@ it('keeps already-settled legacy accounts intact and excludes the old away gate 
     transactions:[home,away],lastProcessedWeekKey:`1-${Math.max(h.week,a.week)}`,transactionSequence:2}})!;
   assert.equal(legacy.budget,6000000);
   assert.deepEqual(legacy.economy.transactions,[home,away]);
-  assert.equal(getWeekForecast(legacy).mediaIncome,45000);
+  assert.equal(getWeekForecast(legacy).mediaIncome,60000); // new unsettled weeks use candidate profile; old postings remain unchanged
   const estimate=calculateAttendanceEstimate(legacy.economy.transactions,1,1200,3000,new Set(fixtures.filter(f=>f.isHome).map(f=>f.week)));
   assert.equal(estimate.average,1200);assert.equal(estimate.periodCount,1);
   assert.equal(calculateTicketRevenue(1200,3000),180000);

@@ -1,3 +1,4 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import { playRequiredCupMatch } from './cupTestHelper';
 import assert from 'node:assert/strict';
 import {describe,it} from 'node:test';
@@ -15,6 +16,7 @@ import {ACADEMY_LEVELS,ACADEMY_RULES,ACADEMY_CYCLE_WEEKS,getAcademyWeeklyCost,ge
 import {calculateSquadValue,estimateWeeklySalary} from '../lib/economy';
 import {getWeekForecast} from '../lib/economyPreview';
 import {agePlayerAtSeasonEnd} from '../lib/playerDevelopment';
+import { MAX_SQUAD_SIZE } from '../types/squads';
 
 const club=LEAGUES[3].teams[0];
 const source=Object.values(getTeamSquadRecord(club));
@@ -150,7 +152,7 @@ describe('academy budget, signing and long-term integration',()=>{
   });
   it('settles 22 paid academy weeks, retires at age 40, signs once and enforces 22 settled sale-lock weeks',()=>{
     const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage');let saved:string|null=null;
-    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>saved,setItem:(_key:string,value:string)=>{saved=value;},removeItem:()=>{saved=null;}}});
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:createKeyedTestStorage(() => saved, value => { saved = value; })});
     const capture=(initialState:GameState)=>{
       let actions!: ReturnType<typeof useGame>;
       const Capture=()=>{actions=useGame();return null;};
@@ -211,7 +213,7 @@ describe('academy budget, signing and long-term integration',()=>{
       assert.equal(getWeekForecast(current).wageBill-getWeekForecast(state).wageBill,player.salary-1000);
       // A full squad refuses a second signing rather than deleting the talent.
       const padded={...current.squad.players};
-      while(Object.keys(padded).length<20){const id=`test-fill-${Object.keys(padded).length}`;padded[id]={...source[1],id};}
+      while(Object.keys(padded).length<MAX_SQUAD_SIZE){const id=`test-fill-${Object.keys(padded).length}`;padded[id]={...source[1],id};}
       const full=loadGameState({...current,squad:{clubId:club.id,players:padded}})!;
       const fullActions=capture(full);
       assert.notEqual(fullActions.signAcademyPlayer(current.academy.candidates[0].player.id),null);

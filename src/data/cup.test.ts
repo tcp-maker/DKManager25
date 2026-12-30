@@ -1,3 +1,4 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { createElement } from 'react';
@@ -15,15 +16,9 @@ import EconomyView from '../components/EconomyView';
 
 const club=LEAGUES[3].teams[0];
 const reload=(state:GameState)=>loadGameState(JSON.parse(JSON.stringify(state)))!;
-const validLineup = (players: ReturnType<typeof getTeamSquadRecord>) => {
-  const ids = Object.keys(players);
-  const anchors = (['GK', 'DF', 'MF', 'FW'] as const).map(position => ids.find(id => players[id].position === position)!);
-  assert.ok(anchors.every(Boolean), 'Cup fixture requires all four tactical lines');
-  return [...new Set([...anchors, ...ids])].slice(0, 11);
-};
 const state=()=> {
   const players=getTeamSquadRecord(club);
-  return loadGameState({...createNewClubGameState(club),budget:1000000000,squad:{clubId:club.id,players},startingLineup:validLineup(players)})!;
+  return loadGameState({...createNewClubGameState(club),budget:1000000000,squad:{clubId:club.id,players},startingLineup:Object.keys(players).slice(0,11)})!;
 };
 const capture=(state:GameState)=>{
   let actions!:ReturnType<typeof useGame>;
@@ -33,7 +28,7 @@ const capture=(state:GameState)=>{
 };
 const withStorage=(callback:()=>void)=>{
   const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage');let saved:string|null=null;
-  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>saved,setItem:(_key:string,value:string)=>{saved=value;},removeItem:()=>{saved=null;}}});
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:createKeyedTestStorage(() => saved, value => { saved = value; })});
   try{callback();}finally{if(old)Object.defineProperty(globalThis,'localStorage',old);else Reflect.deleteProperty(globalThis,'localStorage');}
 };
 it('draws 48 unique clubs, gives 16 first round byes, eliminates 47 teams and archives the champion',()=>{
@@ -213,9 +208,9 @@ it('posts actual cup income once on weekly settlement, including seeded byes, ch
   for(const scenario of scenarios){
     const team=LEAGUES.flatMap(l=>l.teams).find(t=>t.id===scenario.clubId)!;
     const players=getTeamSquadRecord(team);
-    const initial=loadGameState({...createNewClubGameState(team),budget:1000000000,squad:{clubId:team.id,players},startingLineup:validLineup(players)})!;
+    const initial=loadGameState({...createNewClubGameState(team),budget:1000000000,squad:{clubId:team.id,players},startingLineup:Object.keys(players).slice(0,11)})!;
     const actions=capture(initial);
-    let totalPrize=0,totalGate=0,homeCupCount=0,prizeCount=0;
+    let totalPrize=0,totalGate=0,totalCupOperations=0,homeCupCount=0,prizeCount=0;
     for(const fixture of getSeasonFixtures(team,initial.leagueMembership)){
       actions.recordMatchResult(fixture,3,0);
       const played=loadGameState()!,cupFixture=getUpcomingCupFixture(played),before=getWeekForecast(played);
@@ -235,7 +230,11 @@ it('posts actual cup income once on weekly settlement, including seeded byes, ch
       const round=CUP_ROUND_WEEKS.findIndex(w=>w===fixture.week);
       const expectedPrize=cupFixture?(round===scenario.loseRound?(round===5?250000:0):[50000,100000,150000,250000,400000,750000][round]):0;
       assert.equal(after.cupPrizeIncome,expectedPrize);assert.equal(after.cupTicketRevenue,expectedGate);
-      assert.equal(after.cashAfterSettlement,before.cashAfterSettlement+expectedPrize+expectedGate);
+      // Candidate tariff A120/500: only a completed home cup match incurs the marginal cost.
+      const expectedCupOperations=cupFixture?.isHome?120*Math.max(0,Math.min(done.fanCount,done.stadiumCapacity)-500):0;
+      assert.equal(before.cupOperationsCost,0);
+      assert.equal(after.cupOperationsCost,expectedCupOperations);
+      assert.equal(after.cashAfterSettlement,before.cashAfterSettlement+expectedPrize+expectedGate-expectedCupOperations);
       const key=`1-${fixture.week}`;
       assert.notEqual(actions.handleNextWeek(key),null);
       assert.equal(actions.handleNextWeek(key),null);
@@ -246,14 +245,20 @@ it('posts actual cup income once on weekly settlement, including seeded byes, ch
       assert.equal(entries.filter(t=>t.category==='cup_prize').length,Number(expectedPrize>0));
       assert.equal(entries.find(t=>t.category==='cup_ticket_sales')?.amount??0,expectedGate);
       assert.equal(entries.find(t=>t.category==='cup_prize')?.amount??0,expectedPrize);
+      const cupCosts=entries.filter(t=>t.category==='cup_operations');
+      assert.equal(cupCosts.length,Number(!!cupFixture?.isHome));
+      assert.ok(cupCosts.every(t=>t.type==='expense'));
+      assert.equal(cupCosts.reduce((n,t)=>n+t.amount,0),expectedCupOperations);
       for(const category of ['wages','media_income','operations','sponsor'])assert.equal(entries.filter(t=>t.category===category).length,1);
-      totalPrize+=expectedPrize;totalGate+=expectedGate;
+      totalPrize+=expectedPrize;totalGate+=expectedGate;totalCupOperations+=expectedCupOperations;
       homeCupCount+=Number(!!cupFixture?.isHome);prizeCount+=Number(expectedPrize>0);
     }
     const final=reload(loadGameState()!);
     assert.equal(totalPrize,scenario.expected);
     const tickets=final.economy.transactions.filter(t=>t.season===1&&t.category==='cup_ticket_sales');
     assert.equal(tickets.length,homeCupCount);assert.equal(tickets.reduce((n,t)=>n+t.amount,0),totalGate);
+    const costs=final.economy.transactions.filter(t=>t.season===1&&t.category==='cup_operations');
+    assert.equal(costs.length,homeCupCount);assert.equal(costs.reduce((n,t)=>n+t.amount,0),totalCupOperations);
     const prizes=final.economy.transactions.filter(t=>t.season===1&&t.category==='cup_prize');
     assert.equal(prizes.length,prizeCount);assert.equal(prizes.reduce((n,t)=>n+t.amount,0),totalPrize);
     const entries=final.economy.transactions.filter(t=>t.season===1&&t.category==='ticket_sales');

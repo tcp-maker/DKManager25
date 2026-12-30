@@ -1,6 +1,6 @@
 import { getCurrentFixture, getWeeklyMatchResult, getUnsettledCupRecord, type GameState } from '../context/GameContext';
 import { getRepaymentPlan } from './loans';
-import { calculateOperatingForecast, STADIUM_UPGRADE_COST, STADIUM_UPGRADE_SEATS } from './economy';
+import { calculateOperatingForecast, calculateStadiumChange, calculateStadiumBookValueAfterChange, STADIUM_UPGRADE_SEATS, type StadiumChangeDirection } from './economy';
 
 // These projections only read committed match records. A pending simulation never supplies its result.
 export const getWeekForecast = (state: GameState, overrides: Partial<Parameters<typeof calculateOperatingForecast>[0]> = {}) =>
@@ -24,19 +24,29 @@ export const getWeekForecast = (state: GameState, overrides: Partial<Parameters<
     ...overrides,
   });
 
-export const getStadiumUpgradePreview = (state: GameState) => {
+/** Shared variable-capacity forecast using precisely the actual transaction valuation. */
+export const getStadiumChangePreview = (state: GameState, direction: StadiumChangeDirection, seats: number) => {
+  const change = calculateStadiumChange(state.stadiumCapacity, direction, seats);
+  if (!change) return null;
   const before = getWeekForecast(state);
-  const capacity = state.stadiumCapacity + STADIUM_UPGRADE_SEATS;
-  const cash = state.budget - STADIUM_UPGRADE_COST;
-  const stadiumBookValue = state.economy.stadiumBookValue + STADIUM_UPGRADE_COST;
+  const capacity = change.nextCapacity;
+  const cash = state.budget - change.cost;
+  const stadiumBookValue = calculateStadiumBookValueAfterChange(state.stadiumCapacity, state.economy.stadiumBookValue, change);
   const after = getWeekForecast(state, { cash, stadiumCapacity: capacity, stadiumBookValue });
   const netChange = after.averageWeekNet - before.averageWeekNet;
-  return { before, after, capacity, cash, netChange,
+  return { before, after, change, capacity, cash, stadiumBookValue, netChange,
     ticketChange: after.averageTicketRevenue - before.averageTicketRevenue,
     sponsorChange: after.sponsorIncome - before.sponsorIncome,
     operationsChange: after.operationsCost - before.operationsCost,
     interestChange: after.interestCost - before.interestCost,
-    paybackWeeks: netChange > 0 ? Math.ceil(STADIUM_UPGRADE_COST / netChange) : null };
+    paybackWeeks: netChange > 0 ? Math.ceil(change.cost / netChange) : null };
+};
+
+// Historical AP2 consumers retain their fixed 2,500-seat API; calculations are not duplicated.
+export const getStadiumUpgradePreview = (state: GameState) => {
+  const preview = getStadiumChangePreview(state, 'expand', STADIUM_UPGRADE_SEATS);
+  if (!preview) throw new Error('Invalid stadium capacity for legacy upgrade');
+  return preview;
 };
 
 export const getLoanPreview = (state: GameState, amount: number) => {

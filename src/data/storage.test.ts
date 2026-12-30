@@ -23,6 +23,12 @@ let releaseWrite: (() => void) | undefined;
 let failBrowserWrite = false;
 let failBrowserRead = false;
 let failNativeRead = false;
+let failNativeBackup = false;
+let failNativePrimary = false;
+let browserQuota = Infinity;
+const quotaError = () => Object.assign(new Error('Quota exceeded'), { name: 'QuotaExceededError' });
+const storedLength = (...values: Array<string | null>) => values.reduce((total, value) => total + (value?.length ?? 0), 0);
+
 
 before(async () => {
   Capacitor.isNativePlatform = () => native;
@@ -41,6 +47,8 @@ before(async () => {
       return { value: history ? nativeHistory : backup ? nativeBackup : nativeValue };
     }
     if (method === 'set') {
+      if (backup && failNativeBackup) throw new Error('Native backup unavailable');
+      if (!backup && !history && failNativePrimary) throw new Error('Native primary unavailable');
       if (releaseWrite) await new Promise<void>(resolve => { releaseWrite = resolve; });
       if (history) nativeHistory = options.value!;
       else if (backup) nativeBackup = options.value!;
@@ -65,6 +73,10 @@ before(async () => {
           failBrowserWrite = false;
           throw new Error('Storage full');
         }
+        const size = key.endsWith('_history_v1') ? storedLength(value, browserValue, browserBackup)
+          : key.endsWith('_backup') ? storedLength(value, browserValue, browserHistory)
+          : storedLength(value, browserBackup, browserHistory);
+        if (size > browserQuota) throw quotaError();
         if (key.endsWith('_history_v1')) browserHistory = value;
         else if (key.endsWith('_backup')) browserBackup = value;
         else browserValue = value;
@@ -311,6 +323,8 @@ describe('U16 release regression: versioned save history', () => {
     }
     const versions = await storage.listVersionedSaves();
     assert.equal(versions.length, 3);
+    assert.deepEqual(versions[1].state, career(11));
+    assert.equal(JSON.parse(browserHistory!).length, 3);
     assert.deepEqual(versions[0].state, career(12));
     assert.deepEqual(versions[2].state, career(10));
     assert.ok(versions.every(item => item.status === 'valid' && item.sizeBytes > 0));
@@ -322,11 +336,7 @@ describe('U16 release regression: versioned save history', () => {
   it('does not duplicate automatic snapshots for rapid consecutive saves', async () => {
     native = false;
     await storage.deleteStoredGameState();
-    await storage.saveStoredGameState(career(1));
-    await storage.saveStoredGameState(career(2));
-    await storage.saveStoredGameState(career(3));
-    // Browser history writes are asynchronous and must not break the active save.
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await Promise.all([storage.saveStoredGameState(career(1)), storage.saveStoredGameState(career(2)), storage.saveStoredGameState(career(3))]);
     assert.equal((await storage.listVersionedSaves()).length, 1);
     assert.deepEqual(storage.loadStoredGameState(), career(3));
   });
@@ -334,9 +344,10 @@ describe('U16 release regression: versioned save history', () => {
   it('clears history on career reset without restoring an old career', async () => {
     native = false;
     await storage.deleteStoredGameState();
-    await storage.saveStoredGameState(career(5));
-    await storage.createInternalSnapshot();
-    await storage.deleteStoredGameState();
+    const save = storage.saveStoredGameState(career(5));
+    const snapshot = storage.createInternalSnapshot();
+    const reset = storage.deleteStoredGameState();
+    await Promise.all([save, snapshot, reset]);
     assert.equal((await storage.listVersionedSaves()).length, 0);
     assert.deepEqual(storage.loadStoredGameResult(), { status: 'missing' });
   });
@@ -345,5 +356,146 @@ describe('U16 release regression: versioned save history', () => {
     native = false;
     await storage.deleteStoredGameState();
     await assert.rejects(storage.createInternalSnapshot(), /Ingen aktiv gemning/);
+  });
+});
+
+describe('AP1: primary save priority under storage limits', () => {
+  const career = (week: number, notes = '') => ({ selectedClub: { id: 'bk-frem' }, season: 3, week, notes });
+  const historical = (week: number) => ({ id: String(week), createdAt: new Date().toISOString(), raw: JSON.stringify(career(week, 'history'.repeat(100))) });
+
+  it('commits the primary when only the optional browser reserve cannot fit', async () => {
+    native = false;
+    await storage.deleteStoredGameState();
+    const first = career(1, 'a'.repeat(1000));
+    const second = career(2, 'b'.repeat(1000));
+    browserValue = JSON.stringify(first);
+    browserBackup = JSON.stringify(career(0));
+    const previousReserve = browserBackup;
+    browserHistory = JSON.stringify([historical(0)]);
+    browserQuota = storedLength(JSON.stringify(second), browserHistory, previousReserve);
+    try {
+      await storage.saveStoredGameState(second);
+      assert.deepEqual(JSON.parse(browserValue!), second);
+      assert.equal(browserBackup, previousReserve);
+      assert.match(storage.getSaveProtectionWarning() ?? '', /reservekopien/);
+    } finally { browserQuota = Infinity; await storage.deleteStoredGameState(); }
+  });
+
+  it('evicts the oldest optional history first and retains a valid latest reserve', async () => {
+    native = false;
+    await storage.deleteStoredGameState();
+    const first = career(3, 'a'.repeat(100));
+    // Large representative packed state, not a second career simulation.
+    const next = { ...career(4), results: Array.from({ length: 7000 }, () => ({ description: 'Gentaget kampreferat '.repeat(5), score: '2-1' })) };
+    const { encodeGameSave, decodeGameSave } = await import('../platform/saveCodec');
+    const packed = encodeGameSave(next);
+    assert.ok(JSON.stringify(next).length > 600000);
+    assert.equal(JSON.parse(packed).format, 'dkm-lz-1');
+    browserValue = JSON.stringify(first);
+    browserBackup = JSON.stringify(career(2, 'a'.repeat(100)));
+    browserHistory = JSON.stringify([historical(3), historical(2), historical(1)]);
+    const retained = JSON.stringify([historical(3), historical(2)]);
+    browserQuota = storedLength(packed, retained, JSON.stringify(first));
+    try {
+      await storage.saveStoredGameState(next);
+      assert.deepEqual(decodeGameSave(browserValue!), next);
+      assert.deepEqual(JSON.parse(browserHistory!).map((item: { id: string }) => item.id), ['3', '2']);
+      assert.deepEqual(JSON.parse(browserBackup!), first);
+      assert.match(storage.getSaveProtectionWarning() ?? '', /versionshistorikken/);
+    } finally { browserQuota = Infinity; await storage.deleteStoredGameState(); }
+  });
+
+  it('continues pruning if a reduced quota rejects even the shortened history', async () => {
+    native = false;
+    await storage.deleteStoredGameState();
+    const first = career(3, 'a'.repeat(100));
+    const next = career(4, 'b'.repeat(140));
+    browserValue = JSON.stringify(first);
+    browserBackup = JSON.stringify(career(2));
+    browserHistory = JSON.stringify([historical(3), historical(2), historical(1)]);
+    browserQuota = JSON.stringify(next).length;
+    try {
+      await storage.saveStoredGameState(next);
+      assert.deepEqual(JSON.parse(browserValue!), next);
+      assert.equal(browserHistory, null);
+      assert.match(storage.getSaveProtectionWarning() ?? '', /versionshistorikken/);
+      assert.match(storage.getSaveProtectionWarning() ?? '', /reservekopien/);
+    } finally { browserQuota = Infinity; await storage.deleteStoredGameState(); }
+  });
+
+  it('preserves active bytes when a reduced quota rejects shortened history and the primary', async () => {
+    native = false;
+    await storage.deleteStoredGameState();
+    const first = career(3, 'a'.repeat(100));
+    const next = career(4, 'b'.repeat(140));
+    const original = JSON.stringify(first);
+    browserValue = original;
+    browserBackup = JSON.stringify(career(2));
+    browserHistory = JSON.stringify([historical(3), historical(2), historical(1)]);
+    browserQuota = JSON.stringify(next).length - 1;
+    try {
+      await assert.rejects(storage.saveStoredGameState(next), /Quota exceeded/);
+      assert.equal(browserValue, original);
+      assert.deepEqual(storage.loadStoredGameResult(), { status: 'valid', state: first });
+      assert.match(storage.getSaveProtectionWarning() ?? '', /versionshistorikken/);
+    } finally { browserQuota = Infinity; await storage.deleteStoredGameState(); }
+  });
+
+  it('rejects an oversized primary and restores original optional data, without losing the active career', async () => {
+    native = false;
+    await storage.deleteStoredGameState();
+    const first = career(3, 'a'.repeat(100));
+    browserValue = JSON.stringify(first);
+    browserBackup = JSON.stringify(career(2));
+    browserHistory = JSON.stringify([historical(1)]);
+    const original = [browserValue, browserBackup, browserHistory];
+    browserQuota = storedLength(...original);
+    try {
+      await assert.rejects(storage.saveStoredGameState(career(4, 'b'.repeat(browserQuota * 2))), /Quota exceeded/);
+      assert.deepEqual([browserValue, browserBackup, browserHistory], original);
+      assert.deepEqual(storage.loadStoredGameResult(), { status: 'valid', state: first });
+    } finally { browserQuota = Infinity; await storage.deleteStoredGameState(); }
+  });
+
+  it('prunes a legacy ten-entry history without changing the new primary', async () => {
+    native = false;
+    await storage.deleteStoredGameState();
+    browserHistory = JSON.stringify(Array.from({ length: 10 }, (_, index) => historical(10 - index)));
+    await storage.saveStoredGameState(career(11));
+    assert.deepEqual(JSON.parse(browserValue!), career(11));
+    assert.deepEqual(JSON.parse(browserHistory!).map((item: { id: string }) => item.id), ['10', '9', '8']);
+  });
+
+  it('orders a queued native manual snapshot before reset and leaves no old history', async () => {
+    native = true;
+    await storage.deleteStoredGameState();
+    const save = storage.saveStoredGameState(career(1));
+    const snapshot = storage.createInternalSnapshot();
+    const reset = storage.deleteStoredGameState();
+    await Promise.all([save, snapshot, reset]);
+    assert.equal(nativeValue, null);
+    assert.equal(nativeBackup, null);
+    assert.equal(nativeHistory, null);
+  });
+
+  it('separates native reserve failure from primary failure and keeps the queue usable', async () => {
+    native = true;
+    await storage.deleteStoredGameState();
+    const first = career(1), second = career(2), third = career(3);
+    await storage.saveStoredGameState(first);
+    try {
+      failNativeBackup = true;
+      await storage.saveStoredGameState(second);
+      assert.deepEqual(JSON.parse(nativeValue!), second);
+      assert.match(storage.getSaveProtectionWarning() ?? '', /reservekopien/);
+      failNativeBackup = false;
+      failNativePrimary = true;
+      await assert.rejects(storage.saveStoredGameState(third), /Native primary unavailable/);
+      assert.deepEqual(JSON.parse(nativeValue!), second);
+      failNativePrimary = false;
+      await storage.saveStoredGameState(third);
+      assert.deepEqual(JSON.parse(nativeValue!), third);
+      assert.deepEqual(JSON.parse(nativeBackup!), second);
+    } finally { failNativeBackup = failNativePrimary = false; await storage.deleteStoredGameState(); }
   });
 });

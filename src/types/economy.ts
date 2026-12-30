@@ -1,8 +1,10 @@
+import type { BankWarningEvent } from '../lib/bankCredit';
 export type EconomyTransactionType = 'income' | 'expense';
 
 export type EconomyTransactionCategory =
   | 'ticket_sales'
   | 'cup_ticket_sales'
+  | 'cup_operations'
   | 'cup_prize'
   | 'sponsor'
   | 'media_income'
@@ -76,6 +78,7 @@ export interface EconomyState {
   boardStatus: BoardStatus;
   consecutiveCrisisWeeks: number;
   isBankrupt: boolean;
+  bankWarningHistory?: BankWarningEvent[];
   lastProcessedWeekKey: string | null;
   lastLoanWeekKey: string | null;
   lastWeekSummary: EconomyPeriodSummary | null;
@@ -84,6 +87,7 @@ export interface EconomyState {
 export const ECONOMY_CATEGORY_LABELS: Record<EconomyTransactionCategory, string> = {
   ticket_sales: 'Billetsalg · liga',
   cup_ticket_sales: 'Billetsalg · pokal',
+  cup_operations: 'Pokaldrift',
   cup_prize: 'Pokalpræmier',
   sponsor: 'Sponsor',
   media_income: 'Medie- og TV-indtægter',

@@ -1,3 +1,4 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import { getWeekForecast } from '../lib/economyPreview';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -13,12 +14,6 @@ import LeagueTablesView from '../components/LeagueTablesView';
 import MatchView from '../components/MatchView';
 import type { Club } from '../types/clubs';
 
-const validLineup = (players: ReturnType<typeof getTeamSquadRecord>) => {
-  const ids = Object.keys(players);
-  const anchors = (['GK', 'DF', 'MF', 'FW'] as const).map(position => ids.find(id => players[id].position === position)!);
-  assert.ok(anchors.every(Boolean), 'Promotion fixture requires all four tactical lines');
-  return [...new Set([...anchors, ...ids])].slice(0, 11);
-};
 const initial = createInitialLeagueMembership();
 const club = LEAGUES[3].teams[0];
 const allIds = Object.values(initial).flat().sort();
@@ -140,13 +135,13 @@ describe('promotion and relegation across all four divisions', () => {
     const baseline = createNewClubGameState(club);
     const state = {
       ...baseline, week: 22, budget: 100000000, coachLevel: 3,
-      squad: { clubId: club.id, players }, startingLineup: validLineup(players),
+      squad: { clubId: club.id, players }, startingLineup: Object.keys(players).slice(0, 11),
       leagueMatches: seasonRecords(club, initial, 1, 'win'),
     };
     const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
     let saved: string | null = null;
     Object.defineProperty(globalThis, 'localStorage', {
-      configurable: true, value: { getItem: () => saved, setItem: (_key: string, value: string) => { saved = value; }, removeItem: () => { saved = null; } },
+      configurable: true, value: createKeyedTestStorage(() => saved, value => { saved = value; }),
     });
     try {
       let actions!: ReturnType<typeof useGame>;
@@ -170,9 +165,10 @@ describe('promotion and relegation across all four divisions', () => {
       for (const [id, player] of Object.entries(before.transferMarket)) assert.equal(promoted.transferMarket[id].age, player.age + 1);
       assert.equal(promoted.economy.stadiumBookValue, baseline.economy.stadiumBookValue);
       assert.equal(promoted.economy.transactions.filter(t => t.category === 'coach_wages').length, 1);
-      assert.equal(promoted.economy.transactions.find(t=>t.category==='media_income')?.amount,45000);
-      assert.equal(getWeekForecast(before).mediaIncome,45000);
-      assert.equal(getWeekForecast(promoted).mediaIncome,60000);
+      assert.equal(promoted.economy.transactions.find(t=>t.category==='media_income')?.amount,60000); // D3 linear candidate tariff
+      // Promotion applies the new division only to future settlements.
+      assert.equal(getWeekForecast(before).mediaIncome,60000);
+      assert.equal(getWeekForecast(promoted).mediaIncome,70000);
       assert.equal(promoted.budget,getWeekForecast(before).cashAfterSettlement);
       assert.equal(promoted.seasonHistory[0].leagueName, '3. division');
       assert.equal(promoted.seasonHistory[0].nextLeagueName, '2. division');

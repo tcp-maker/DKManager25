@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useGame } from '../context/GameContext';
 import { encodeGameSave } from '../platform/saveCodec';
-import { isUsingNativeStorage, listInternalSaves, listVersionedSaves, createInternalSnapshot, type VersionedSaveEntry, type InternalSaveEntry } from '../platform/storage';
+import { isUsingNativeStorage, listInternalSaves, listVersionedSaves, createInternalSnapshot, getSaveProtectionWarning, HISTORY_LIMIT, type VersionedSaveEntry, type InternalSaveEntry } from '../platform/storage';
 
 const SaveBackup: React.FC = () => {
   const { gameState, restoreGameState, saveStatus, lastSavedAt } = useGame();
@@ -14,14 +14,16 @@ const SaveBackup: React.FC = () => {
   const [entries, setEntries] = useState<InternalSaveEntry[]>([]);
   const [history, setHistory] = useState<VersionedSaveEntry[]>([]);
   const [registerError, setRegisterError] = useState('');
+  const [protectionWarning, setProtectionWarning] = useState<string | null>(null);
   const refreshRegister = async () => {
     try { setEntries(await listInternalSaves()); setHistory(await listVersionedSaves()); setRegisterError(''); }
     catch { setRegisterError('Kunne ikke læse filregisteret.'); }
+    finally { setProtectionWarning(getSaveProtectionWarning()); }
   };
   useEffect(() => { void refreshRegister(); }, [saveStatus, lastSavedAt]);
   const snapshotNow = async () => {
     try { await createInternalSnapshot(); await refreshRegister(); setMessage('Intern sikkerhedskopi oprettet.'); }
-    catch { setMessage('Kunne ikke oprette intern sikkerhedskopi. Eksportér en JSON-fil i stedet.'); }
+    catch { setProtectionWarning(getSaveProtectionWarning()); setMessage('Kunne ikke oprette intern sikkerhedskopi. Eksportér en JSON-fil i stedet.'); }
   };
   const restoreVersion = async (id: string) => {
     try {
@@ -67,7 +69,7 @@ const SaveBackup: React.FC = () => {
       if (backup.format !== 'dkmanager25-backup' || backup.version !== 1) throw new Error('Ukendt sikkerhedskopiformat.');
       if (!window.confirm('Import erstatter dit nuværende spil og managerarkiv. Har du eksporteret en sikkerhedskopi først?')) return;
       if (!restoreGameState(backup.gameState)) throw new Error('Spildata kunne ikke indlæses.');
-      setMessage('Spillet er gendannet. Genindlæs siden, hvis visningen ikke opdateres.');
+      setMessage('Spillet er indlæst. Vent på Gemt, før du lukker spillet.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Kunne ikke importere filen.');
     } finally {
@@ -85,6 +87,7 @@ const SaveBackup: React.FC = () => {
     </dl>
     <p className="mt-2 text-xs text-gray-600">Tidspunktet gælder den aktuelle åbne session. Størrelsen er et estimat af spildata, ikke en liste over filer på enheden. En JSON-eksport gemmes først eksternt, når du selv vælger at gemme filen.</p>
     <p className="mt-1 text-xs font-medium text-amber-800">Vigtigt: Lokale gemninger kan gå tabt ved afinstallation eller rydning af browserdata. Opbevar en eksporteret JSON-fil separat.</p>
+    {protectionWarning && <p role="alert" className="mt-1 text-xs font-medium text-amber-800">{protectionWarning}</p>}
     <h4 className="mt-4 font-semibold">Internt filregister</h4>
     <p className="mt-1 text-xs text-gray-600">Viser kun spillets egne interne gemninger, ikke filer i iPhones arkiv. Tidspunkter for de enkelte interne filer registreres ikke.</p>
     <div className="mt-2 overflow-x-auto">
@@ -98,8 +101,8 @@ const SaveBackup: React.FC = () => {
       </tbody></table>
     </div>
     <div className="mt-4">
-      <h4 className="font-semibold">Versionshistorik (maks. 10)</h4>
-      <p className="mt-1 text-xs text-gray-600">En automatisk historikkopi højst én gang i døgnet ved gemning. Du kan også oprette en kopi manuelt. Gamle kopier fjernes, når der er mere end 10. Kopierne er lokale på denne enhed/browser.</p>
+      <h4 className="font-semibold">Versionshistorik (maks. {HISTORY_LIMIT})</h4>
+      <p className="mt-1 text-xs text-gray-600">En automatisk historikkopi højst én gang i døgnet ved gemning. Du kan også oprette en kopi manuelt. Gamle kopier fjernes, når der er mere end {HISTORY_LIMIT}. Kopierne er lokale på denne enhed/browser.</p>
       <button type="button" onClick={() => void snapshotNow()} className="mt-2 rounded bg-blue-700 px-3 py-2 text-sm font-semibold text-white">Opret intern sikkerhedskopi</button>
       <div className="mt-2 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Oprettet</th><th>Status</th><th>Størrelse</th><th>Handling</th></tr></thead><tbody>
         {history.map(item => <tr key={item.id} className="border-t border-gray-200">

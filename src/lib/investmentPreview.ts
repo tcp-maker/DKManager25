@@ -1,6 +1,6 @@
 import type { GameState } from '../context/GameContext';
-import { getWeekForecast, getStadiumUpgradePreview } from './economyPreview';
-import { STADIUM_UPGRADE_COST } from './economy';
+import { getWeekForecast, getStadiumChangePreview, getStadiumUpgradePreview } from './economyPreview';
+import { STADIUM_UPGRADE_COST, STADIUM_CAPACITY_STEPS } from './economy';
 import { getFacilityUpgradeCost, TRAINING_FACILITY_COSTS, MEDICAL_FACILITY_COSTS, getTrainingWeeklyMaintenance, getMedicalWeeklyMaintenance } from './facilities';
 import { getAcademyWeeklyCost } from './academyRules';
 
@@ -27,6 +27,12 @@ export const getInvestmentOptions = (state: GameState) => {
     - getMedicalWeeklyMaintenance(state.medicalFacilityLevel);
   return {
     baseline,
+    stadiumOptions: (['expand', 'reduce'] as const).flatMap(direction => STADIUM_CAPACITY_STEPS.flatMap(seats => {
+      const preview = getStadiumChangePreview(state, direction, seats);
+      return preview ? [{ kind: 'stadium' as const, direction, seats, cost: preview.change.cost,
+        affordable: preview.cash >= 0, weeklyNetChange: preview.netChange,
+        paybackWeeks: preview.paybackWeeks, projectedCashAfterPurchase: preview.cash }] : [];
+    })),
     stadium: {
       kind: 'stadium' as const,
       cost: STADIUM_UPGRADE_COST,

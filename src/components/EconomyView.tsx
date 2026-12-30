@@ -107,8 +107,8 @@ const EconomyView: React.FC = () => {
   const rows = [
     [forecast.isHome?'Billetsalg · ligahjemmekamp':'Billetsalg · udekamp (0 kr)', forecast.ticketRevenue], ['Sponsorindtægter', forecast.sponsorIncome], ['Medie- og TV-indtægter', forecast.mediaIncome],
     ['Billetsalg · pokal (afsluttet kamp)', forecast.cupTicketRevenue], ['Pokalpræmie (afsluttet kamp)', forecast.cupPrizeIncome],
-    ['Spillerlønninger', -forecast.wageBill], ['Trænerløn', -forecast.coachSalary], ['Klub- og stadiondrift', -forecast.operationsCost], ['Vedligeholdelse · træningsanlæg', -forecast.trainingMaintenance], ['Vedligeholdelse · medicinsk anlæg', -forecast.medicalMaintenance], ['Ungdomsakademi', -forecast.academyCost],
-    ['Renter', -forecast.interestCost],
+    ['Spillerlønninger', -forecast.wageBill], ['Trænerløn', -forecast.coachSalary], ['Klub- og stadiondrift', -forecast.operationsCost], ['Pokaldrift', -forecast.cupOperationsCost], ['Vedligeholdelse · træningsanlæg', -forecast.trainingMaintenance], ['Vedligeholdelse · medicinsk anlæg', -forecast.medicalMaintenance], ['Ungdomsakademi', -forecast.academyCost],
+    ['Renter · almindelige lån', -forecast.ordinaryInterestCost], ['Renter · kassekredit', -forecast.overdraftInterestCost],
     ['Afdrag på gæld', -forecast.principalRepayment],
   ] as const;
 
@@ -140,7 +140,7 @@ const EconomyView: React.FC = () => {
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
         <Metric label="Kassebeholdning" value={gameState.budget} />
-        <Metric label="Gæld" value={gameState.economy.debt} neutral />
+        <Metric label="Samlet bankgæld" value={forecast.bankCredit.totalBankDebt} neutral />
         <Metric label="Klubværdi" value={forecast.solvency.clubValue} neutral />
         <Metric label="Egenkapital" value={forecast.equity} />
         <Metric label="Sæsonbalance (bogført)" value={seasonSummary.net} signed />
@@ -148,10 +148,27 @@ const EconomyView: React.FC = () => {
 
       <section aria-label="Konkursgrænse" className="mb-6 rounded-lg border border-slate-200 bg-white p-3 text-sm">
         <p>Egenkapital i procent af klubværdi (ca.): <strong>{(forecast.solvency.equityRatio * 100).toLocaleString('da-DK', { maximumFractionDigits: 2 })}%</strong></p>
-        <p>Konkursgrænse: <strong>{formatCurrency(forecast.solvency.bankruptcyThreshold)} (−50%)</strong>. Klubben lukker straks, hvis grænsen nås eller overskrides nedad.</p>
+        <p>Konkursgrænse: <strong>{formatCurrency(forecast.solvency.bankruptcyThreshold)} (egenkapital)</strong>. Klubben lukker straks, hvis grænsen nås eller overskrides nedad.</p>
         <p>Afstand til konkursgrænsen: <strong>{formatCurrency(Math.max(0, forecast.equity - forecast.solvency.bankruptcyThreshold))}</strong></p>
-        <p className="text-xs text-slate-600">Klubværdi = positiv kasse + trupværdi + stadionværdi. Negativ kasse er en forpligtelse.</p>
+        <p className="text-xs text-slate-600">Egenkapital = kasse + trupværdi + stadionværdi − restgæld på almindelige lån. Negativ kasse er allerede en forpligtelse.</p>
         {!isWeekProcessed && forecast.projectedSolvency.isBankrupt && <p role="alert" className="mt-2 font-semibold text-red-800">Prognose: klubben går konkurs ved næste afregning, hvis økonomien udvikler sig som forventet.</p>}
+      </section>
+      <section aria-label="Kassekredit" className="mb-6 rounded-lg border border-slate-200 bg-white p-4 text-sm">
+        <h2 className="text-xl font-bold">Kassekredit</h2>
+        <dl className="mt-2 space-y-1">
+          <div className="flex justify-between gap-2"><dt>Kreditramme (10% af egenkapital før træk)</dt><dd className="font-semibold">{formatCurrency(forecast.bankCredit.creditLimit)}</dd></div>
+          <div className="flex justify-between gap-2"><dt>Trukket på kredit</dt><dd>{formatCurrency(forecast.bankCredit.used)}</dd></div>
+          <div className="flex justify-between gap-2"><dt>Ledig kredit</dt><dd>{formatCurrency(forecast.bankCredit.availableCredit)}</dd></div>
+          <div className="flex justify-between gap-2"><dt>Over kreditrammen</dt><dd>{formatCurrency(forecast.bankCredit.excess)}</dd></div>
+          <div className="flex justify-between gap-2"><dt>Ugentlig rente på kredit</dt><dd>{formatCurrency(forecast.overdraftInterestCost)}</dd></div>
+        </dl>
+        <p className="mt-2">Samme ugentlige rentesats som almindelige lån. Renter opkræves kun på den anvendte kredit ved ugens start.</p>
+        <p role={forecast.bankCredit.warning > 0 ? "alert" : undefined} className={forecast.bankCredit.warning > 0 ? "mt-2 font-semibold text-amber-800" : "mt-2"}>
+          {forecast.bankCredit.warning === 0 ? "Ingen bankadvarsler" : forecast.bankCredit.warning === 6 ? "Konkursindstilling: egenkapitalen er opbrugt" : `Bankadvarsel ${forecast.bankCredit.warning} af 5`}
+        </p>
+        <p className="text-xs text-slate-600">1: Kredit i brug · 2: 10% · 3: 25% · 4: 50% · 5: 75% · Konkurs: egenkapital 0 kr. eller derunder.</p>
+        {!isWeekProcessed && forecast.projectedBankCredit.warning > forecast.bankCredit.warning && <p className="mt-2 font-semibold text-amber-800">Næste afregning: {forecast.projectedBankCredit.warning === 6 ? "konkursindstilling" : `bankadvarsel ${forecast.projectedBankCredit.warning} af 5`} forventes.</p>}
+        {(gameState.economy.bankWarningHistory?.length ?? 0) > 0 && <details className="mt-3"><summary>Bankens advarselshistorik</summary><ul className="mt-2 space-y-1">{[...(gameState.economy.bankWarningHistory ?? [])].reverse().map((event,i)=><li key={i}>S{event.season} U{event.week}: niveau {event.from} → {event.to} · {formatCurrency(event.used)}</li>)}</ul></details>}
       </section>
       {(boardStatus.level !== 'Stabil' || crisisWeeks > 0 || (!isWeekProcessed && forecast.cashAfterSettlement < 0)) && (
         <section aria-label="Økonomisk risiko" className={`mb-6 rounded-lg border p-4 ${boardStatus.level === 'Krise' ? 'border-red-300 bg-red-50 text-red-900' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>
@@ -209,10 +226,10 @@ const EconomyView: React.FC = () => {
 
       <section className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
         <h2 className="text-xl font-bold">Finansiering</h2>
-        <p className="mt-1 text-sm text-gray-600">Den samlede gæld må højst være {LOAN_EQUITY_LIMIT * 100}% af klubbens egenkapital. Vælg et beløb op til den ledige ramme. Ét nyt lån pr. uge.</p>
+        <p className="mt-1 text-sm text-gray-600">Ved optagelse af almindeligt lån må den samlede bankgæld højst være {LOAN_EQUITY_LIMIT * 100}% af klubbens egenkapital. Vælg et beløb op til den ledige ramme. Ét nyt lån pr. uge.</p>
         <dl className="mt-4 divide-y divide-slate-100 text-sm">
           {[
-            ['Aktuel restgæld', formatCurrency(gameState.economy.debt)],
+            ['Restgæld på almindelige lån', formatCurrency(gameState.economy.debt)],
             ['Rente pr. sæson (22 uger)', `${SEASON_INTEREST_RATE * 100}%`],
             ['Rente pr. uge', `${(forecast.interestRate * 100).toLocaleString('da-DK', { maximumFractionDigits: 4 })}%`],
             ['Forventet renteudgift pr. uge', formatCurrency(forecast.interestCost)],
@@ -220,7 +237,7 @@ const EconomyView: React.FC = () => {
             ['Ledig låneramme', formatCurrency(loanOffer.amount)],
           ].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-2 py-2"><dt>{label}</dt><dd className="font-semibold tabular-nums">{value}</dd></div>)}
         </dl>
-        {gameState.economy.debt > loanOffer.maxDebt && <p className="mt-2 text-sm font-semibold text-amber-800">Gælden ligger over den aktuelle ramme. Nye lån er blokeret; den eksisterende afdragsplan fortsætter.</p>}
+        {forecast.bankCredit.totalBankDebt > loanOffer.maxDebt && <p className="mt-2 text-sm font-semibold text-amber-800">Gælden ligger over den aktuelle ramme. Nye lån er blokeret; den eksisterende afdragsplan fortsætter.</p>}
         {repayment.max > 0 ? (
           <section aria-labelledby="repayment-heading" className="my-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
             <h3 id="repayment-heading" className="text-lg font-bold text-slate-900">Ugentligt afdrag</h3>
@@ -239,8 +256,8 @@ const EconomyView: React.FC = () => {
               <button type="button" className="rounded border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-800" disabled={repayment.amount === repayment.max} onClick={() => setWeeklyRepayment(repayment.max)}>Indfri hele gælden</button>
             </div>
             <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-              <div><dt className="text-slate-600">Ugens minimumsbetaling (afdrag + renter)</dt><dd className="font-bold">{formatCurrency(repayment.minimum + forecast.interestCost)}</dd></div>
-              <div><dt className="text-slate-600">Afdrag + renter ved næste afregning</dt><dd className="font-bold">{formatCurrency(repayment.amount + forecast.interestCost)}</dd></div>
+              <div><dt className="text-slate-600">Ugens minimumsbetaling (afdrag + renter)</dt><dd className="font-bold">{formatCurrency(repayment.minimum + forecast.ordinaryInterestCost)}</dd></div>
+              <div><dt className="text-slate-600">Afdrag + renter ved næste afregning</dt><dd className="font-bold">{formatCurrency(repayment.amount + forecast.ordinaryInterestCost)}</dd></div>
               <div><dt className="text-slate-600">Restgæld efter næste afregning</dt><dd className="font-bold">{formatCurrency(repayment.max - repayment.amount)}</dd></div>
               <div><dt className="text-slate-600">Aktive lån</dt><dd className="font-bold">{repayment.loans.length}</dd></div>
               <div><dt className="text-slate-600">Resterende uger ved minimum</dt><dd className="font-bold">{repayment.remainingAtMinimum}</dd></div>
@@ -277,7 +294,7 @@ const EconomyView: React.FC = () => {
             <p>Ny kasse: {formatCurrency(loanPreview.cash)} · ny gæld: {formatCurrency(loanPreview.debt)}</p>
             <p>Ny ugentlig renteudgift: {formatCurrency(loanPreview.forecast.interestCost)} ({formatCurrency(loanPreview.forecast.interestCost - forecast.interestCost, true)})</p>
             <p>Nyt minimumsafdrag: {formatCurrency(loanPreview.repayment.minimum)} · samlet valgt afdrag: {formatCurrency(loanPreview.repayment.amount)}</p>
-            <p>Ny minimumsbetaling inkl. renter: {formatCurrency(loanPreview.repayment.minimum + loanPreview.forecast.interestCost)}</p>
+            <p>Ny minimumsbetaling inkl. renter: {formatCurrency(loanPreview.repayment.minimum + loanPreview.forecast.ordinaryInterestCost)}</p>
             <p>Forventet kasse efter afregning: {formatCurrency(loanPreview.forecast.cashAfterSettlement)}</p>
             {loanPreview.forecast.cashAfterSettlement < 0 && <p className="font-semibold text-red-800">Prognose: risiko for negativ kasse.</p>}
           </div>

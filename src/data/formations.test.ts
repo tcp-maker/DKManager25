@@ -1,3 +1,4 @@
+import { createKeyedTestStorage } from './keyedTestStorage';
 import assert from 'node:assert/strict';
 import { describe,it } from 'node:test';
 import { createElement } from 'react';
@@ -27,7 +28,7 @@ const capture=(state:GameState)=>{
 const reload=(state:GameState)=>loadGameState(JSON.parse(JSON.stringify(state)))!;
 const withStorage=(callback:()=>void)=>{
   const prior=Object.getOwnPropertyDescriptor(globalThis,'localStorage');let saved:string|null=null;
-  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>saved,setItem:(_key:string,value:string)=>{saved=value;},removeItem:()=>{saved=null;}}});
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:createKeyedTestStorage(() => saved, value => { saved = value; })});
   try{callback();}finally{if(prior)Object.defineProperty(globalThis,'localStorage',prior);else Reflect.deleteProperty(globalThis,'localStorage');}
 };
 const seededRoll=(roll:number)=>{
@@ -159,7 +160,7 @@ describe('formation-aware match engine and UI',()=>{
       const score=simulateScore(setup.homeRating,setup.awayRating,seededRoll(.5),setup.modifiers);
       assert.deepEqual({homeGoals:record.homeGoals,awayGoals:record.awayGoals},score);
       assert.equal(startRoundMatch(restored,fixtures[0].id,1001),restored);
-      globalThis.localStorage.setItem('test',JSON.stringify(restored));
+      globalThis.localStorage.setItem('dkmanager25_gamestate',JSON.stringify(restored));
       const actions=capture(restored);
       assert.notEqual(actions.setFormation('4-3-3'),null);
       actions.setStartingLineup([]);

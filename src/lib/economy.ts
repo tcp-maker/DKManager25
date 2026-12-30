@@ -1,3 +1,7 @@
+import { calculateEquity, bankCreditPosition, bankWeeklyInterest, isEquityExhausted } from './bankCredit';
+import { WEEKLY_INTEREST_RATE } from './financeRates';
+export { calculateEquity } from './bankCredit';
+export { SEASON_INTEREST_RATE, WEEKS_PER_SEASON, WEEKLY_INTEREST_RATE } from './financeRates';
 import type { CupRecord } from '../data/cup';
 import { getCupPrize, isCompletedCupHomeMatch } from './cupEconomy';
 import { getTeamById } from '../data/leagues';
@@ -54,19 +58,20 @@ const LEAGUE_ECONOMY_PROFILES: Record<string, LeagueEconomyProfile> = {
   },
   '1. division': {
     sponsorBase: 40000,
-    mediaIncome: 75000,
+    mediaIncome: 80000,
     operationsBase: 34000,
     stadiumBaseValue: 2800000,
   },
   '2. division': {
-    sponsorBase: 28000,
-    mediaIncome: 60000,
+    sponsorBase: 35000,
+    mediaIncome: 70000,
     operationsBase: 28000,
     stadiumBaseValue: 2100000,
   },
   '3. division': {
-    sponsorBase: 18000,
-    mediaIncome: 45000,
+    // AP3 isolated linear media candidate; final tariff pending career validation and approval.
+    sponsorBase: 28000,
+    mediaIncome: 60000,
     operationsBase: 22000,
     stadiumBaseValue: 1500000,
   },
@@ -174,16 +179,50 @@ export const calculateSquadWageBill = (players: Record<string, Player> | Player[
   return playerList.reduce((sum, player) => sum + estimateWeeklySalary(player), 0);
 };
 
+/** AP3-U2: stadium choices for new clubs and future construction actions. */
+export const STADIUM_MIN_CAPACITY = 500;
+export const STADIUM_CAPACITY_STEPS = [500, 1000, 1500, 2000, 2500] as const;
+export const STADIUM_BUILD_COST_PER_SEAT = 1000;
+export const STADIUM_REDUCTION_COST_PER_SEAT = 100;
+export type StadiumChangeDirection = 'expand' | 'reduce';
+
+const STARTING_STADIUM_CAPACITY: Record<string, number> = {
+  Superliga: 3000,
+  '1. division': 1800,
+  '2. division': 1000,
+  '3. division': 500,
+};
+
+export const getStartingStadiumCapacity = (league: string): number =>
+  STARTING_STADIUM_CAPACITY[league] ?? 3000;
+
+export const calculateStadiumChange = (
+  capacity: number,
+  direction: StadiumChangeDirection,
+  seats: number,
+) => {
+  if (!Number.isSafeInteger(capacity) || capacity < STADIUM_MIN_CAPACITY
+    || (direction !== 'expand' && direction !== 'reduce')
+    || !STADIUM_CAPACITY_STEPS.some(step => step === seats)) return null;
+  const nextCapacity = capacity + (direction === 'expand' ? seats : -seats);
+  if (!Number.isSafeInteger(nextCapacity) || nextCapacity < STADIUM_MIN_CAPACITY) return null;
+  const cost = seats * (direction === 'expand' ? STADIUM_BUILD_COST_PER_SEAT : STADIUM_REDUCTION_COST_PER_SEAT);
+  return { nextCapacity, cost, seats, direction };
+};
+
+/** Shared, non-cash valuation for the preview and actual construction action. */
+export const calculateStadiumBookValueAfterChange = (
+  capacity: number, bookValue: number, change: NonNullable<ReturnType<typeof calculateStadiumChange>>,
+): number => change.direction === 'expand' ? bookValue + change.cost
+  : Math.max(0, bookValue - Math.round(bookValue * change.seats / capacity));
+
+// Historical A120/500 candidate only, not a released tariff.
+export const AP3_CANDIDATE_MARGINAL_ATTENDANCE_RATE = 120;
 export const TICKET_PRICE = 150;
 export const STADIUM_UPGRADE_COST = 2500000;
 // Historical construction cost, used only to estimate missing old book values.
 const LEGACY_STADIUM_UPGRADE_COST = 500000;
 export const STADIUM_UPGRADE_SEATS = 2500;
-/** Nominal simple season interest, charged on the opening weekly debt balance. */
-export const SEASON_INTEREST_RATE = 0.20;
-export const WEEKS_PER_SEASON = 22;
-export const WEEKLY_INTEREST_RATE = SEASON_INTEREST_RATE / WEEKS_PER_SEASON;
-export const BANKRUPTCY_EQUITY_RATIO = -0.5;
 
 /** An ordinary league season has exactly 11 home and 11 away fixtures. */
 export const LEAGUE_HOME_SHARE = 0.5;
@@ -259,22 +298,15 @@ export const calculateStadiumBookValue = (selectedClub: Club | null, stadiumCapa
   return profile.stadiumBaseValue + upgrades * LEGACY_STADIUM_UPGRADE_COST;
 };
 
-export const calculateEquity = (
-  cash: number,
-  squadValue: number,
-  stadiumBookValue: number,
-  debt: number,
-) => cash + squadValue + stadiumBookValue - debt;
-
 /** Club value is gross assets; an overdraft is a liability, never a negative asset. */
 export const calculateClubSolvency = (cash: number, squadValue: number, stadiumBookValue: number, debt: number) => {
   const clubValue = Math.max(0, cash) + squadValue + stadiumBookValue;
   const equity = calculateEquity(cash, squadValue, stadiumBookValue, debt);
-  // Game balances are whole kroner; round down so odd club values never trigger early.
-  const bankruptcyThreshold = Math.floor(BANKRUPTCY_EQUITY_RATIO * clubValue);
+  // The same net equity threshold applies whether cash is negative, zero or positive.
+  // This is a financial calculation; only an active selected club can end a career.
+  const bankruptcyThreshold = 0;
   const equityRatio = clubValue > 0 ? equity / clubValue : equity < 0 ? -Infinity : 0;
-  // Actual clubs always have a stadium value. A zero-asset, zero-liability value is not a bankruptcy.
-  const isBankrupt = equity < 0 && equity <= bankruptcyThreshold;
+  const isBankrupt = isEquityExhausted(equity);
   return { clubValue, equity, bankruptcyThreshold, equityRatio, isBankrupt };
 };
 
@@ -310,26 +342,34 @@ export const calculateOperatingForecast = ({
   const coachSalary = getCoachSalary(coachLevel);
   const totalWageBill = wageBill + coachSalary;
   const academyCost = getAcademyWeeklyCost(academyLevel);
-  const operationsCost = calculateWeeklyOperationsCost(selectedClub, fanCount, stadiumCapacity);
+  // AP3-R4 candidate: marginal cost on actual home-match attendance above the common reference.
+  const referenceCapacity = selectedClub ? 500 : stadiumCapacity;
+  const marginalLeagueAttendanceCost = selectedClub ? Math.max(0, Math.min(fanCount, stadiumCapacity) - referenceCapacity) * AP3_CANDIDATE_MARGINAL_ATTENDANCE_RATE : 0;
+  const actualMarginalCost = isHome ? marginalLeagueAttendanceCost : 0;
+  const operationsCost = calculateWeeklyOperationsCost(selectedClub, fanCount, stadiumCapacity) + actualMarginalCost;
   const trainingMaintenance = getTrainingWeeklyMaintenance(trainingFacilityLevel);
   const medicalMaintenance = getMedicalWeeklyMaintenance(medicalFacilityLevel);
   const facilityMaintenance = trainingMaintenance + medicalMaintenance;
   const squadValue = calculateSquadValue(players);
   const solvency = calculateClubSolvency(cash, squadValue, stadiumBookValue, debt);
   const interestRate = WEEKLY_INTEREST_RATE;
-  const interestCost = Math.round(debt * interestRate);
+  const bankCredit = bankCreditPosition({cash,squadValue,stadiumBookValue,termDebt:debt});
+  const {ordinaryInterest:ordinaryInterestCost,overdraftInterest:overdraftInterestCost,totalInterest:interestCost} = bankWeeklyInterest(cash,debt);
   const cupTicketRevenue = isCompletedCupHomeMatch(cupRecord, selectedClub?.id) ? homeTicketRevenue : 0;
+  const cupOperationsCost = isCompletedCupHomeMatch(cupRecord, selectedClub?.id) ? marginalLeagueAttendanceCost : 0;
   const cupPrizeIncome = getCupPrize(cupRecord, selectedClub?.id);
   const income = ticketRevenue + sponsorIncome + mediaIncome + cupTicketRevenue + cupPrizeIncome;
   // A single away week has no gate receipts. The underlying operating trend uses
   // a half-season share of gate receipts, while actual cash and insolvency use exact venue.
   // One-off cup receipts are real cash, not recurring league operating income.
   const averageWeekIncome = averageTicketRevenue + sponsorIncome + mediaIncome;
-  const expenses = totalWageBill + operationsCost + facilityMaintenance + academyCost + interestCost + principalRepayment;
+  const expenses = totalWageBill + operationsCost + cupOperationsCost + facilityMaintenance + academyCost + interestCost + principalRepayment;
   const cashAfterSettlement = cash + income - expenses;
-  const projectedSolvency = calculateClubSolvency(cashAfterSettlement, squadValue, stadiumBookValue, Math.max(0, debt - principalRepayment));
-  return { principalRepayment, ticketRevenue, cupTicketRevenue, cupPrizeIncome, homeTicketRevenue, averageTicketRevenue, sponsorIncome, mediaIncome, isHome, averageWeekIncome, averageWeekNet:averageWeekIncome-expenses, wageBill, coachSalary, totalWageBill, operationsCost, trainingMaintenance, medicalMaintenance, facilityMaintenance, academyCost, squadValue, equity: solvency.equity,
-    solvency, projectedSolvency, interestRate, interestCost, income, expenses, net: income - expenses, cashAfterSettlement, matchResult };
+  const projectedDebt = Math.max(0, debt - principalRepayment);
+  const projectedSolvency = calculateClubSolvency(cashAfterSettlement, squadValue, stadiumBookValue, projectedDebt);
+  const projectedBankCredit = bankCreditPosition({cash:cashAfterSettlement,squadValue,stadiumBookValue,termDebt:projectedDebt});
+  return { principalRepayment, ticketRevenue, cupTicketRevenue, cupPrizeIncome, homeTicketRevenue, averageTicketRevenue, sponsorIncome, mediaIncome, isHome, averageWeekIncome, averageWeekNet:averageWeekIncome-expenses+cupOperationsCost+actualMarginalCost-marginalLeagueAttendanceCost*LEAGUE_HOME_SHARE, wageBill, coachSalary, totalWageBill, operationsCost, cupOperationsCost, trainingMaintenance, medicalMaintenance, facilityMaintenance, academyCost, squadValue, equity: solvency.equity,
+    solvency, projectedSolvency, bankCredit, projectedBankCredit, interestRate, ordinaryInterestCost, overdraftInterestCost, interestCost, income, expenses, net: income - expenses, cashAfterSettlement, matchResult };
 };
 
 export const calculatePeriodSummary = (
@@ -496,7 +536,9 @@ export const LOAN_EQUITY_LIMIT = 0.5;
 export const calculateLoanOffer = ({ cash, debt, stadiumBookValue, squadValue }: LoanOfferInput) => {
   const equity = calculateEquity(cash, squadValue, stadiumBookValue, debt);
   const maxDebt = Math.max(0, Math.floor(equity * LOAN_EQUITY_LIMIT));
-  const amount = Math.max(0, maxDebt - debt);
+  // New loan proceeds first reduce a negative cash balance; that is refinancing, not new exposure.
+  const exposure=debt+Math.max(0,-cash);
+  const amount = exposure > maxDebt ? 0 : Math.max(0, maxDebt - debt);
   return { amount, maxDebt, available: amount > 0 };
 };
 

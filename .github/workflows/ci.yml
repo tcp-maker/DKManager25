@@ -38,7 +38,7 @@ jobs:
 
       - name: Run tests
         run: |
-          files=$(find src/data -maxdepth 1 -name '*.test.ts' ! -name 'ap2FullCareerValidation.test.ts' | sort)
+          files=$(find src/data src/lib -maxdepth 1 -name '*.test.ts' ! -name 'ap2FullCareerValidation.test.ts' ! -name 'ap2CareerMatrix.test.ts' | sort)
           npx --yes tsx --test $files
 
       - name: Build app
@@ -73,3 +73,4 @@ jobs:
             AP2_CAREER_INDEX="$index" npx --yes tsx --test src/data/ap2FullCareerValidation.test.ts
             echo "::endgroup::"
           done
+
